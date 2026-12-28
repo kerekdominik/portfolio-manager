@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Backend (dev)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <envs>
+      <env name="SERVER_PORT" value="8090" />
+      <env name="SPRING_CONFIG_IMPORT" value="optional:file:$USER_HOME$/.config/portfolio-manager/dev.properties" />
+    </envs>
+    <module name="portfolio-backend.main" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.portfolio.PortfolioBackendApplication" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
