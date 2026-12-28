@@ -82,6 +82,32 @@ Then open:
 - Swagger UI: <http://localhost:8080/swagger-ui.html>
 - OpenAPI JSON: <http://localhost:8080/v3/api-docs>
 
+### Run from IntelliJ IDEA (port 8090)
+Open `portfolio-backend` as the project. The folder `.run/` holds these shared run configurations:
+
+| Configuration | What it does |
+|---|---|
+| `Backend (dev)` | Spring Boot on port 8090 |
+| `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first) |
+| `Full stack (dev)` | both |
+
+`Backend (dev)` reads its settings from `~/.config/portfolio-manager/dev.properties`, outside the repository because it holds secrets. Create it once:
+```properties
+DB_USERNAME=portfolio
+DB_PASSWORD=...
+JWT_SECRET_KEY=...
+GOOGLE_CLIENT_ID=placeholder
+GOOGLE_CLIENT_SECRET=placeholder
+spring.datasource.url=jdbc:postgresql://localhost:55432/portfolio-manager
+```
+The URL above points to a dedicated database container, so it does not collide with another PostgreSQL on 5432. Start it once with the same password as `DB_PASSWORD`:
+```bash
+docker run -d --name portfolio-postgres-dev --restart unless-stopped -p 127.0.0.1:55432:5432 \
+  -e POSTGRES_USER=portfolio -e POSTGRES_PASSWORD=... -e POSTGRES_DB=portfolio-manager \
+  -v portfolio-postgres-dev:/var/lib/postgresql/data postgres:17-alpine
+```
+To use the UI from another computer, forward port 4200 over SSH (`ssh -N -L 4200:localhost:4200 user@host`) and open <http://localhost:4200>.
+
 ### Build and test
 ```bash
 ./gradlew build            # compile, test, package
