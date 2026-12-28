@@ -7,7 +7,7 @@ Track your investments: stocks and cryptocurrencies, grouped, with profit and lo
 | Part | What | Docs |
 |---|---|---|
 | `portfolio-backend` | Spring Boot REST API (Java 17, PostgreSQL, JWT) | [backend README](portfolio-backend/README.md) |
-| `portfolio-frontend` | Angular 18 web app | `ng serve` (needs the backend on port 8080) |
+| `portfolio-frontend` | Angular 18 web app | `ng serve` (expects the backend on port 8080, override with `BACKEND_PORT`) |
 
 ## Run with Docker
 ```bash
