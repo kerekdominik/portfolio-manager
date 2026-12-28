@@ -329,7 +329,7 @@ Then open <http://localhost:8082> (`FRONTEND_PORT` in `.env`). Notes:
 - Without `ALPHAVANTAGE_API_KEY` the stock list import is skipped.
 - **Published images.** The workflow `.github/workflows/docker-images.yml` builds both images on every pull request (build only, nothing is pushed) and publishes them to `ghcr.io/kerekdominik/portfolio-manager-backend` and `...-frontend` when something is merged to `main`, tagged `latest` and `sha-<short commit>`. To run the published images instead of building: `docker compose pull && docker compose up -d` (set `IMAGE_TAG=sha-abc1234` in `.env` to pin a version). The images contain no secrets, all configuration comes from `.env` at runtime. If a package is private, make it public in GitHub (Packages, Package settings) or run `docker login ghcr.io` with a token that can read packages.
 - Swagger UI and `/actuator/health` are not published through nginx (the healthcheck runs inside the network). To look at the API docs, run the backend locally or use `docker compose exec backend wget -qO- http://127.0.0.1:8080/v3/api-docs`.
-- Local development without containers is unchanged: `./gradlew bootRun` and `ng serve`, which proxies `/api` to `localhost:8080` (`proxy.conf.json`).
+- Local development without containers: `./gradlew bootRun` and `ng serve`, which proxies `/api`, `/oauth2` and `/login/oauth2` to `localhost:8080` (`portfolio-frontend/proxy.conf.js`). If port 8080 is taken, start the backend with `SERVER_PORT=8090` and the frontend with `BACKEND_PORT=8090 npm start`.
 
 ## Known limitations
 These are open points worth fixing, not intended behaviour:
