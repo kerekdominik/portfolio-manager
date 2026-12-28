@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Oauth2RedirectComponent } from './oauth2-redirect.component';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 
 describe('Oauth2RedirectComponent', () => {
   let component: Oauth2RedirectComponent;
@@ -8,7 +11,12 @@ describe('Oauth2RedirectComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [Oauth2RedirectComponent]
+      imports: [Oauth2RedirectComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([])
+      ]
     })
     .compileComponents();
 
