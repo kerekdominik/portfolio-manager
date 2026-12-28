@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RegisterComponent } from './register.component';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
 describe('RegisterComponent', () => {
@@ -29,5 +29,16 @@ describe('RegisterComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('should not write the password to the console', () => {
+    const logs = [spyOn(console, 'log'), spyOn(console, 'error')];
+    component.password = 'S3cret-pass';
+
+    component.onSubmit();
+    TestBed.inject(HttpTestingController).expectOne(req => req.method === 'POST').flush({});
+
+    const written = JSON.stringify(logs.flatMap(log => log.calls.allArgs()));
+    expect(written).not.toContain('S3cret-pass');
   });
 });
