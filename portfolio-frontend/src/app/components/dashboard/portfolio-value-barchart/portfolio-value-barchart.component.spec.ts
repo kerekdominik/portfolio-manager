@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PortfolioValueBarchartComponent } from './portfolio-value-barchart.component';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
 
 describe('PortfolioValueBarchartComponent', () => {
   let component: PortfolioValueBarchartComponent;
@@ -8,7 +11,12 @@ describe('PortfolioValueBarchartComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [PortfolioValueBarchartComponent]
+      imports: [PortfolioValueBarchartComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([])
+      ]
     })
     .compileComponents();
 
