@@ -183,6 +183,8 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/dashboard/pnl-assets` | PnL per asset |
 | | `GET /api/dashboard/portfolio-values` | Portfolio values |
 
+When adding or updating a stock or cryptocurrency, `groupId` must be one of your own groups. Any other ID is ignored, the same as an ID that does not exist.
+
 Example:
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
