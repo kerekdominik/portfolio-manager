@@ -36,21 +36,11 @@ export class RegisterComponent {
   ) {}
 
   onSubmit() {
-    // Access form data using component properties
-    console.log('Registration form submitted', {
-      username: this.username,
-      password: this.password,
-      email: this.email,
-      firstName: this.firstName,
-      lastName: this.lastName
-    });
-
     this.authService.register(this.username, this.password, this.email, this.firstName, this.lastName)
       .subscribe({
-        next: (response) => {
-          console.log('Registration successful', response);
+        next: () => {
           // Handle successful registration, navigation to login page
-          this.router.navigate(['']).then(r => console.log(r));
+          void this.router.navigate(['']);
         },
         error: (error) => {
           console.error('Registration failed', error);

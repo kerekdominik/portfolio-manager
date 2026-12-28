@@ -34,7 +34,7 @@ export class AuthService {
 
   logout() {
     this.removeToken();
-    this.router.navigate(['']).then(r => console.log(r));
+    void this.router.navigate(['']);
   }
 
   isAuthenticated(): boolean {

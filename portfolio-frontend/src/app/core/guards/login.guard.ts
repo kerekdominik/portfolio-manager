@@ -10,7 +10,7 @@ export class LoginGuard implements CanActivate {
 
   canActivate(): boolean {
     if (this.authService.isAuthenticated()) {
-      this.router.navigate(['/dashboard']).then(r => console.log(r));
+      void this.router.navigate(['/dashboard']);
       return false;
     }
     return true;
