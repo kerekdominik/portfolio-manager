@@ -34,6 +34,14 @@ jobs:
         run: npm ci
         working-directory: portfolio-frontend
 
+      - name: Build
+        run: npm run build
+        working-directory: portfolio-frontend
+
+      - name: Test
+        run: npm test -- --watch=false --browsers=ChromeHeadless
+        working-directory: portfolio-frontend
+
       # Project key, organization, sources and exclusions live in portfolio-frontend/sonar-project.properties
       - name: SonarCloud scan
         uses: SonarSource/sonarqube-scan-action@v5

@@ -43,9 +43,17 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
-      - name: Build, test and analyze
+      - name: Build
+        working-directory: portfolio-backend
+        run: ./gradlew assemble
+
+      - name: Test
+        working-directory: portfolio-backend
+        run: ./gradlew check jacocoTestReport
+
+      - name: SonarCloud scan
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         working-directory: portfolio-backend
-        run: ./gradlew build jacocoTestReport sonar
+        run: ./gradlew sonar
