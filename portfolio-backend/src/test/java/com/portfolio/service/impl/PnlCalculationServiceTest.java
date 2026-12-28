@@ -171,4 +171,28 @@ class PnlCalculationServiceTest {
 
         verify(portfolioAssetRepository).findByPortfolio(portfolio);
     }
+
+    @Test
+    void testCalculatePnlByAssetAddsUpAnAssetHeldTwice() {
+        Portfolio portfolio = new Portfolio();
+        Stock stock = new Stock("AAPL", "Apple Inc.", "NASDAQ");
+
+        PortfolioAsset firstLot = new PortfolioAsset();
+        firstLot.setAsset(stock);
+        firstLot.setPriceWhenBought(100.0);
+        firstLot.setCurrentPrice(150.0);
+        firstLot.setQuantity(2.0);
+
+        PortfolioAsset secondLot = new PortfolioAsset();
+        secondLot.setAsset(stock);
+        secondLot.setPriceWhenBought(200.0);
+        secondLot.setCurrentPrice(150.0);
+        secondLot.setQuantity(1.0);
+
+        when(portfolioAssetRepository.findByPortfolio(portfolio)).thenReturn(List.of(firstLot, secondLot));
+
+        Map<String, Double> pnlByAsset = pnlCalculationService.calculatePnlByAsset(portfolio);
+
+        assertEquals(Map.of("Apple Inc.", 50.0), pnlByAsset); // (150 - 100) * 2 + (150 - 200) * 1
+    }
 }
