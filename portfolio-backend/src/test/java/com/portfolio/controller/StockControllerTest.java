@@ -99,7 +99,7 @@ class StockControllerTest {
         Group group = new Group("Tech", user);
         givenListedStock("AAPL");
         when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenReturn(190.0);
-        when(groupRepository.findById(5L)).thenReturn(Optional.of(group));
+        when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.of(group));
 
         ResponseEntity<Map<String, String>> response = controller.addStockToPortfolio(
                 request("AAPL", 150.0, 10.0, null, 5L), user);
@@ -237,7 +237,7 @@ class StockControllerTest {
         LocalDate purchaseDate = LocalDate.of(2025, 3, 3);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(portfolioAssetRepository.findByIdAndPortfolio(1L, portfolio)).thenReturn(Optional.of(existing));
-        when(groupRepository.findById(7L)).thenReturn(Optional.of(group));
+        when(groupRepository.findByIdAndUser(7L, user)).thenReturn(Optional.of(group));
 
         controller.updateStockInPortfolio(1L, request("AAPL", 1.0, 1.0, purchaseDate, 7L), user);
 
@@ -278,5 +278,34 @@ class StockControllerTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         verify(portfolioAssetRepository, never()).delete(any());
+    }
+
+    @Test
+    void addStock_ignoresAnotherUsersGroup() throws Exception {
+        givenListedStock("AAPL");
+        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenReturn(190.0);
+        Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
+        lenient().when(groupRepository.findById(5L)).thenReturn(Optional.of(foreign));
+        lenient().when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.empty());
+
+        controller.addStockToPortfolio(request("AAPL", 150.0, 1.0, null, 5L), user);
+
+        ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
+        verify(portfolioAssetRepository).save(saved.capture());
+        assertNull(saved.getValue().getGroup());
+    }
+
+    @Test
+    void updateStock_ignoresAnotherUsersGroup() {
+        PortfolioAsset existing = new PortfolioAsset();
+        when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
+        when(portfolioAssetRepository.findByIdAndPortfolio(1L, portfolio)).thenReturn(Optional.of(existing));
+        Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
+        lenient().when(groupRepository.findById(7L)).thenReturn(Optional.of(foreign));
+        lenient().when(groupRepository.findByIdAndUser(7L, user)).thenReturn(Optional.empty());
+
+        controller.updateStockInPortfolio(1L, request("AAPL", 1.0, 1.0, null, 7L), user);
+
+        assertNull(existing.getGroup());
     }
 }

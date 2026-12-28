@@ -89,7 +89,7 @@ class CryptoControllerTest {
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(cryptoListRepository.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
         when(externalCryptoService.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
-        when(groupRepository.findById(5L)).thenReturn(Optional.of(group));
+        when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.of(group));
 
         ResponseEntity<Map<String, String>> response = controller.addCryptoToPortfolio(
                 new CryptoRequestDto("bitcoin", 40000.0, 0.5, null, 5L), user);
@@ -223,7 +223,7 @@ class CryptoControllerTest {
         LocalDate purchaseDate = LocalDate.of(2025, 3, 3);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(portfolioAssetRepository.findByIdAndPortfolio(1L, portfolio)).thenReturn(Optional.of(existing));
-        when(groupRepository.findById(7L)).thenReturn(Optional.of(group));
+        when(groupRepository.findByIdAndUser(7L, user)).thenReturn(Optional.of(group));
 
         controller.updateCryptoInPortfolio(1L, new CryptoRequestDto("bitcoin", 1.0, 1.0, purchaseDate, 7L), user);
 
@@ -264,5 +264,35 @@ class CryptoControllerTest {
 
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         verify(portfolioAssetRepository, never()).delete(any());
+    }
+
+    @Test
+    void addCrypto_ignoresAnotherUsersGroup() throws Exception {
+        when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
+        when(cryptoListRepository.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(externalCryptoService.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
+        Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
+        lenient().when(groupRepository.findById(5L)).thenReturn(Optional.of(foreign));
+        lenient().when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.empty());
+
+        controller.addCryptoToPortfolio(new CryptoRequestDto("bitcoin", 1.0, 1.0, null, 5L), user);
+
+        ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
+        verify(portfolioAssetRepository).save(saved.capture());
+        assertNull(saved.getValue().getGroup());
+    }
+
+    @Test
+    void updateCrypto_ignoresAnotherUsersGroup() {
+        PortfolioAsset existing = new PortfolioAsset();
+        when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
+        when(portfolioAssetRepository.findByIdAndPortfolio(1L, portfolio)).thenReturn(Optional.of(existing));
+        Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
+        lenient().when(groupRepository.findById(7L)).thenReturn(Optional.of(foreign));
+        lenient().when(groupRepository.findByIdAndUser(7L, user)).thenReturn(Optional.empty());
+
+        controller.updateCryptoInPortfolio(1L, new CryptoRequestDto("bitcoin", 1.0, 1.0, null, 7L), user);
+
+        assertNull(existing.getGroup());
     }
 }

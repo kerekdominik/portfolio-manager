@@ -83,7 +83,7 @@ public class StockController {
         portfolioAsset.setCurrentPrice(fetchCurrentPrice(stockRequest.getSymbol()));
 
         if (stockRequest.getGroupId() != null) {
-            groupRepository.findById(stockRequest.getGroupId()).ifPresent(portfolioAsset::setGroup);
+            groupRepository.findByIdAndUser(stockRequest.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         }
 
         portfolioAssetRepository.save(portfolioAsset);
@@ -130,7 +130,7 @@ public class StockController {
         );
 
         if (stockRequest.getGroupId() != null) {
-            groupRepository.findById(stockRequest.getGroupId()).ifPresent(portfolioAsset::setGroup);
+            groupRepository.findByIdAndUser(stockRequest.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         } else {
             portfolioAsset.setGroup(null);
         }
