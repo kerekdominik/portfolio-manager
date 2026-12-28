@@ -84,7 +84,7 @@ public class CryptoController {
         portfolioAsset.setCurrentPrice(fetchCurrentPrice(cryptoRequest.getId()));
 
         if (cryptoRequest.getGroupId() != null) {
-            groupRepository.findById(cryptoRequest.getGroupId()).ifPresent(portfolioAsset::setGroup);
+            groupRepository.findByIdAndUser(cryptoRequest.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         }
 
         portfolioAssetRepository.save(portfolioAsset);
@@ -135,7 +135,7 @@ public class CryptoController {
         );
 
         if (cryptoRequest.getGroupId() != null) {
-            groupRepository.findById(cryptoRequest.getGroupId()).ifPresent(portfolioAsset::setGroup);
+            groupRepository.findByIdAndUser(cryptoRequest.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         } else {
             portfolioAsset.setGroup(null);
         }

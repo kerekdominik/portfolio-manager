@@ -59,7 +59,8 @@ public class PnlCalculationService {
         return assets.stream()
                 .collect(Collectors.toMap(
                         asset -> asset.getAsset().getName(),
-                        asset -> (asset.getCurrentPrice() - asset.getPriceWhenBought()) * asset.getQuantity()
+                        asset -> (asset.getCurrentPrice() - asset.getPriceWhenBought()) * asset.getQuantity(),
+                        Double::sum // the same asset can be held in several lots
                 ));
     }
 }
