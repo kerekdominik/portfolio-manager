@@ -14,8 +14,8 @@
       <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayFn">
         <mat-option
           *ngFor="let crypto of filteredCryptoList | async"
-          [value]="crypto.name">
-          {{ crypto.name }}
+          [value]="crypto">
+          {{ crypto.name }} ({{ crypto.symbol }})
         </mat-option>
       </mat-autocomplete>
       <mat-error *ngIf="cryptoForm.get('name')?.hasError('required')">

@@ -24,7 +24,7 @@ import {
   NativeDateAdapter
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { StockService, Stock } from '../../../services/stock.service';
+import { StockService, Stock, StockListItem, StockRequest } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -61,22 +61,22 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
 export class StockDialogComponent implements OnInit {
   groups: Group[] = [];
   stockForm: FormGroup;
-  filteredStockList: Observable<{ symbol: string; name: string; exchange: string }[]>;
+  filteredStockList: Observable<StockListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  stockId?: string;
+  stockId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<StockDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { element?: Stock; stockList: { symbol: string; name: string; exchange: string }[] },
+    @Inject(MAT_DIALOG_DATA) public data: { element?: Stock; stockList: StockListItem[] },
     private readonly groupService: GroupService,
     private readonly stockService: StockService
   ) {
     this.isEditMode = !!data.element;
 
     this.stockForm = new FormGroup({
-      name: new FormControl('', Validators.required),
-      id: new FormControl(''),
+      // the server does not change which asset a purchase is of
+      name: new FormControl({ value: '', disabled: this.isEditMode }, Validators.required),
       symbol: new FormControl({ value: '', disabled: true }),
       exchange: new FormControl({ value: '', disabled: true }),
       quantity: new FormControl('', Validators.required),
@@ -89,7 +89,7 @@ export class StockDialogComponent implements OnInit {
       this.stockId = data.element.id;
     }
 
-    this.filteredStockList = new Observable<{ symbol: string; name: string; exchange: string }[]>();
+    this.filteredStockList = new Observable<StockListItem[]>();
   }
 
   ngOnInit(): void {
@@ -104,7 +104,6 @@ export class StockDialogComponent implements OnInit {
 
           this.stockForm.patchValue({
             name: this.data.element.name,
-            id: this.data.element.id,
             symbol: this.data.element.symbol,
             exchange: this.data.element.exchange,
             quantity: this.data.element.quantity,
@@ -121,15 +120,19 @@ export class StockDialogComponent implements OnInit {
 
     this.filteredStockList = this.stockForm.get('name')!.valueChanges.pipe(
       startWith(''),
-      map(value => this._filter(value || ''))
+      map(value => this._filter(this.displayFn(value)))
     );
 
-    this.stockForm.get('name')!.valueChanges.subscribe(name => {
-      const selectedStock = this.data.stockList.find(stock => stock.name === name);
-      if (selectedStock) {
+    this.stockForm.get('name')!.valueChanges.subscribe(value => {
+      // an existing purchase keeps its asset, so nothing is looked up while editing
+      if (this.isEditMode) {
+        return;
+      }
+      const selected = this.chosen(value);
+      if (selected) {
         this.stockForm.patchValue({
-          symbol: selectedStock.symbol,
-          exchange: selectedStock.exchange
+          symbol: selected.symbol,
+          exchange: selected.exchange
         }, {emitEvent: false});
       } else {
         this.stockForm.patchValue({
@@ -140,13 +143,22 @@ export class StockDialogComponent implements OnInit {
     });
   }
 
-  private _filter(value: string): { symbol: string; name: string; exchange: string }[] {
+  /** The picked list entry; a typed name counts only if exactly one entry has it. */
+  private chosen(value: string | StockListItem): StockListItem | undefined {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const matches = this.data.stockList.filter(stock => stock.name === value);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  private _filter(value: string): StockListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.stockList.filter(stock => stock.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
 
-  displayFn(name?: string): string {
-    return name ?? '';
+  displayFn(value?: string | StockListItem): string {
+    return typeof value === 'string' ? value : value?.name ?? '';
   }
 
   private showFailure(error: HttpErrorResponse): void {
@@ -165,13 +177,11 @@ export class StockDialogComponent implements OnInit {
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
-      const stockData: Stock = {
-        id: formData.id,
+      const stockData: StockRequest = {
         symbol: formData.symbol,
-        name: formData.name,
+        name: this.displayFn(formData.name),
         exchange: formData.exchange,
         quantity: formData.quantity,
-        currentPrice: 0,
         price: formData.price,
         purchaseDate: formattedDate,
         groupId: formData.groupId,

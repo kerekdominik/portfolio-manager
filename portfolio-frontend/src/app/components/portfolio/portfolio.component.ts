@@ -10,8 +10,8 @@ import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.co
 import { CryptoDialogComponent } from './crypto-table/crypto-dialog/crypto-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { HoldingsService } from '../services/holdings.service';
-import { Stock, StockService } from '../services/stock.service';
-import { Crypto, CryptoService } from '../services/crypto.service';
+import { Stock, StockListItem, StockService } from '../services/stock.service';
+import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
 import { byAsset, Holding, Lot } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
 
@@ -39,8 +39,8 @@ export class PortfolioComponent implements OnInit {
   showGroups = false;
   errorMessage = '';
 
-  private stockList: { symbol: string; name: string; exchange: string }[] = [];
-  private cryptoList: { id: string; name: string; symbol: string }[] = [];
+  private stockList: StockListItem[] = [];
+  private cryptoList: CryptoListItem[] = [];
 
   private readonly dialog = inject(MatDialog);
   private readonly holdingsService = inject(HoldingsService);

@@ -24,7 +24,7 @@ import {
   NativeDateAdapter
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { CryptoService, Crypto } from '../../../services/crypto.service';
+import { CryptoService, Crypto, CryptoListItem, CryptoRequest } from '../../../services/crypto.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -61,21 +61,22 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
 export class CryptoDialogComponent implements OnInit {
   groups: Group[] = [];
   cryptoForm: FormGroup;
-  filteredCryptoList: Observable<{ id: string; name: string; symbol: string }[]>;
+  filteredCryptoList: Observable<CryptoListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  cryptoId?: string;
+  cryptoId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<CryptoDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { element?: Crypto; cryptoList: { id: string; name: string; symbol: string }[] },
+    @Inject(MAT_DIALOG_DATA) public data: { element?: Crypto; cryptoList: CryptoListItem[] },
     private readonly groupService: GroupService,
     private readonly cryptoService: CryptoService
   ) {
     this.isEditMode = !!data.element;
 
     this.cryptoForm = new FormGroup({
-      name: new FormControl('', Validators.required),
+      // the server does not change which asset a purchase is of
+      name: new FormControl({ value: '', disabled: this.isEditMode }, Validators.required),
       id: new FormControl(''),
       symbol: new FormControl({ value: '', disabled: true }),
       quantity: new FormControl('', Validators.required),
@@ -84,7 +85,7 @@ export class CryptoDialogComponent implements OnInit {
       groupId: new FormControl(''),
     });
 
-    this.filteredCryptoList = new Observable<{ id: string; name: string; symbol: string }[]>();
+    this.filteredCryptoList = new Observable<CryptoListItem[]>();
   }
 
   ngOnInit(): void {
@@ -100,7 +101,7 @@ export class CryptoDialogComponent implements OnInit {
           this.cryptoId = this.data.element.id;
           this.cryptoForm.patchValue({
             name: this.data.element.name,
-            id: this.data.element.id,
+            id: this.data.element.coinId,
             symbol: this.data.element.symbol,
             quantity: this.data.element.quantity,
             price: this.data.element.price,
@@ -116,15 +117,19 @@ export class CryptoDialogComponent implements OnInit {
 
     this.filteredCryptoList = this.cryptoForm.get('name')!.valueChanges.pipe(
       startWith(''),
-      map(value => this._filter(value || ''))
+      map(value => this._filter(this.displayFn(value)))
     );
 
-    this.cryptoForm.get('name')!.valueChanges.subscribe(name => {
-      const selectedCrypto = this.data.cryptoList.find(crypto => crypto.name === name);
-      if (selectedCrypto) {
+    this.cryptoForm.get('name')!.valueChanges.subscribe(value => {
+      // an existing purchase keeps its asset, so nothing is looked up while editing
+      if (this.isEditMode) {
+        return;
+      }
+      const selected = this.chosen(value);
+      if (selected) {
         this.cryptoForm.patchValue({
-          id: selectedCrypto.id,
-          symbol: selectedCrypto.symbol
+          id: selected.id,
+          symbol: selected.symbol
         }, {emitEvent: false});
       } else {
         this.cryptoForm.patchValue({
@@ -135,13 +140,22 @@ export class CryptoDialogComponent implements OnInit {
     });
   }
 
-  private _filter(value: string): { id: string; name: string; symbol: string }[] {
+  /** The picked list entry; a typed name counts only if exactly one entry has it. */
+  private chosen(value: string | CryptoListItem): CryptoListItem | undefined {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const matches = this.data.cryptoList.filter(crypto => crypto.name === value);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  private _filter(value: string): CryptoListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.cryptoList.filter(crypto => crypto.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
 
-  displayFn(name?: string): string {
-    return name ?? '';
+  displayFn(value?: string | CryptoListItem): string {
+    return typeof value === 'string' ? value : value?.name ?? '';
   }
 
   private showFailure(error: HttpErrorResponse): void {
@@ -160,12 +174,9 @@ export class CryptoDialogComponent implements OnInit {
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
-      const cryptoData: Crypto = {
+      const cryptoData: CryptoRequest = {
         id: formData.id,
-        name: formData.name,
-        symbol: formData.symbol,
         quantity: formData.quantity,
-        currentPrice: 0,
         price: formData.price,
         purchaseDate: formattedDate,
         groupId: formData.groupId,

@@ -1,19 +1,37 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/envrionment.dev';
+import { ApiMessage } from './api-message';
+import { environment } from '../../../environments/environment';
 
+/** A purchase as the server returns it. */
 export interface Crypto {
-  id: string;
-  coinId?: string;
+  id: number;
+  coinId: string;
   name: string;
   symbol: string;
   quantity: number;
   currentPrice: number;
   price: number;
   purchaseDate: string;
-  groupId?: number;
-  groupName?: string;
+  groupName?: string | null;
+}
+
+/** What the server takes to add or change a purchase. */
+export interface CryptoRequest {
+  /** the CoinGecko coin id, not the id of the purchase */
+  id: string;
+  quantity: number;
+  price: number;
+  purchaseDate: string;
+  /** '' means no group */
+  groupId?: number | '';
+}
+
+export interface CryptoListItem {
+  id: string;
+  name: string;
+  symbol: string;
 }
 
 @Injectable({
@@ -24,23 +42,23 @@ export class CryptoService {
 
   constructor(private readonly http: HttpClient) {}
 
-  getAllCryptoNames(): Observable<{ id: string; name: string; symbol: string }[]> {
-    return this.http.get<{ id: string; name: string; symbol: string }[]>(`${this.baseUrl}/crypto/list`);
+  getAllCryptoNames(): Observable<CryptoListItem[]> {
+    return this.http.get<CryptoListItem[]>(`${this.baseUrl}/crypto/list`);
   }
 
   getAllCryptos(): Observable<Crypto[]> {
     return this.http.get<Crypto[]>(`${this.baseUrl}/crypto`);
   }
 
-  createCrypto(crypto: Crypto): Observable<Crypto> {
-    return this.http.post<Crypto>(`${this.baseUrl}/crypto`, crypto);
+  createCrypto(crypto: CryptoRequest): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.baseUrl}/crypto`, crypto);
   }
 
-  updateCrypto(id: string, crypto: Crypto): Observable<Crypto> {
-    return this.http.put<Crypto>(`${this.baseUrl}/crypto/${id}`, crypto);
+  updateCrypto(id: number, crypto: CryptoRequest): Observable<ApiMessage> {
+    return this.http.put<ApiMessage>(`${this.baseUrl}/crypto/${id}`, crypto);
   }
 
-  deleteCrypto(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/crypto/${id}`);
+  deleteCrypto(id: number): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/crypto/${id}`);
   }
 }

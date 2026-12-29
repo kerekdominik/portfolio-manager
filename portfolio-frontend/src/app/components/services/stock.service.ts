@@ -1,10 +1,12 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/envrionment.dev';
+import { ApiMessage } from './api-message';
+import { environment } from '../../../environments/environment';
 
+/** A purchase as the server returns it. */
 export interface Stock {
-  id: string;
+  id: number;
   symbol: string;
   name: string;
   exchange: string;
@@ -12,8 +14,25 @@ export interface Stock {
   currentPrice: number;
   price: number;
   purchaseDate: string;
-  groupId?: number;
-  groupName?: string;
+  groupName?: string | null;
+}
+
+/** What the server takes to add or change a purchase. */
+export interface StockRequest {
+  symbol: string;
+  name: string;
+  exchange: string;
+  quantity: number;
+  price: number;
+  purchaseDate: string;
+  /** '' means no group */
+  groupId?: number | '';
+}
+
+export interface StockListItem {
+  symbol: string;
+  name: string;
+  exchange: string;
 }
 
 @Injectable({
@@ -24,23 +43,23 @@ export class StockService {
 
   constructor(private readonly http: HttpClient) {}
 
-  getAllStockNames(): Observable<{ id: string; symbol: string; name: string; exchange: string }[]> {
-    return this.http.get<{ id: string; symbol: string; name: string; exchange: string }[]>(`${this.baseUrl}/stock/list`);
+  getAllStockNames(): Observable<StockListItem[]> {
+    return this.http.get<StockListItem[]>(`${this.baseUrl}/stock/list`);
   }
 
   getAllStocks(): Observable<Stock[]> {
     return this.http.get<Stock[]>(`${this.baseUrl}/stock`);
   }
 
-  createStock(stock: Stock): Observable<Stock> {
-    return this.http.post<Stock>(`${this.baseUrl}/stock`, stock);
+  createStock(stock: StockRequest): Observable<ApiMessage> {
+    return this.http.post<ApiMessage>(`${this.baseUrl}/stock`, stock);
   }
 
-  updateStock(id: string, stock: Stock): Observable<Stock> {
-    return this.http.put<Stock>(`${this.baseUrl}/stock/${id}`, stock);
+  updateStock(id: number, stock: StockRequest): Observable<ApiMessage> {
+    return this.http.put<ApiMessage>(`${this.baseUrl}/stock/${id}`, stock);
   }
 
-  deleteStock(id: string,): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/stock/${id}`);
+  deleteStock(id: number): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/stock/${id}`);
   }
 }

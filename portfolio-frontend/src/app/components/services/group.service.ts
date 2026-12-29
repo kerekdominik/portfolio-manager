@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { environment } from '../../../environments/envrionment.dev';
+import { ApiMessage } from './api-message';
+import { environment } from '../../../environments/environment';
 
 export interface Group {
   id: number;
@@ -25,12 +26,12 @@ export class GroupService {
     return this.http.post<string>(`${this.baseUrl}/groups`, group, { responseType: 'text' as 'json' });
   }
 
-  updateGroup(id: number, name: string): Observable<any> {
+  updateGroup(id: number, name: string): Observable<ApiMessage> {
     const group = { name };
-    return this.http.put<any>(`${this.baseUrl}/groups/${id}`, group);
+    return this.http.put<ApiMessage>(`${this.baseUrl}/groups/${id}`, group);
   }
 
-  deleteGroup(id: number): Observable<any> {
-    return this.http.delete<any>(`${this.baseUrl}/groups/${id}`);
+  deleteGroup(id: number): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/groups/${id}`);
   }
 }

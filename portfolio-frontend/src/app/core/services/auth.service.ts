@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/envrionment.dev';
+import { environment } from '../../../environments/environment';
 import {Observable, tap} from 'rxjs';
 import {Router} from '@angular/router';
 
@@ -23,9 +23,9 @@ export class AuthService {
       );
   }
 
-  register(username: string, password: string, email: string, firstName: string, lastName: string): Observable<any> {
+  register(username: string, password: string, email: string, firstName: string, lastName: string): Observable<{ token: string }> {
     const registrationData = { username, password, email, firstName, lastName };
-    return this.http.post(`${this.baseUrl}/auth/register`, registrationData);
+    return this.http.post<{ token: string }>(`${this.baseUrl}/auth/register`, registrationData);
   }
 
   googleLogin() {
