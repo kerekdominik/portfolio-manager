@@ -374,6 +374,8 @@ Keep `JWT_SECRET_KEY` stable as well, otherwise every issued token is invalid af
 
 `scripts/prod.sh 1.1.0` deploys or rolls back a release. It keeps everything in `~/portfolio-manager-prod` (`PROD_DIR`), independent of the checked-out branch: on the first run it creates `.env` with new secrets, and before each later run it dumps the database to `backups/`. It needs a `docker login ghcr.io` that can read the packages. Over Tailscale, run once `sudo tailscale serve --bg --https=8443 http://127.0.0.1:8082`.
 
+Google sign-in on PROD: add `https://<machine>.<tailnet>.ts.net:8443/login/oauth2/code/google` as an authorised redirect URI of the Google OAuth client, put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `~/portfolio-manager-prod/.env`, and run `scripts/prod.sh <version>` again. nginx keeps the proxy's `X-Forwarded-Proto` so the redirect URI is `https`, and it drops `Strict-Transport-Security`, which would otherwise force HTTPS on every port of the host name.
+
 ### Plain compose
 The repository root has a `compose.yaml` that runs the whole app: **nginx** (serves the Angular app and forwards `/api` to the backend, the only published port), the **backend** and **PostgreSQL** with a named volume for the data. The backend and the database are reachable inside the compose network only.
 
