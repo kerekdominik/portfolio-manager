@@ -1,4 +1,4 @@
-import { formatCurrency, formatDate, formatNumber, getCurrencySymbol } from '@angular/common';
+import { formatCurrency, formatDate, formatNumber } from '@angular/common';
 import { Pipe, PipeTransform } from '@angular/core';
 import { Key, locale, t } from './i18n';
 
@@ -16,7 +16,7 @@ export class TranslatePipe implements PipeTransform {
 
 /** An amount in US dollars. */
 export function money(value: number, digits?: string): string {
-  return formatCurrency(value, locale(), getCurrencySymbol('USD', 'narrow', locale()), 'USD', digits);
+  return formatCurrency(value, locale(), '$', 'USD', digits);
 }
 
 export function num(value: number, digits?: string): string {
