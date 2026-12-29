@@ -7,6 +7,7 @@ import com.portfolio.exception.PasswordAccountException;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.stereotype.Service;
 
 
@@ -20,6 +21,9 @@ public class OAuth2Service {
     public AuthenticationResponseDto authenticateWithOAuth2(String email, String firstName, String lastName) {
         User user = userRepository.findByEmail(email).orElse(null);
 
+        if (user != null && !user.isEnabled()) {
+            throw new DisabledException("This account has been disabled");
+        }
         if (user != null && user.getPassword() != null) {
             throw new PasswordAccountException();
         }

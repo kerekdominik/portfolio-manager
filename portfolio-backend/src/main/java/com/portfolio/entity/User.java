@@ -31,6 +31,10 @@ public class User implements UserDetails {
     @Builder.Default
     private Role role = Role.USER; // a caller must never be able to choose this
 
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean enabled = true;
+
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private transient Portfolio portfolio; // for now, one user has one portfolio
 
@@ -60,6 +64,6 @@ public class User implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return UserDetails.super.isEnabled();
+        return enabled;
     }
 }

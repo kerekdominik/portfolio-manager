@@ -89,6 +89,7 @@ Open `portfolio-backend` as the project. The folder `.run/` holds these shared r
 |---|---|
 | `Backend (dev)` | Spring Boot on port 8090 with the `dev` profile |
 | `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first). The browser tab title ends in `- DEV` |
+| `Admin (dev)` | `npm run start:admin`, the admin app on port 4300, proxying to port 8090 |
 | `Full stack (dev)` | both |
 
 `Backend (dev)` reads its settings from `~/.config/portfolio-manager/dev.properties`, outside the repository because it holds secrets. Create it once:
@@ -240,7 +241,32 @@ sequenceDiagram
 - A Google sign-in is refused for an account that has a password (the browser returns to the login page with the reason). Registration does not verify email addresses, so the person who set the password need not own the address.
 - Public paths: `/api/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**`, `/login/oauth2/**`, `/oauth2/**`.
 - Roles: `USER` and `ADMIN` (`Role` enum). Every new account is a `USER`; a role sent with the registration is ignored.
+- `/api/admin/**` needs the `ADMIN` role (401 without a token, 403 for other accounts). See [Administration](#administration).
+- A disabled account cannot sign in, and its existing tokens are refused at once.
 - Relevant classes: `SecurityConfig`, `JwtAuthFilter`, `JwtService`, `OAuth2SuccessHandler`, `OAuth2Service`, `AuthService`.
+
+## Administration
+
+A separate Angular app (`portfolio-frontend/projects/admin`) for administrators, with its own container and port. It lists the accounts, disables, enables and deletes them, gives password accounts a new password, and shows a few counts. The client app has none of this code and its nginx answers 404 for `/api/admin`.
+
+| Method and path | Does |
+|---|---|
+| `GET /api/admin/users` | accounts with sign-in method, state and number of purchases |
+| `GET /api/admin/status` | accounts, disabled accounts, purchases, watched assets, date of the newest price |
+| `PUT /api/admin/users/{id}/enabled` `{"enabled": false}` | disable or enable |
+| `POST /api/admin/users/{id}/password` | new random password, returned once. 409 for Google accounts |
+| `DELETE /api/admin/users/{id}` | delete the account and its data |
+
+Administrator accounts cannot be changed through the API, and the role is only given in the database. Register an account with e-mail and password (Google sign-in does not work in the admin app), then on PROD:
+
+```bash
+docker exec portfolio-postgres-prod sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "update users set role = '\''ADMIN'\'' where email = '\''admin@example.com'\''"'
+```
+
+Signed-in users cannot change their own password yet, so a password given here stays until it is replaced here. A new password does not end sessions that are already open (tokens last up to 24 hours); disable the account for that.
+
+`scripts/prod.sh` starts the app on `127.0.0.1:8083` for releases that have its image. Over Tailscale, run once `sudo tailscale serve --bg --https=8445 http://127.0.0.1:8083`.
 
 ## Data model
 
