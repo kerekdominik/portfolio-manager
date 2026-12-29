@@ -1,0 +1,46 @@
+Portfolio Manager - Proprietary Licence
+
+Copyright (c) 2024-2026 Dominik Kerek. All rights reserved.
+
+This is not open-source software. The source code is public so that it can be
+read, for example to see how the project is built. Publishing it does not give
+up any rights.
+
+1. What you may do
+   - Read the source code on GitHub.
+   - Use the features that GitHub's Terms of Service give every user of a
+     public repository, such as viewing and forking it within GitHub.
+   - Anything the law allows without the copyright holder's permission.
+
+2. What you need written permission for
+   Anything else, whether or not you charge for it, including to:
+   - run, host or offer the software or a modified version of it, to yourself
+     or to others;
+   - copy, modify, translate or distribute the code, or use parts of it in
+     another project;
+   - sell, rent, sublicense or otherwise make money from it;
+   - use the code to train, fine-tune or evaluate machine learning models;
+   - remove or change this notice or any copyright notice.
+
+3. Asking for permission
+   Contact the copyright holder through https://github.com/kerekdominik.
+   Permission is only valid in writing, and only for the use it describes.
+   No answer means no permission.
+
+4. Contributions
+   Outside contributions are not accepted. Opening an issue or a pull request
+   gives nobody any rights to this project.
+
+5. Parts that belong to others
+   Third-party libraries, trademarks and market data remain the property of
+   their owners and are subject to their own terms. This notice claims no
+   rights to them.
+
+6. No warranty and no financial advice
+   The software is provided "as is", without warranty of any kind. Prices and
+   calculations may be wrong, late or missing, and nothing in it is investment,
+   tax or legal advice. To the extent the law allows, the copyright holder is
+   not liable for any damage arising from the software or its use.
+
+If you break these terms, any permission you were given ends at once.
+If a court finds part of this notice invalid, the rest still applies.

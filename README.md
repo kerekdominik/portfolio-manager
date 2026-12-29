@@ -15,3 +15,6 @@ cp .env.example .env        # set DB_PASSWORD and JWT_SECRET_KEY (openssl rand -
 docker compose up -d --build
 ```
 Open <http://localhost:8082>. The data is kept in a Docker volume across restarts. Prebuilt images are published to ghcr.io by CI (`docker compose pull` instead of `--build`). Details, ports and backups: [Running in containers](portfolio-backend/README.md#running-in-containers).
+
+## Licence
+This is a personal project and **not open source**: all rights are reserved. You may read the code here, but you need written permission to run, copy, change, host or sell it. Outside contributions are not accepted. See [LICENSE](LICENSE).
