@@ -1,39 +1,12 @@
 .dashboard-container {
-  width: 90%;
-  margin: 100px auto 0;
-}
-
-.left-section {
-  border-radius: 15px;
-  background: #FEF8F8;
-  color: black;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.right-top-section {
-  border-radius: 15px;
-  background: #FEF8F8;
-  color: black;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.right-bottom-section {
-  border-radius: 15px;
-  background: #FEF8F8;
-  color: black;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+  gap: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px;
 }
 
 .half-width {
-  width: 48%;
-  display: inline-block;
-  vertical-align: top;
-  margin-right: 2%;
-  margin-bottom: 2%;
+  min-width: 0;
 }

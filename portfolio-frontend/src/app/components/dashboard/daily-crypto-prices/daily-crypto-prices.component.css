@@ -1,19 +1,21 @@
 .price-cards {
   display: flex;
   flex-direction: row;
+  flex-wrap: wrap;
   gap: 20px;
 }
 
 .price-card {
-  width: 100%;
+  flex: 1 1 240px;
   text-align: center;
 }
 
 .price-container {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 20px;
+  gap: 8px;
 }
 
 .label {

@@ -3,6 +3,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
 import {NgOptimizedImage} from '@angular/common';
 import {User, UserService} from '../../core/services/user.service';
+import {AuthService} from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-profile',
@@ -14,7 +15,11 @@ import {User, UserService} from '../../core/services/user.service';
 export class ProfileComponent {
   user: User | null = null;
 
-  constructor(private userService: UserService) { }
+  constructor(private userService: UserService, private authService: AuthService) { }
+
+  logout(): void {
+    this.authService.logout();
+  }
 
   ngOnInit(): void {
     this.userService.getCurrentUser().subscribe({

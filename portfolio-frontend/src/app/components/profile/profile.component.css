@@ -1,9 +1,18 @@
 .profile-container {
   display: flex;
   justify-content: center;
-  margin-top: 100px;
+  margin-top: 32px;
+  padding: 0 16px;
 }
 
 mat-card {
-  width: 400px;
+  width: 100%;
+  max-width: 400px;
+}
+
+/* wider screens log out from the top bar */
+@media (min-width: 600px) {
+  mat-card-actions {
+    display: none;
+  }
 }
