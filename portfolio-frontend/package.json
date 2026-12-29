@@ -3,9 +3,11 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
+    "start": "ng serve portfolio-frontend",
+    "start:admin": "ng serve admin",
+    "build": "ng build portfolio-frontend",
+    "build:admin": "ng build admin",
+    "watch": "ng build portfolio-frontend --watch --configuration development",
     "test": "ng test"
   },
   "private": true,

@@ -34,7 +34,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend, frontend]
+        include:
+          - component: backend
+            context: ./portfolio-backend
+          - component: frontend
+            context: ./portfolio-frontend
+          - component: admin
+            context: ./portfolio-frontend
+            target: admin
     steps:
       - uses: actions/checkout@v4
 
@@ -43,7 +50,8 @@ jobs:
       - name: Build
         uses: docker/build-push-action@v6
         with:
-          context: ./portfolio-${{ matrix.component }}
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
           push: false
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,scope=${{ matrix.component }},mode=max

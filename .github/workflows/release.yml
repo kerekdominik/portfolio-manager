@@ -37,7 +37,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [backend, frontend]
+        include:
+          - component: backend
+            context: ./portfolio-backend
+          - component: frontend
+            context: ./portfolio-frontend
+          - component: admin
+            context: ./portfolio-frontend
+            target: admin
     steps:
       - uses: actions/checkout@v4
 
@@ -62,7 +69,8 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
-          context: ./portfolio-${{ matrix.component }}
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
           push: true
           build-args: APP_VERSION=${{ steps.meta.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}

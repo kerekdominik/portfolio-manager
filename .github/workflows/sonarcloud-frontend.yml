@@ -35,7 +35,7 @@ jobs:
         working-directory: portfolio-frontend
 
       - name: Build
-        run: npm run build
+        run: npm run build && npm run build:admin
         working-directory: portfolio-frontend
 
       - name: Test

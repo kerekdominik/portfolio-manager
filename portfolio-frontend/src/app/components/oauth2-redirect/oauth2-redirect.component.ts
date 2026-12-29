@@ -19,6 +19,10 @@ export class Oauth2RedirectComponent implements OnInit {
         this.explain('This email has a password account. Log in with your password.');
         return;
       }
+      if (params['error'] === 'account-disabled') {
+        this.explain('This account has been disabled.');
+        return;
+      }
       const code = params['code'];
       if (!code) {
         this.leaveFor('/');

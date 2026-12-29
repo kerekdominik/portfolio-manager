@@ -1,0 +1,27 @@
+.page { max-width: 960px; margin: 0 auto; padding: 16px; }
+header { display: flex; align-items: center; justify-content: space-between; }
+h1 { font-family: var(--app-heading-font); }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-surface); }
+code { font-size: 1.1em; user-select: all; }
+
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.status div { padding: 12px 16px; border-radius: 8px; background: var(--app-surface); }
+dt { color: var(--app-muted); font-size: 13px; }
+dd { margin: 4px 0 0; font-size: 22px; font-weight: 600; }
+
+.table { overflow-x: auto; border-radius: 8px; background: var(--app-surface); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--app-line); }
+th { color: var(--app-muted); font-weight: 500; font-size: 13px; }
+small { display: block; color: var(--app-muted); }
+.actions { white-space: nowrap; text-align: right; }
+
+/* one block per account on a phone, so the buttons stay on screen */
+@media (max-width: 599.98px) {
+  thead { display: none; }
+  tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--app-line); }
+  td { display: inline-block; padding: 2px 12px; border: 0; }
+  td:first-child, .actions { display: block; text-align: left; }
+  .purchases::after { content: ' purchases'; }
+}
