@@ -28,11 +28,13 @@ import { StockService, Stock } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
 import { HttpErrorResponse } from '@angular/common/http';
+import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({
   selector: 'app-stock-dialog',
   standalone: true,
   imports: [
+    FormErrorComponent,
     MatDialogTitle,
     MatDialogContent,
     MatFormFieldModule,

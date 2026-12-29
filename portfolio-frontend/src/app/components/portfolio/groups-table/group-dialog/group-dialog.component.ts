@@ -13,11 +13,13 @@ import {
   MatDialogRef,
   MatDialogTitle
 } from '@angular/material/dialog';
+import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({
   selector: 'app-add-group',
   standalone: true,
   imports: [
+    FormErrorComponent,
     FormsModule,
     MatFormField,
     MatInput,

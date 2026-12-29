@@ -6,9 +6,7 @@
       <mat-label>Group Name</mat-label>
       <input matInput [(ngModel)]="groupName" name="groupName" required placeholder="Enter group name" />
     </mat-form-field>
-    @if (errorMessage) {
-      <p class="failure" role="alert">{{ errorMessage }}</p>
-    }
+    <app-form-error [message]="errorMessage"></app-form-error>
   </div>
 
   <div mat-dialog-actions>

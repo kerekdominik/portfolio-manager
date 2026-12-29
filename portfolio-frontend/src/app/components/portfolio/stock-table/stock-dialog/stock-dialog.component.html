@@ -52,9 +52,7 @@
         </mat-option>
       </mat-select>
     </mat-form-field>
-    @if (errorMessage) {
-      <p class="failure" role="alert">{{ errorMessage }}</p>
-    }
+    <app-form-error [message]="errorMessage"></app-form-error>
   </div>
 
   <div mat-dialog-actions>
