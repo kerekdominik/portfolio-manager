@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CryptoDialogComponent } from './crypto-dialog.component';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 
@@ -32,5 +32,16 @@ describe('CryptoDialogComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  // noon would hide the bug: the date picker gives midnight, in summer two hours ahead of UTC in Budapest
+  it('saves the day that was picked, also in summer time', () => {
+    const http = TestBed.inject(HttpTestingController);
+    component.data.cryptoList = [];
+    component.cryptoForm.patchValue({name: 'X', quantity: 1, price: 1, purchaseDate: new Date(2025, 6, 18)});
+
+    component.onSave();
+
+    expect(http.expectOne({method: 'POST', url: '/api/crypto'}).request.body.purchaseDate).toBe('2025-07-18');
   });
 });

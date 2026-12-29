@@ -25,6 +25,7 @@ import {
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { StockService, Stock } from '../../../services/stock.service';
+import { fromIsoDate, toIsoDate } from '../../../services/dates';
 
 @Component({
   selector: 'app-stock-dialog',
@@ -103,7 +104,7 @@ export class StockDialogComponent implements OnInit {
             exchange: this.data.element.exchange,
             quantity: this.data.element.quantity,
             price: this.data.element.price,
-            purchaseDate: new Date(this.data.element.purchaseDate),
+            purchaseDate: fromIsoDate(this.data.element.purchaseDate),
             groupId: selectedGroup ? selectedGroup.id : ''
           });
         }
@@ -151,9 +152,7 @@ export class StockDialogComponent implements OnInit {
     if (this.stockForm.valid) {
       const formData = this.stockForm.getRawValue();
 
-      const purchaseDate = new Date(formData.purchaseDate);
-      purchaseDate.setHours(1, 0, 0, 0); // Set to 1AM to avoid timezone issues
-      const formattedDate = purchaseDate.toISOString().slice(0, 10);
+      const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
       const stockData: Stock = {
         id: formData.id,
