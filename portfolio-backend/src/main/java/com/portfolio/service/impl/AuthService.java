@@ -6,6 +6,8 @@ import com.portfolio.dto.auth.RegisterRequestDto;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.mapper.UserMapper;
+import com.portfolio.exception.ConflictException;
+import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +28,7 @@ public class AuthService {
 
     public AuthenticationResponseDto register(RegisterRequestDto registerRequestDto) {
         if (userRepository.findByEmail(registerRequestDto.getEmail()).isPresent()) {
-            throw new IllegalArgumentException("Email already in use");
+            throw new ConflictException("Email already in use");
         }
 
         User user = userMapper.userDtoToUser(registerRequestDto);
@@ -51,7 +53,7 @@ public class AuthService {
                 )
         );
         User user = userRepository.findByEmail(loginRequestDto.getEmail())
-                .orElseThrow();
+                .orElseThrow(() -> new NotFoundException("User not found"));
         String jwtToken = jwtService.generateToken(user);
         return AuthenticationResponseDto.builder()
                 .token(jwtToken)

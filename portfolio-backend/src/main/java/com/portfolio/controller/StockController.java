@@ -10,6 +10,7 @@ import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.entity.enums.AssetCategory;
 import com.portfolio.exception.ExternalApiException;
+import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
@@ -19,6 +20,7 @@ import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.StockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -54,11 +56,11 @@ public class StockController {
     @PostMapping
     @Operation(summary = "Add stock to portfolio", description = "Adds a new stock to the user's portfolio.")
     public ResponseEntity<Map<String, String>> addStockToPortfolio(
-            @RequestBody StockRequestDto stockRequest,
+            @Valid @RequestBody StockRequestDto stockRequest,
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Optional<StockListItem> stockListItemOpt = stockListRepository.findBySymbol(stockRequest.getSymbol());
         if (stockListItemOpt.isEmpty()) {
@@ -97,7 +99,7 @@ public class StockController {
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         List<StockResponseDto> stocks = portfolioPriceService.refreshPrices(portfolio).stream()
                 .filter(asset -> asset.getAsset() instanceof Stock)
@@ -111,11 +113,11 @@ public class StockController {
     @Operation(summary = "Update stock in portfolio", description = "Updates the details of a stock in the user's portfolio.")
     public ResponseEntity<Map<String, String>> updateStockInPortfolio(
             @PathVariable Long id,
-            @RequestBody StockRequestDto stockRequest,
+            @Valid @RequestBody StockRequestDto stockRequest,
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
         if (portfolioAssetOpt.isEmpty()) {
@@ -146,7 +148,7 @@ public class StockController {
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
         if (portfolioAssetOpt.isPresent()) {

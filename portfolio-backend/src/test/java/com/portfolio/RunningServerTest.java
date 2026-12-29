@@ -1,23 +1,31 @@
 package com.portfolio;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
+import com.portfolio.entity.asset.external.CryptoListItem;
 import com.portfolio.entity.enums.Role;
+import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import com.portfolio.service.ExternalStockService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
 
 /**
  * Real HTTP against a running server: Spring renders errors through an internal dispatch that MockMvc does not
@@ -43,6 +51,8 @@ class RunningServerTest {
 
     @Autowired
     private UserRepository users;
+    @Autowired
+    private CryptoListRepository coins;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -66,6 +76,80 @@ class RunningServerTest {
         assertEquals(404, send("DELETE", "/api/watchlist/999", "", token).statusCode());
         assertEquals(400, send("POST", "/api/watchlist",
                 "{\"type\":\"CRYPTOCURRENCY\",\"externalId\":\"nope\"}", token).statusCode());
+    }
+
+    private String signUp(String email) throws Exception {
+        String registered = send("POST", "/api/auth/register", """
+                {"username":"someone","email":"%s","password":"Secret123!","firstName":"A","lastName":"B"}"""
+                .formatted(email), null).body();
+        return new ObjectMapper().readTree(registered).path("token").asText();
+    }
+
+    private void assertRefused(int status, String message, HttpResponse<String> response) throws Exception {
+        assertEquals(status, response.statusCode(), response.body());
+        assertEquals(message, new ObjectMapper().readTree(response.body()).path("error").asText());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            {"id":"bitcoin","price":1,"quantity":0}                              | Quantity must be more than 0
+            {"id":"bitcoin","price":1,"quantity":-2}                             | Quantity must be more than 0
+            {"id":"bitcoin","price":1}                                           | Quantity is required
+            {"id":"bitcoin","price":-1,"quantity":1}                             | Price cannot be negative
+            {"id":"bitcoin","quantity":1}                                        | Price is required
+            {"id":"bitcoin","price":1,"quantity":1,"purchaseDate":"2999-01-01"}  | Purchase date cannot be in the future
+            {"id":"bitcoin","price":"abc","quantity":1}                          | Failed to read request
+            """)
+    void aBadPurchaseIsRefusedWithAReason(String body, String reason) throws Exception {
+        String token = signUp("bad" + (body + reason).hashCode() + "@example.com");
+
+        assertRefused(400, reason, send("POST", "/api/crypto", body, token));
+        if (!reason.startsWith("Failed")) {
+            assertRefused(400, reason, send("PUT", "/api/stock/1", body, token));
+        }
+    }
+
+    @Test
+    void aGoodPurchaseIsSaved_alsoForFreeAndWithoutAGroup() throws Exception {
+        coins.save(new CryptoListItem("bitcoin", "btc", "Bitcoin"));
+        when(cryptos.getCryptoPriceInUsd("bitcoin"))
+                .thenReturn(new CurrentCryptoResponse(Map.of("bitcoin", Map.of("usd", 5.0))));
+
+        // the form sends an empty group when none is chosen
+        assertEquals(200, send("POST", "/api/crypto", """
+                {"id":"bitcoin","price":0,"quantity":0.5,"purchaseDate":"2025-07-18","groupId":""}""",
+                signUp("good@example.com")).statusCode());
+    }
+
+    @Test
+    void otherRefusalsAlsoGiveAReason() throws Exception {
+        String token = signUp("other@example.com");
+
+        assertRefused(400, "Name is required", send("POST", "/api/groups", "{\"name\":\"  \"}", token));
+        assertRefused(400, "Invalid asset ID", send("POST", "/api/crypto", "{\"price\":1,\"quantity\":1}", token));
+        assertRefused(400, "Invalid stock symbol", send("POST", "/api/stock", "{\"price\":1,\"quantity\":1}", token));
+        assertRefused(404, "Not on the watchlist", send("DELETE", "/api/watchlist/999", "", token));
+        assertRefused(409, "Email already in use", send("POST", "/api/auth/register", """
+                {"username":"x","email":"other@example.com","password":"Secret123!","firstName":"A","lastName":"B"}""", null));
+        assertRefused(400, "Password should have at least 6 characters", send("POST", "/api/auth/register", """
+                {"username":"x","email":"short@example.com","password":"abc","firstName":"A","lastName":"B"}""", null));
+    }
+
+    @Test
+    void aPriceProviderFailureIsNotOurError() throws Exception {
+        coins.save(new CryptoListItem("ethereum", "eth", "Ethereum"));
+        when(cryptos.getCryptoPriceInUsd("ethereum")).thenThrow(new IOException("down"));
+
+        assertRefused(502, "Error fetching current price for crypto ethereum", send("POST", "/api/crypto",
+                "{\"id\":\"ethereum\",\"price\":1,\"quantity\":1}", signUp("provider@example.com")));
+    }
+
+    @Test
+    void aWrongPasswordIsStillA401() throws Exception {
+        signUp("login@example.com");
+
+        assertEquals(401, send("POST", "/api/auth/login",
+                "{\"email\":\"login@example.com\",\"password\":\"wrong-one\"}", null).statusCode());
     }
 
     @Test

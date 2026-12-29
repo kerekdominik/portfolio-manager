@@ -2,6 +2,7 @@ package com.portfolio.controller;
 
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
+import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.PnlCalculationService;
@@ -45,7 +46,7 @@ public class DashboardController {
     @Operation(summary = "Get portfolio composition", description = "Returns the portfolio composition by asset types (e.g., percentage of stocks vs cryptocurrencies).")
     public ResponseEntity<Map<String, Double>> getPortfolioComposition(@AuthenticationPrincipal User user) {
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Map<String, Double> composition = portfolioCompositionService.calculateComposition(portfolio);
         return ResponseEntity.ok(composition);
@@ -80,7 +81,7 @@ public class DashboardController {
 
     private Portfolio portfolioWithFreshPrices(User user) {
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
         portfolioPriceService.refreshPrices(portfolio);
         return portfolio;
     }

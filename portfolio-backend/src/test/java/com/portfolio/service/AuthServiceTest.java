@@ -6,6 +6,7 @@ import com.portfolio.dto.auth.RegisterRequestDto;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.mapper.UserMapper;
+import com.portfolio.exception.ConflictException;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.impl.AuthService;
@@ -102,7 +103,7 @@ class AuthServiceTest {
         when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(new User()));
 
         // Act & Assert
-        Exception exception = assertThrows(IllegalArgumentException.class, () -> {
+        Exception exception = assertThrows(ConflictException.class, () -> {
             authService.register(registerRequestDto);
         });
 

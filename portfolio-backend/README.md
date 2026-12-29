@@ -204,6 +204,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/dashboard/pnl-s
 ```
 Check the request and response fields in Swagger UI (`LoginRequestDto`, `AuthenticationResponseDto`), as this example assumes the token field is called `token`.
 
+A refused request answers with its reason as `{"error": "Quantity must be more than 0"}`: 400 for invalid input, 401 when not signed in, 404 for something that does not exist, 409 for a duplicate, 502 when a price provider fails. Unexpected errors are a 500 without details.
+
 ## Authentication
 
 ```mermaid
