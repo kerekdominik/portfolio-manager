@@ -30,6 +30,8 @@ public class ExternalStockServiceImpl implements ExternalStockService {
 
     private static final String ALPHA_VANTAGE_QUERY_URL = "https://www.alphavantage.co/query";
 
+    private static final int MAX_COLUMN_LENGTH = 255;
+
     private final StockListItemRepository stockListItemRepository;
     private final HttpClient client;
     private final String apiKey;
@@ -66,7 +68,7 @@ public class ExternalStockServiceImpl implements ExternalStockService {
         for (int i = 1; i < lines.length; i++) { // index 0 is the header row
             List<String> data = splitCsvLine(lines[i]);
             if (data.size() >= 7) {
-                stockList.add(new StockListItem(data.get(0), data.get(1), data.get(2), data.get(3), data.get(6)));
+                stockList.add(new StockListItem(data.get(0), fitColumn(data.get(1)), data.get(2), data.get(3), data.get(6)));
             }
         }
 
@@ -109,6 +111,10 @@ public class ExternalStockServiceImpl implements ExternalStockService {
                 .findFirst();
     }
 
+    private static String fitColumn(String value) {
+        return value.length() <= MAX_COLUMN_LENGTH ? value : value.substring(0, MAX_COLUMN_LENGTH);
+    }
+
     // a quoted field may contain commas, and a doubled quote stands for one quote
     private static List<String> splitCsvLine(String line) {
         List<String> fields = new ArrayList<>();
@@ -129,6 +135,10 @@ public class ExternalStockServiceImpl implements ExternalStockService {
                 field.append(c);
             }
             i++;
+        }
+        if (quoted) {
+            // the quote never closes, so take it as part of the text rather than lose the row
+            return List.of(line.split(",", -1));
         }
         fields.add(field.toString());
         return fields;

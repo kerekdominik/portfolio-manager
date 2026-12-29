@@ -94,6 +94,20 @@ class ExternalStockServiceImplTest {
     }
 
     @Test
+    void fetchAllStocks_keepsARowWithAnUnmatchedQuoteAndCutsAnOverlongName() throws Exception {
+        String longName = "n".repeat(300);
+        givenResponse(200, "symbol,name,exchange,assetType,ipoDate,delistingDate,status\n"
+                + "ODD,\"Odd Co,NYSE,Stock,2001-01-02,null,Active\n"
+                + "LONG," + longName + ",NYSE,Stock,2001-01-02,null,Active\n");
+        List<StockListItem> expected = List.of(
+                new StockListItem("ODD", "\"Odd Co", "NYSE", "Stock", "Active"),
+                new StockListItem("LONG", longName.substring(0, 255), "NYSE", "Stock", "Active"));
+        when(stockListItemRepository.saveAll(expected)).thenReturn(expected);
+
+        assertEquals(expected, service.fetchAllStocks());
+    }
+
+    @Test
     void fetchAllStocks_errorStatus_throwsWithoutLeakingKey() throws Exception {
         givenResponse(503, null);
 
