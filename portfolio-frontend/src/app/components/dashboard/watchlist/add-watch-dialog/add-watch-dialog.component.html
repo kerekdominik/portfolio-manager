@@ -1,0 +1,31 @@
+<h1 mat-dialog-title>Add to watchlist</h1>
+<mat-dialog-content>
+  <div class="types" role="group" aria-label="Kind of asset">
+    <button mat-stroked-button type="button" [attr.aria-pressed]="type === 'CRYPTOCURRENCY'"
+            (click)="field.value = ''; select('CRYPTOCURRENCY')">Crypto</button>
+    <button mat-stroked-button type="button" [attr.aria-pressed]="type === 'STOCK'" (click)="field.value = ''; select('STOCK')">Stock</button>
+  </div>
+
+  <mat-form-field class="full-width">
+    <mat-label>Name or symbol</mat-label>
+    <input #field matInput [matAutocomplete]="auto" (input)="search(field.value)">
+    @if (loading) {
+      <mat-hint>Loading the list…</mat-hint>
+    } @else if (!options.length && !errorMessage) {
+      <mat-hint>No {{ type === 'STOCK' ? 'stocks' : 'coins' }} are available to pick.</mat-hint>
+    }
+    <mat-autocomplete #auto="matAutocomplete" [displayWith]="label" (optionSelected)="choose($event.option.value)">
+      @for (asset of suggestions; track asset.externalId) {
+        <mat-option [value]="asset">{{ label(asset) }}</mat-option>
+      }
+    </mat-autocomplete>
+  </mat-form-field>
+
+  @if (errorMessage) {
+    <p class="failure" role="alert">{{ errorMessage }}</p>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button type="button" mat-dialog-close>Cancel</button>
+  <button mat-flat-button type="button" [disabled]="!chosen" (click)="save()">Add</button>
+</mat-dialog-actions>
