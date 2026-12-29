@@ -39,6 +39,15 @@ describe('AppComponent', () => {
     expect(title.getTitle()).toEqual('Portfolio - DEV');
   });
 
+  it('should show which version is running', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer');
+
+    expect(footer?.textContent?.trim()).toBe('Version dev');
+  });
+
   it('should render the menu and the router outlet', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
