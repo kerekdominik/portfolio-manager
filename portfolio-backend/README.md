@@ -183,6 +183,9 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/groups` | Your groups |
 | | `PUT /api/groups/{id}` | Rename or update a group |
 | | `DELETE /api/groups/{id}` | Delete a group |
+| **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
+| | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
+| | `DELETE /api/watchlist/{id}` | Stop following |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |
 | | `GET /api/dashboard/group-pnl` | PnL per group |
@@ -235,6 +238,7 @@ erDiagram
     COMMON_ASSET ||--o{ PORTFOLIO_ASSET : "held as"
     COMMON_ASSET ||--|| STOCK : "is a"
     COMMON_ASSET ||--|| CRYPTOCURRENCY : "is a"
+    USER ||--o{ WATCHLIST_ITEM : follows
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -245,14 +249,15 @@ erDiagram
 
 - A user currently has **one portfolio**.
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
+- `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.
 
 ## External data sources
 
 | Source | Used for | Notes |
 |---|---|---|
-| [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). The portfolio and dashboard endpoints fetch all held coins in one request and save the prices; if CoinGecko fails, the last saved price is used. |
-| [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. |
+| [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). All coins needed are fetched in one request and saved; the 1 January price of watched coins is fetched once a year. If CoinGecko fails, the last saved price is used. |
+| [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. |
 
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.

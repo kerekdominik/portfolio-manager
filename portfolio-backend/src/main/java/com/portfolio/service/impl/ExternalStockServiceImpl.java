@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.exception.ExternalApiException;
+import com.portfolio.exception.RateLimitException;
 import com.portfolio.repository.StockListItemRepository;
 import com.portfolio.service.ExternalStockService;
 import jakarta.annotation.PostConstruct;
@@ -18,9 +19,11 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -73,13 +76,43 @@ public class ExternalStockServiceImpl implements ExternalStockService {
             throw new ExternalApiException("Alpha Vantage API key is not configured (set ALPHAVANTAGE_API_KEY)");
         }
 
-        JsonNode globalQuoteNode = objectMapper.readTree(get(queryUrl("GLOBAL_QUOTE", symbol))).path("Global Quote");
+        JsonNode price = query("GLOBAL_QUOTE", symbol).path("Global Quote").path("05. price");
 
-        if (globalQuoteNode.isMissingNode()) {
+        if (price.isMissingNode()) {
             throw new ExternalApiException("No data found for symbol: " + symbol);
         }
 
-        return Double.parseDouble(globalQuoteNode.path("05. price").asText());
+        return Double.parseDouble(price.asText());
+    }
+
+    @Override
+    public boolean isConfigured() {
+        return hasApiKey();
+    }
+
+    @Override
+    public Optional<Double> getYearEndClose(String symbol, int year) throws IOException, InterruptedException {
+        JsonNode months = query("TIME_SERIES_MONTHLY", symbol).path("Monthly Time Series");
+
+        if (months.isMissingNode()) {
+            throw new ExternalApiException("No monthly prices found for symbol: " + symbol);
+        }
+
+        // keys are the last trading day of each month
+        String december = year + "-12-";
+        return months.properties().stream()
+                .filter(month -> month.getKey().startsWith(december))
+                .map(month -> Double.parseDouble(month.getValue().path("4. close").asText()))
+                .findFirst();
+    }
+
+    private JsonNode query(String function, String symbol) throws IOException, InterruptedException {
+        JsonNode response = objectMapper.readTree(get(queryUrl(function, symbol)));
+        // over the limit Alpha Vantage still answers 200, with only a note
+        if (response.has("Information") || response.has("Note")) {
+            throw new RateLimitException("Alpha Vantage request limit reached");
+        }
+        return response;
     }
 
     private boolean hasApiKey() {
@@ -97,6 +130,7 @@ public class ExternalStockServiceImpl implements ExternalStockService {
     private String get(String url) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(10))
                 .GET()
                 .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());

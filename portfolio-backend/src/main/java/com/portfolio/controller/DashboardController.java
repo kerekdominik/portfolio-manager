@@ -3,7 +3,7 @@ package com.portfolio.controller;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.repository.PortfolioRepository;
-import com.portfolio.service.impl.CryptoPriceService;
+import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.PnlCalculationService;
 import com.portfolio.service.impl.PortfolioCompositionService;
 import com.portfolio.service.impl.PortfolioValueService;
@@ -30,7 +30,7 @@ public class DashboardController {
     private final PortfolioCompositionService portfolioCompositionService;
     private final PortfolioValueService portfolioValueService;
     private final PortfolioRepository portfolioRepository;
-    private final CryptoPriceService cryptoPriceService;
+    private final PortfolioPriceService portfolioPriceService;
 
     @GetMapping("/pnl-summary")
     @Operation(summary = "Get PNL summary", description = "Calculates and returns the total profit or loss for stocks and cryptocurrencies in the portfolio.")
@@ -81,7 +81,7 @@ public class DashboardController {
     private Portfolio portfolioWithFreshPrices(User user) {
         Portfolio portfolio = portfolioRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
-        cryptoPriceService.refreshPrices(portfolio);
+        portfolioPriceService.refreshPrices(portfolio);
         return portfolio;
     }
 }

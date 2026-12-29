@@ -16,7 +16,7 @@ import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.service.ExternalCryptoService;
-import com.portfolio.service.impl.CryptoPriceService;
+import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.CryptoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +59,7 @@ class CryptoControllerTest {
     @Mock
     private ExternalCryptoService externalCryptoService;
     @Mock
-    private CryptoPriceService cryptoPriceService;
+    private PortfolioPriceService portfolioPriceService;
 
     private CryptoController controller;
     private User user;
@@ -70,7 +70,7 @@ class CryptoControllerTest {
         Clock clock = Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
         controller = new CryptoController(portfolioAssetRepository, groupRepository, cryptoListRepository,
                 portfolioRepository, cryptoService, externalCryptoService, clock,
-                cryptoPriceService);
+                portfolioPriceService);
 
         user = User.builder().id(1L).email("test@example.com").build();
         portfolio = new Portfolio();
@@ -185,7 +185,7 @@ class CryptoControllerTest {
                 null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
         bitcoin.setCurrentPrice(150.0);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(cryptoPriceService.refreshPrices(portfolio)).thenReturn(List.of(bitcoin, apple));
+        when(portfolioPriceService.refreshPrices(portfolio)).thenReturn(List.of(bitcoin, apple));
 
         ResponseEntity<List<CryptoResponseDto>> response = controller.getAllCryptosInPortfolio(user);
 

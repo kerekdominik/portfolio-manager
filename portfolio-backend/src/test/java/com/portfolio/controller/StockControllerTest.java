@@ -2,6 +2,7 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.StockRequestDto;
 import com.portfolio.dto.StockResponseDto;
+import com.portfolio.entity.AssetPrice;
 import com.portfolio.entity.Group;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.PortfolioAsset;
@@ -14,9 +15,9 @@ import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.StockListRepository;
-import com.portfolio.service.ExternalStockService;
+import com.portfolio.service.impl.AssetPriceService;
+import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.StockService;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +27,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -34,6 +34,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import static com.portfolio.entity.enums.AssetCategory.STOCK;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,7 +57,9 @@ class StockControllerTest {
     @Mock
     private StockService stockService;
     @Mock
-    private ExternalStockService externalStockService;
+    private AssetPriceService assetPriceService;
+    @Mock
+    private PortfolioPriceService portfolioPriceService;
 
     private StockController controller;
     private User user;
@@ -65,17 +69,13 @@ class StockControllerTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
         controller = new StockController(portfolioAssetRepository, groupRepository, stockListRepository,
-                portfolioRepository, stockService, externalStockService, clock);
+                portfolioRepository, stockService, assetPriceService, portfolioPriceService,
+                clock);
 
         user = User.builder().id(1L).email("test@example.com").build();
         portfolio = new Portfolio();
         portfolio.setId(10L);
         portfolio.setUser(user);
-    }
-
-    @AfterEach
-    void clearInterruptFlag() {
-        Thread.interrupted();
     }
 
     private static StockRequestDto request(String symbol, double price, double quantity, LocalDate date, Long groupId) {
@@ -98,7 +98,7 @@ class StockControllerTest {
     void addStock_savesAssetWithCurrentPriceTodayAndGroup() throws Exception {
         Group group = new Group("Tech", user);
         givenListedStock("AAPL");
-        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenReturn(190.0);
+        givenCurrentPrice("AAPL", 190.0);
         when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.of(group));
 
         ResponseEntity<Map<String, String>> response = controller.addStockToPortfolio(
@@ -125,7 +125,7 @@ class StockControllerTest {
     void addStock_keepsGivenPurchaseDateWithoutGroup() throws Exception {
         LocalDate purchaseDate = LocalDate.of(2025, 6, 1);
         givenListedStock("AAPL");
-        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenReturn(190.0);
+        givenCurrentPrice("AAPL", 190.0);
 
         controller.addStockToPortfolio(request("AAPL", 150.0, 1.0, purchaseDate, null), user);
 
@@ -159,25 +159,19 @@ class StockControllerTest {
     }
 
     @Test
-    void addStock_priceLookupFails_throwsExternalApiException() throws Exception {
+    void addStock_withoutAPrice_throwsExternalApiException() {
         givenListedStock("AAPL");
-        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenThrow(new IOException("Alpha Vantage down"));
-        StockRequestDto request = request("AAPL", 1.0, 1.0, null, null);
-
-        ExternalApiException exception = assertThrows(ExternalApiException.class,
-                () -> controller.addStockToPortfolio(request, user));
-        assertInstanceOf(IOException.class, exception.getCause());
-        verify(portfolioAssetRepository, never()).save(any());
-    }
-
-    @Test
-    void addStock_priceLookupInterrupted_keepsInterruptFlag() throws Exception {
-        givenListedStock("AAPL");
-        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenThrow(new InterruptedException());
+        givenCurrentPrice("AAPL", null);
         StockRequestDto request = request("AAPL", 1.0, 1.0, null, null);
 
         assertThrows(ExternalApiException.class, () -> controller.addStockToPortfolio(request, user));
-        assertTrue(Thread.currentThread().isInterrupted());
+        verify(portfolioAssetRepository, never()).save(any());
+    }
+
+    private void givenCurrentPrice(String symbol, Double value) {
+        AssetPrice price = new AssetPrice(STOCK, symbol);
+        price.setPrice(value);
+        when(assetPriceService.prices(STOCK, List.of(symbol))).thenReturn(Map.of(symbol, price));
     }
 
     @Test
@@ -187,7 +181,7 @@ class StockControllerTest {
         PortfolioAsset bitcoin = new PortfolioAsset(1L, portfolio, new Crypto("bitcoin", "Bitcoin", "btc"),
                 null, 1.0, LocalDate.of(2025, 1, 1), 100.0, 120.0);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(portfolioAssetRepository.findByPortfolio(portfolio)).thenReturn(List.of(apple, bitcoin));
+        when(portfolioPriceService.refreshPrices(portfolio)).thenReturn(List.of(apple, bitcoin));
 
         ResponseEntity<List<StockResponseDto>> response = controller.getAllStocksInPortfolio(user);
 
@@ -205,7 +199,7 @@ class StockControllerTest {
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
                 null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(portfolioAssetRepository.findByPortfolio(portfolio)).thenReturn(List.of(apple));
+        when(portfolioPriceService.refreshPrices(portfolio)).thenReturn(List.of(apple));
 
         StockResponseDto dto = controller.getAllStocksInPortfolio(user).getBody().get(0);
 
@@ -283,7 +277,7 @@ class StockControllerTest {
     @Test
     void addStock_ignoresAnotherUsersGroup() throws Exception {
         givenListedStock("AAPL");
-        when(externalStockService.getCurrentStockPriceInUSD("AAPL")).thenReturn(190.0);
+        givenCurrentPrice("AAPL", 190.0);
         Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
         lenient().when(groupRepository.findById(5L)).thenReturn(Optional.of(foreign));
         lenient().when(groupRepository.findByIdAndUser(5L, user)).thenReturn(Optional.empty());

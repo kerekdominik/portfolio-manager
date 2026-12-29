@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.exception.ExternalApiException;
+import com.portfolio.exception.RateLimitException;
 import com.portfolio.repository.StockListItemRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +16,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -111,7 +113,7 @@ class ExternalStockServiceImplTest {
 
     @Test
     void getCurrentStockPriceInUSD_missingQuote_throws() throws Exception {
-        givenResponse(200, "{\"Information\":\"rate limit reached\"}");
+        givenResponse(200, "{}");
 
         ExternalApiException exception = assertThrows(ExternalApiException.class,
                 () -> service.getCurrentStockPriceInUSD("AAPL"));
@@ -131,5 +133,44 @@ class ExternalStockServiceImplTest {
     @Test
     void springConstructor_createsDefaultHttpClient() {
         assertNotNull(new ExternalStockServiceImpl(stockListItemRepository, TEST_KEY));
+    }
+
+    @Test
+    void getCurrentStockPriceInUSD_atTheLimit_throwsRateLimit() throws Exception {
+        givenResponse(200, "{\"Information\":\"25 requests per day\"}");
+
+        assertThrows(RateLimitException.class, () -> service.getCurrentStockPriceInUSD("AAPL"));
+    }
+
+    @Test
+    void getCurrentStockPriceInUSD_emptyQuote_throwsNoData() throws Exception {
+        givenResponse(200, "{\"Global Quote\":{}}");
+
+        assertThrows(ExternalApiException.class, () -> service.getCurrentStockPriceInUSD("AAPL"));
+    }
+
+    @Test
+    void getYearEndClose_readsDecemberOfThatYear() throws Exception {
+        givenResponse(200, """
+                {"Monthly Time Series": {
+                  "2026-01-30": {"4. close": "210.0"},
+                  "2025-12-31": {"4. close": "160.5"},
+                  "2025-11-28": {"4. close": "150.0"}}}""");
+
+        assertEquals(Optional.of(160.5), service.getYearEndClose("AAPL", 2025));
+        assertTrue(sentUrl().contains("function=TIME_SERIES_MONTHLY&symbol=AAPL"));
+    }
+
+    @Test
+    void getYearEndClose_isEmptyForAStockListedLater() throws Exception {
+        givenResponse(200, "{\"Monthly Time Series\": {\"2026-01-30\": {\"4. close\": \"10.0\"}}}");
+
+        assertEquals(Optional.empty(), service.getYearEndClose("NEW", 2025));
+    }
+
+    @Test
+    void isConfiguredOnlyWithAKey() {
+        assertTrue(service.isConfigured());
+        assertFalse(new ExternalStockServiceImpl(stockListItemRepository, httpClient, " ").isConfigured());
     }
 }
