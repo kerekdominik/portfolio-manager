@@ -2,6 +2,7 @@
   <configuration default="false" name="Backend (dev)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <envs>
       <env name="SERVER_PORT" value="8090" />
+      <env name="SPRING_PROFILES_ACTIVE" value="dev" />
       <env name="SPRING_CONFIG_IMPORT" value="optional:file:$USER_HOME$/.config/portfolio-manager/dev.properties" />
     </envs>
     <module name="portfolio-backend.main" />
