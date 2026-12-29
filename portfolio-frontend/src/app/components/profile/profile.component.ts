@@ -1,14 +1,12 @@
 import { Component } from '@angular/core';
-import { MatCardModule } from '@angular/material/card';
 import { MatButtonModule } from '@angular/material/button';
-import {NgOptimizedImage} from '@angular/common';
 import {User, UserService} from '../../core/services/user.service';
 import {AuthService} from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [MatCardModule, MatButtonModule, NgOptimizedImage],
+  imports: [MatButtonModule],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.css']
 })

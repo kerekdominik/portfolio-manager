@@ -3,8 +3,8 @@ import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {MatInputModule} from '@angular/material/input';
 import {MatButtonModule} from '@angular/material/button';
-import {MatCardModule} from '@angular/material/card';
 import {Router} from '@angular/router';
+import {BrandComponent} from '../../shared/components/brand/brand.component';
 import {AuthService} from '../../core/services/auth.service';
 
 @Component({
@@ -15,10 +15,10 @@ import {AuthService} from '../../core/services/auth.service';
     FormsModule,
     MatInputModule,
     MatButtonModule,
-    MatCardModule
+    BrandComponent
   ],
   templateUrl: './login.component.html',
-  styleUrl: './login.component.css'
+  styleUrl: '../../shared/auth-page.css'
 })
 export class LoginComponent {
   email: string = '';
