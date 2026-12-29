@@ -7,7 +7,6 @@ import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.RateLimitException;
 import com.portfolio.repository.StockListItemRepository;
 import com.portfolio.service.ExternalStockService;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,7 +38,7 @@ public class ExternalStockServiceImpl implements ExternalStockService {
     @Autowired
     public ExternalStockServiceImpl(StockListItemRepository stockListItemRepository,
                                     @Value("${alphavantage.api.key:}") String apiKey) {
-        this(stockListItemRepository, HttpClient.newHttpClient(), apiKey);
+        this(stockListItemRepository, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), apiKey);
     }
 
     ExternalStockServiceImpl(StockListItemRepository stockListItemRepository, HttpClient client, String apiKey) {
@@ -48,7 +47,6 @@ public class ExternalStockServiceImpl implements ExternalStockService {
         this.apiKey = apiKey;
     }
 
-    @PostConstruct
     @Override
     public List<StockListItem> fetchAllStocks() throws IOException, InterruptedException {
         if (!hasApiKey()) {
@@ -57,7 +55,12 @@ public class ExternalStockServiceImpl implements ExternalStockService {
         }
 
         // CSV columns: symbol, name, exchange, assetType, ipoDate, delistingDate, status
-        String[] lines = get(queryUrl("LISTING_STATUS", null)).split("\\R");
+        String csv = get(queryUrl("LISTING_STATUS", null));
+        // over the limit the answer is a JSON note instead of the CSV
+        if (csv.stripLeading().startsWith("{")) {
+            throw new RateLimitException("Alpha Vantage request limit reached");
+        }
+        String[] lines = csv.split("\\R");
 
         List<StockListItem> stockList = new ArrayList<>();
         for (int i = 1; i < lines.length; i++) { // index 0 is the header row
