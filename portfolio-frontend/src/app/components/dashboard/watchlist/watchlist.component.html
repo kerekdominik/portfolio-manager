@@ -1,0 +1,46 @@
+<section class="card">
+  <div class="title-row">
+    <h2>Watchlist</h2>
+    <button type="button" class="watch" (click)="openAdd()">+ Watch</button>
+  </div>
+
+  @if (errorMessage) {
+    <p class="down" role="alert">{{ errorMessage }}</p>
+  }
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="32" aria-label="Loading the watchlist"></mat-spinner></div>
+    }
+    @case ('error') {
+      <div class="status" role="alert">
+        <p>The watchlist could not be loaded.</p>
+        <button type="button" class="retry" (click)="load()">Try again</button>
+      </div>
+    }
+    @case ('ready') {
+      @for (asset of assets; track asset.id) {
+        <div class="watched">
+          <span class="who"><b>{{ asset.name }}</b><small>{{ asset.symbol.toUpperCase() }}</small></span>
+          <span class="numbers">
+            @if (asset.price === null) {
+              <small>Price not available</small>
+            } @else {
+              <b>{{ asset.price | currency:'USD':'symbol':'1.2-8' }}</b>
+              @if (asset.ytdPercent !== null) {
+                <small class="change" [class.down]="asset.ytdPercent < 0">YTD {{ asset.ytdPercent | signed:'percent' }}</small>
+              }
+              @if (isOld(asset)) {
+                <small>as of {{ fromIsoDate(asset.priceDate!) | date:'MMM d' }}</small>
+              }
+            }
+          </span>
+          <button type="button" class="remove" [attr.aria-label]="'Remove ' + asset.name + ' from the watchlist'"
+                  (click)="remove(asset)">×</button>
+        </div>
+      } @empty {
+        <p class="status">Nothing watched yet. Use “+ Watch” to follow a stock or coin.</p>
+      }
+    }
+  }
+</section>

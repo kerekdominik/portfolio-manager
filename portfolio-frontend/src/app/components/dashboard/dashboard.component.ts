@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { DailyCryptoPricesComponent } from './daily-crypto-prices/daily-crypto-prices.component';
+import { WatchlistComponent } from './watchlist/watchlist.component';
 import { HoldingsService } from '../services/holdings.service';
 import { byAsset, byGroup, GroupTotals, Holding, Lot, totals, Totals } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
@@ -22,7 +22,7 @@ interface Overview {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe, RouterLink, MatProgressSpinner, DailyCryptoPricesComponent, SignedPipe],
+  imports: [CurrencyPipe, DecimalPipe, RouterLink, MatProgressSpinner, WatchlistComponent, SignedPipe],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
