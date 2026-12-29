@@ -195,6 +195,7 @@ class CryptoControllerTest {
         assertEquals(1L, dto.getId());
         assertEquals("Bitcoin", dto.getName());
         assertEquals("btc", dto.getSymbol());
+        assertEquals("bitcoin", dto.getCoinId());
         assertEquals(200.0, dto.getOriginalValue());
         assertEquals(150.0, dto.getCurrentPrice());
         assertEquals(300.0, dto.getCurrentValue());
