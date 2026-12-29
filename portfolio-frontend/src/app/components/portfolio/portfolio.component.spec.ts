@@ -1,31 +1,154 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { of } from 'rxjs';
 
 import { PortfolioComponent } from './portfolio.component';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
 describe('PortfolioComponent', () => {
-  let component: PortfolioComponent;
   let fixture: ComponentFixture<PortfolioComponent>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+  let open: jasmine.Spy;
+
+  const apple = {id: 1, name: 'Apple', symbol: 'AAPL', quantity: 10, price: 100, currentPrice: 150,
+    purchaseDate: '2025-03-14', groupName: 'Tech'};
+  const moreApple = {...apple, id: 2, quantity: 5, price: 200, purchaseDate: '2026-01-20'};
+  const bitcoin = {id: 3, coinId: 'bitcoin', name: 'Bitcoin', symbol: 'btc', quantity: 1, price: 3000,
+    currentPrice: 4000, purchaseDate: '2025-02-05'};
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PortfolioComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([])
-      ]
-    })
-    .compileComponents();
-
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), provideNoopAnimations()]
+    }).compileComponents();
+    open = spyOn(TestBed.inject(MatDialog), 'open');
+    answer(undefined);
     fixture = TestBed.createComponent(PortfolioComponent);
-    component = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    page = fixture.nativeElement;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  /** What the next dialogs are closed with. */
+  function answer(result: unknown) {
+    open.and.returnValue({afterClosed: () => of(result)} as MatDialogRef<unknown>);
+  }
+
+  function respond(stocks: object[] = [apple, moreApple], cryptos: object[] = [bitcoin]) {
+    http.expectOne('/api/stock').flush(stocks);
+    http.expectOne('/api/crypto').flush(cryptos);
+    fixture.detectChanges();
+  }
+
+  const rows = () => Array.from(page.querySelectorAll<HTMLButtonElement>('.asset-row'));
+  const names = () => rows().map(row => row.querySelector('.name')!.textContent!.trim());
+
+  function click(selector: string) {
+    page.querySelector<HTMLButtonElement>(selector)!.click();
+    fixture.detectChanges();
+  }
+
+  it('lists one row per asset, largest value first', () => {
+    respond();
+
+    expect(names()).toEqual(['Bitcoin', 'Apple']);
+    expect(rows()[1].textContent).toContain('$2,250');
+  });
+
+  it('can show only coins or only stocks', () => {
+    respond();
+
+    click('.filter-crypto');
+    expect(names()).toEqual(['Bitcoin']);
+    click('.filter-stock');
+    expect(names()).toEqual(['Apple']);
+  });
+
+  it('opens a row to show each purchase', () => {
+    respond();
+    expect(page.querySelector('.purchase')).toBeNull();
+
+    rows()[1].click();
+    fixture.detectChanges();
+
+    expect(rows()[1].getAttribute('aria-expanded')).toBe('true');
+    const purchases = Array.from(page.querySelectorAll('.purchase'), p => p.textContent!.replace(/\s+/g, ' '));
+    expect(purchases.length).toBe(2);
+    expect(purchases[0]).toContain('Mar 14, 2025');
+    expect(purchases[0]).toContain('10 at $100.00');
+  });
+
+  it('edits the chosen purchase in the existing form', () => {
+    respond();
+    rows()[1].click();
+    fixture.detectChanges();
+
+    click('.purchase .edit');
+
+    expect(open).toHaveBeenCalledWith(StockDialogComponent,
+      jasmine.objectContaining({data: jasmine.objectContaining({element: jasmine.objectContaining({id: 1})})}));
+  });
+
+  it('keeps the purchase when the deletion is not confirmed', () => {
+    respond();
+    rows()[1].click();
+    fixture.detectChanges();
+    answer(false);
+
+    click('.purchase .delete');
+
+    expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, jasmine.anything());
+    http.expectNone('/api/stock/1');
+  });
+
+  it('deletes a confirmed purchase and reloads', () => {
+    respond();
+    rows()[1].click();
+    fixture.detectChanges();
+    answer(true);
+
+    click('.purchase .delete');
+    http.expectOne({method: 'DELETE', url: '/api/stock/1'}).flush({});
+    respond([moreApple], [bitcoin]);
+
+    expect(page.querySelectorAll('.purchase').length).toBe(1);
+  });
+
+  it('says so when a deletion fails', () => {
+    spyOn(console, 'error');
+    respond();
+    rows()[0].click();
+    fixture.detectChanges();
+    answer(true);
+
+    click('.purchase .delete');
+    http.expectOne('/api/crypto/3').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    expect(page.querySelector('[role="alert"]')!.textContent).toContain('could not be deleted');
+  });
+
+  it('offers a retry when loading fails', () => {
+    spyOn(console, 'error');
+    http.expectOne('/api/stock').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+    expect(http.expectOne('/api/crypto').cancelled).toBeTrue();
+
+    click('.error button');
+    respond();
+
+    expect(names().length).toBe(2);
+  });
+
+  it('tells a new user how to begin', () => {
+    respond([], []);
+
+    expect(page.querySelector('.empty')!.textContent).toContain('Add');
   });
 });

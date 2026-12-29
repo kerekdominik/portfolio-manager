@@ -1,5 +1,7 @@
 /** One purchase of a stock or a coin. */
 export interface Lot {
+  id?: string;
+  purchaseDate?: string;
   kind: 'stock' | 'crypto';
   /** Identifies the asset: the stock symbol or the CoinGecko coin id. */
   key: string;
@@ -26,6 +28,8 @@ export interface Holding extends Totals {
   averagePrice: number;
   currentPrice: number;
   purchases: number;
+  /** The single purchases, oldest first. */
+  lots: Lot[];
 }
 
 export interface GroupTotals extends Totals {
@@ -56,7 +60,8 @@ export function byAsset(lots: Lot[]): Holding[] {
         quantity,
         averagePrice: quantity ? sum.cost / quantity : 0,
         currentPrice: first.currentPrice,
-        purchases: purchases.length
+        purchases: purchases.length,
+        lots: [...purchases].sort((a, b) => (a.purchaseDate ?? '').localeCompare(b.purchaseDate ?? ''))
       };
     })
     .sort((a, b) => b.value - a.value);

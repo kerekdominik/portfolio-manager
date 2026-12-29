@@ -13,3 +13,20 @@ body {
   body { padding-bottom: 64px; }
   html { height: auto; }
 }
+
+/* add and edit forms use the whole screen on a phone */
+@media (max-width: 599.98px) {
+  .form-dialog.cdk-overlay-pane {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh;
+  }
+
+  .form-dialog .mat-mdc-dialog-surface {
+    border-radius: 0;
+  }
+
+  .form-dialog .mat-mdc-dialog-content {
+    max-height: none;
+  }
+}

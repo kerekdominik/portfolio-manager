@@ -1,4 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, EventEmitter, Output } from '@angular/core';
+import {filter} from 'rxjs';
+import {ConfirmDialogComponent} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   MatCell,
   MatCellDef,
@@ -38,6 +40,9 @@ import {Group, GroupService} from '../../services/group.service';
 export class GroupsTableComponent {
   displayedColumns: string[] = ['name', 'actions'];
   dataSource: Group[] = [];
+  /** A group was added, renamed or deleted, so the assets' group names may be out of date. */
+  @Output() readonly changed = new EventEmitter<void>();
+  errorMessage = '';
 
   constructor(
     public dialog: MatDialog,
@@ -67,6 +72,7 @@ export class GroupsTableComponent {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.loadGroups(); // Reload groups after adding a new one
+        this.changed.emit();
       }
     });
   }
@@ -80,18 +86,25 @@ export class GroupsTableComponent {
     dialogRef.afterClosed().subscribe(result => {
       if (result) {
         this.loadGroups(); // Reload groups after editing
+        this.changed.emit();
       }
     });
   }
 
   delete(element: Group): void {
-    this.groupService.deleteGroup(element.id).subscribe({
-      next: () => {
-        this.loadGroups(); // Reload groups after deleting
-      },
-      error: (error) => {
-        console.error("Error deleting group:", error);
-      }
-    });
+    this.errorMessage = '';
+    this.dialog.open(ConfirmDialogComponent, {data: {message: `Delete the group ${element.name}?`}})
+      .afterClosed()
+      .pipe(filter(Boolean))
+      .subscribe(() => this.groupService.deleteGroup(element.id).subscribe({
+        next: () => {
+          this.loadGroups(); // Reload groups after deleting
+          this.changed.emit();
+        },
+        error: (error) => {
+          console.error("Error deleting group:", error);
+          this.errorMessage = `${element.name} could not be deleted.`;
+        }
+      }));
   }
 }
