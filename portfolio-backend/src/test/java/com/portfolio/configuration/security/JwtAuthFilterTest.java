@@ -2,11 +2,15 @@ package com.portfolio.configuration.security;
 
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.JwtService;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -16,6 +20,9 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -120,5 +127,35 @@ class JwtAuthFilterTest {
 
         verifyNoInteractions(userDetailsService);
         verify(filterChain).doFilter(request, response);
+    }
+
+    static Stream<RuntimeException> unusableTokens() {
+        return Stream.of(new ExpiredJwtException(null, null, "expired"), new MalformedJwtException("garbled"),
+                new IllegalArgumentException("empty"));
+    }
+
+    // the request goes on unauthenticated, so the entry point answers 401 instead of a 500
+    @ParameterizedTest
+    @MethodSource("unusableTokens")
+    void unusableToken_continuesUnauthenticated(RuntimeException failure) throws Exception {
+        request.addHeader("Authorization", "Bearer some-token");
+        when(jwtService.extractEmail("some-token")).thenThrow(failure);
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+    }
+
+    @Test
+    void tokenOfADeletedAccount_continuesUnauthenticated() throws Exception {
+        request.addHeader("Authorization", "Bearer some-token");
+        when(jwtService.extractEmail("some-token")).thenReturn("gone@example.com");
+        when(userDetailsService.loadUserByUsername("gone@example.com")).thenThrow(new UsernameNotFoundException("gone"));
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 }
