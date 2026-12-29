@@ -56,7 +56,8 @@ class DatabaseMigrationTest {
                 "select table_name from information_schema.tables where table_schema = 'public'", String.class);
 
         for (String expected : List.of("users", "group", "portfolio", "portfolio_asset", "common_asset",
-                "stock", "cryptocurrency", "stock_list", "crypto_list")) {
+                "stock", "cryptocurrency", "stock_list", "crypto_list",
+                "watchlist_item", "asset_price")) {
             assertTrue(tables.contains(expected), "missing table " + expected + ", found " + tables);
         }
         assertEquals(1, jdbcTemplate.queryForObject(

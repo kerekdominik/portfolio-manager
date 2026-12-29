@@ -3,7 +3,7 @@ package com.portfolio.controller;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.repository.PortfolioRepository;
-import com.portfolio.service.impl.CryptoPriceService;
+import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.PnlCalculationService;
 import com.portfolio.service.impl.PortfolioCompositionService;
 import com.portfolio.service.impl.PortfolioValueService;
@@ -61,7 +61,7 @@ class DashboardControllerTest {
     private PortfolioRepository portfolioRepository;
 
     @MockitoBean
-    private CryptoPriceService cryptoPriceService;
+    private PortfolioPriceService portfolioPriceService;
 
     // Mock JwtService and UserDetailsService for security
     @MockitoBean
@@ -171,8 +171,8 @@ class DashboardControllerTest {
         mockMvc.perform(get("/api/dashboard/" + endpoint).with(authentication(getAuthentication())))
                 .andExpect(status().isOk());
 
-        InOrder order = inOrder(cryptoPriceService, pnlCalculationService, portfolioValueService);
-        order.verify(cryptoPriceService).refreshPrices(testPortfolio);
+        InOrder order = inOrder(portfolioPriceService, pnlCalculationService, portfolioValueService);
+        order.verify(portfolioPriceService).refreshPrices(testPortfolio);
         switch (endpoint) {
             case "pnl-summary" -> order.verify(pnlCalculationService).calculatePnlForPortfolio(testPortfolio);
             case "group-pnl" -> order.verify(pnlCalculationService).calculatePnlForGroups(testPortfolio);

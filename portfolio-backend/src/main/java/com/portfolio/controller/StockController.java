@@ -2,35 +2,35 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.StockRequestDto;
 import com.portfolio.dto.StockResponseDto;
+import com.portfolio.entity.AssetPrice;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.PortfolioAsset;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.asset.external.StockListItem;
+import com.portfolio.entity.enums.AssetCategory;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.StockListRepository;
+import com.portfolio.service.impl.AssetPriceService;
+import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.StockService;
-import com.portfolio.service.ExternalStockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-@Slf4j
 @RestController
 @RequestMapping("/api/stock")
 @RequiredArgsConstructor
@@ -47,7 +47,8 @@ public class StockController {
     private final StockListRepository stockListRepository;
     private final PortfolioRepository portfolioRepository;
     private final StockService stockService;
-    private final ExternalStockService externalStockService;
+    private final AssetPriceService assetPriceService;
+    private final PortfolioPriceService portfolioPriceService;
     private final Clock clock;
 
     @PostMapping
@@ -98,8 +99,7 @@ public class StockController {
         Portfolio portfolio = portfolioRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
 
-        List<PortfolioAsset> assets = portfolioAssetRepository.findByPortfolio(portfolio);
-        List<StockResponseDto> stocks = assets.stream()
+        List<StockResponseDto> stocks = portfolioPriceService.refreshPrices(portfolio).stream()
                 .filter(asset -> asset.getAsset() instanceof Stock)
                 .map(this::getStockResponseDto)
                 .toList();
@@ -158,15 +158,11 @@ public class StockController {
     }
 
     private double fetchCurrentPrice(String symbol) {
-        try {
-            return externalStockService.getCurrentStockPriceInUSD(symbol);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new ExternalApiException("Interrupted while fetching current price for stock " + symbol, e);
-        } catch (IOException e) {
-            log.error("Error fetching current price for stock {}", symbol, e);
-            throw new ExternalApiException("Error fetching current price for stock " + symbol, e);
+        AssetPrice price = assetPriceService.prices(AssetCategory.STOCK, List.of(symbol)).get(symbol);
+        if (price == null || price.getPrice() == null) {
+            throw new ExternalApiException("No price is available for stock " + symbol);
         }
+        return price.getPrice();
     }
 
     private StockResponseDto getStockResponseDto(PortfolioAsset stock) {
