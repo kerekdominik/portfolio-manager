@@ -85,6 +85,14 @@ class ExternalStockServiceImplTest {
     }
 
     @Test
+    void fetchAllStocks_overTheDailyLimit_throwsAndKeepsStoredList() throws Exception {
+        givenResponse(200, "{\"Information\": \"rate limit\"}");
+
+        assertThrows(RateLimitException.class, () -> service.fetchAllStocks());
+        verifyNoInteractions(stockListItemRepository);
+    }
+
+    @Test
     void fetchAllStocks_withoutApiKey_skipsImport() throws Exception {
         for (String missing : new String[]{null, "", "   "}) {
             ExternalStockServiceImpl withoutKey = new ExternalStockServiceImpl(stockListItemRepository, httpClient, missing);

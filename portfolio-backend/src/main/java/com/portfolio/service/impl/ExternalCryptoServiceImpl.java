@@ -7,7 +7,6 @@ import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
 import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.service.ExternalCryptoService;
-import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -35,7 +34,7 @@ public class ExternalCryptoServiceImpl implements ExternalCryptoService {
 
     @Autowired
     public ExternalCryptoServiceImpl(CryptoListRepository cryptoListRepository) {
-        this(cryptoListRepository, HttpClient.newHttpClient());
+        this(cryptoListRepository, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
     }
 
     ExternalCryptoServiceImpl(CryptoListRepository cryptoListRepository, HttpClient client) {
@@ -43,30 +42,23 @@ public class ExternalCryptoServiceImpl implements ExternalCryptoService {
         this.client = client;
     }
 
-    @PostConstruct
-    public void fetchAllCryptosAtStartup() throws IOException, InterruptedException {
+    @Override
+    public void refreshCryptoList() throws IOException, InterruptedException {
         HttpResponse<String> response = get(COINGECKO_API_BASE_URL + "/coins/list");
 
-        if (response.statusCode() == 200) {
-            List<CryptoListItemResponseDto> cryptoList = objectMapper.readValue(
-                    response.body(),
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, CryptoListItemResponseDto.class)
-            );
-
-            cryptoListRepository.deleteAll();
-
-            List<CryptoListItem> cryptoCurrencies = cryptoList.stream()
-                    .map(dto -> {
-                        CryptoListItem cryptoCurrency = new CryptoListItem();
-                        cryptoCurrency.setId(dto.getId());
-                        cryptoCurrency.setSymbol(dto.getSymbol());
-                        cryptoCurrency.setName(dto.getName());
-                        return cryptoCurrency;
-                    })
-                    .toList();
-
-            cryptoListRepository.saveAll(cryptoCurrencies);
+        if (response.statusCode() != 200) {
+            throw new IOException("CoinGecko coin list request failed with HTTP status " + response.statusCode());
         }
+
+        List<CryptoListItemResponseDto> cryptoList = objectMapper.readValue(
+                response.body(),
+                objectMapper.getTypeFactory().constructCollectionType(List.class, CryptoListItemResponseDto.class)
+        );
+
+        // saveAll updates the known coins and adds the new ones, so the stored list is never emptied
+        cryptoListRepository.saveAll(cryptoList.stream()
+                .map(dto -> new CryptoListItem(dto.getId(), dto.getSymbol(), dto.getName()))
+                .toList());
     }
 
     @Override

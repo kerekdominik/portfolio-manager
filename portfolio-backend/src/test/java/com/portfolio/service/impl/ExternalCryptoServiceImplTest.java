@@ -55,14 +55,14 @@ class ExternalCryptoServiceImplTest {
     }
 
     @Test
-    void fetchAllCryptosAtStartup_replacesStoredList() throws Exception {
+    void refreshCryptoList_updatesStoredListWithoutDeletingIt() throws Exception {
         givenResponse(200, """
                 [{"id":"bitcoin","symbol":"btc","name":"Bitcoin"},
                  {"id":"ethereum","symbol":"eth","name":"Ethereum"}]""");
 
-        service.fetchAllCryptosAtStartup();
+        service.refreshCryptoList();
 
-        verify(cryptoListRepository).deleteAll();
+        verify(cryptoListRepository, never()).deleteAll();
         verify(cryptoListRepository).saveAll(List.of(
                 new CryptoListItem("bitcoin", "btc", "Bitcoin"),
                 new CryptoListItem("ethereum", "eth", "Ethereum")));
@@ -72,10 +72,10 @@ class ExternalCryptoServiceImplTest {
     }
 
     @Test
-    void fetchAllCryptosAtStartup_errorStatus_keepsStoredList() throws Exception {
+    void refreshCryptoList_errorStatus_throwsAndKeepsStoredList() throws Exception {
         givenResponse(429, null);
 
-        service.fetchAllCryptosAtStartup();
+        assertThrows(IOException.class, () -> service.refreshCryptoList());
 
         verifyNoInteractions(cryptoListRepository);
     }
