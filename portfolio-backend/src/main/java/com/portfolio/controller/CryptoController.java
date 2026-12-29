@@ -12,6 +12,7 @@ import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.service.impl.CryptoPriceService;
 import com.portfolio.service.impl.CryptoService;
 import com.portfolio.service.ExternalCryptoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,6 +50,7 @@ public class CryptoController {
     private final CryptoService cryptoService;
     private final ExternalCryptoService externalCryptoService;
     private final Clock clock;
+    private final CryptoPriceService cryptoPriceService;
 
     @PostMapping
     @Operation(summary = "Add cryptocurrency to portfolio", description = "Adds a new cryptocurrency to the user's portfolio.")
@@ -99,14 +101,9 @@ public class CryptoController {
         Portfolio portfolio = portfolioRepository.findByUser(user)
                 .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
 
-        List<PortfolioAsset> assets = portfolioAssetRepository.findByPortfolio(portfolio);
-        List<CryptoResponseDto> cryptos = assets.stream()
+        List<CryptoResponseDto> cryptos = cryptoPriceService.refreshPrices(portfolio).stream()
                 .filter(asset -> asset.getAsset() instanceof Crypto)
-                .map(crypto -> {
-                    Crypto temp = (Crypto) crypto.getAsset();
-                    crypto.setCurrentPrice(fetchCurrentPrice(temp.getExternalId()));
-                    return getCryptoResponseDto(crypto);
-                })
+                .map(CryptoController::getCryptoResponseDto)
                 .toList();
 
         return ResponseEntity.ok(cryptos);

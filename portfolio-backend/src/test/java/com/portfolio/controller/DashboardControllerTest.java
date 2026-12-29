@@ -3,6 +3,7 @@ package com.portfolio.controller;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.service.impl.CryptoPriceService;
 import com.portfolio.service.impl.PnlCalculationService;
 import com.portfolio.service.impl.PortfolioCompositionService;
 import com.portfolio.service.impl.PortfolioValueService;
@@ -10,6 +11,9 @@ import com.portfolio.service.impl.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -28,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.when;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -54,6 +59,9 @@ class DashboardControllerTest {
 
     @MockitoBean
     private PortfolioRepository portfolioRepository;
+
+    @MockitoBean
+    private CryptoPriceService cryptoPriceService;
 
     // Mock JwtService and UserDetailsService for security
     @MockitoBean
@@ -153,6 +161,24 @@ class DashboardControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalValue").value(50000.0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pnl-summary", "group-pnl", "pnl-assets", "portfolio-values"})
+    void refreshesCryptoPricesBeforeCalculating(String endpoint) throws Exception {
+        when(portfolioRepository.findByUser(any(User.class))).thenReturn(Optional.of(testPortfolio));
+
+        mockMvc.perform(get("/api/dashboard/" + endpoint).with(authentication(getAuthentication())))
+                .andExpect(status().isOk());
+
+        InOrder order = inOrder(cryptoPriceService, pnlCalculationService, portfolioValueService);
+        order.verify(cryptoPriceService).refreshPrices(testPortfolio);
+        switch (endpoint) {
+            case "pnl-summary" -> order.verify(pnlCalculationService).calculatePnlForPortfolio(testPortfolio);
+            case "group-pnl" -> order.verify(pnlCalculationService).calculatePnlForGroups(testPortfolio);
+            case "pnl-assets" -> order.verify(pnlCalculationService).calculatePnlByAsset(testPortfolio);
+            default -> order.verify(portfolioValueService).calculatePortfolioValues(testPortfolio);
+        }
     }
 
     // Helper method to create an Authentication object for testing
