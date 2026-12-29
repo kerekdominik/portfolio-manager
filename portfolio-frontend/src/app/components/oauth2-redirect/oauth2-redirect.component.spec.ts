@@ -57,6 +57,16 @@ describe('Oauth2RedirectComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/'], {replaceUrl: true});
   });
 
+  it('explains that a password account cannot be opened with Google', () => {
+    spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    const open = spyOn(TestBed.inject(MatSnackBar), 'open');
+    TestBed.inject(ActivatedRoute).queryParams = of({error: 'password-account'});
+
+    component.ngOnInit();
+
+    expect(open.calls.mostRecent().args[0]).toBe('This email has a password account. Log in with your password.');
+  });
+
   it('goes to the login page without a code, ignoring a token in the address', () => {
     const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
     const setToken = spyOn(TestBed.inject(AuthService), 'setToken');

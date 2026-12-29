@@ -2,6 +2,7 @@ package com.portfolio.configuration.security;
 
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.dto.auth.AuthenticationResponseDto;
+import com.portfolio.exception.PasswordAccountException;
 import com.portfolio.service.impl.OAuth2CodeService;
 import com.portfolio.service.impl.OAuth2Service;
 import lombok.RequiredArgsConstructor;
@@ -29,9 +30,13 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         String firstName = oAuth2User.getAttribute("given_name");
         String lastName = oAuth2User.getAttribute("family_name");
 
-        AuthenticationResponseDto authResponse = oAuth2AuthService.authenticateWithOAuth2(email, firstName, lastName);
-
-        String redirectUrl = appProperties.frontendUrl() + "/oauth2/redirect?code=" + codeService.issue(authResponse.getToken());
+        String redirectUrl = appProperties.frontendUrl() + "/oauth2/redirect?";
+        try {
+            AuthenticationResponseDto authResponse = oAuth2AuthService.authenticateWithOAuth2(email, firstName, lastName);
+            redirectUrl += "code=" + codeService.issue(authResponse.getToken());
+        } catch (PasswordAccountException e) {
+            redirectUrl += "error=password-account";
+        }
         response.sendRedirect(redirectUrl);
     }
 }
