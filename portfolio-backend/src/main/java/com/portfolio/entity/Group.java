@@ -25,8 +25,16 @@ public class Group {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @OneToMany(mappedBy = "group", cascade = CascadeType.ALL, orphanRemoval = true)
+    /** Not cascaded: a group only labels purchases, deleting it must not delete them. */
+    @OneToMany(mappedBy = "group")
     private List<PortfolioAsset> assets;
+
+    @PreRemove
+    private void ungroupAssets() {
+        if (assets != null) {
+            assets.forEach(asset -> asset.setGroup(null));
+        }
+    }
 
     // Helper method to manage bidirectional relationship
     public void addAsset(PortfolioAsset asset) {
