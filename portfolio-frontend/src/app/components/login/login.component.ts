@@ -6,6 +6,9 @@ import {MatButtonModule} from '@angular/material/button';
 import {Router} from '@angular/router';
 import {BrandComponent} from '../../shared/components/brand/brand.component';
 import {AuthService} from '../../core/services/auth.service';
+import {t} from '../../core/i18n/i18n';
+import {TranslatePipe} from '../../core/i18n/i18n.pipes';
+import {LanguageSwitchComponent} from '../../shared/components/language-switch/language-switch.component';
 
 @Component({
   selector: 'app-login',
@@ -15,7 +18,9 @@ import {AuthService} from '../../core/services/auth.service';
     FormsModule,
     MatInputModule,
     MatButtonModule,
-    BrandComponent
+    BrandComponent,
+    TranslatePipe,
+    LanguageSwitchComponent
   ],
   templateUrl: './login.component.html',
   styleUrl: '../../shared/auth-page.css'
@@ -39,10 +44,10 @@ export class LoginComponent {
         error: (error) => {
           if (error.status === 401) {
             console.error('Unauthorized', error);
-            this.errorMessage = 'Invalid email or password';
+            this.errorMessage = t('login.invalid');
           } else {
             console.error('Login failed', error);
-            this.errorMessage = 'Error happened during login';
+            this.errorMessage = t('login.failed');
           }
         }
       });

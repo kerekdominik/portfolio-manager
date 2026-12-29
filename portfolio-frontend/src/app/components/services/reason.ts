@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { fromServer } from '../../core/i18n/i18n';
 
 /** Why the server refused a request, in its own words if it gave any meant for people, otherwise the fallback. */
 export function reason(error: HttpErrorResponse, fallback: string): string {
@@ -12,5 +13,5 @@ export function reason(error: HttpErrorResponse, fallback: string): string {
       return fallback;
     }
   }
-  return explained && typeof body?.error === 'string' ? body.error : fallback;
+  return explained && typeof body?.error === 'string' ? fromServer(body.error) : fallback;
 }

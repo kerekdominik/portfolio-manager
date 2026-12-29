@@ -1,19 +1,23 @@
 <main class="profile">
-  <h1>Profile</h1>
+  <h1>{{ 'profile.title' | t }}</h1>
   <section class="card">
     @if (user) {
       <p class="name">{{ user.username }}</p>
       <p class="email">{{ user.email }}</p>
     }
-    <button mat-stroked-button class="logout" type="button" (click)="logout()">Log out</button>
+    <button mat-stroked-button class="logout" type="button" (click)="logout()">{{ 'common.logOut' | t }}</button>
   </section>
   <section class="card appearance">
     <fieldset>
-      <legend>Appearance</legend>
+      <legend>{{ 'profile.appearance' | t }}</legend>
       @for (appearance of appearances; track appearance.mode) {
         <button type="button" [attr.aria-pressed]="themes.mode === appearance.mode"
-                (click)="themes.set(appearance.mode)">{{ appearance.label }}</button>
+                (click)="themes.set(appearance.mode)">{{ appearance.label | t }}</button>
       }
     </fieldset>
+  </section>
+  <section class="card language">
+    <h2>{{ 'language.label' | t }}</h2>
+    <app-language-switch></app-language-switch>
   </section>
 </main>

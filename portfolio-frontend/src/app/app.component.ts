@@ -7,13 +7,14 @@ import {NgIf} from '@angular/common';
 import {MenuComponent} from './shared/components/menu/menu.component';
 import {APP_VERSION} from '../version';
 import {ThemeService} from './core/services/theme.service';
+import {TranslatePipe} from './core/i18n/i18n.pipes';
 
 const DEV_SUFFIX = ' - DEV';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, MatToolbar, MatButton, RouterLink, NgIf, MenuComponent],
+  imports: [RouterOutlet, MatToolbar, MatButton, RouterLink, NgIf, MenuComponent, TranslatePipe],
   templateUrl: './app.component.html'
 })
 export class AppComponent {

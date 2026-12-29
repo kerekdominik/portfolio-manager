@@ -1,19 +1,19 @@
 <div class="table-header">
-  <button mat-raised-button color="primary" (click)="openAddDialog()">+ Add New</button>
+  <button mat-raised-button color="primary" (click)="openAddDialog()">{{ 'groups.addNew' | t }}</button>
 </div>
 <mat-table [dataSource]="dataSource" class="groups-table">
   <ng-container matColumnDef="name">
-    <mat-header-cell *matHeaderCellDef> Name </mat-header-cell>
+    <mat-header-cell *matHeaderCellDef> {{ 'groups.name' | t }} </mat-header-cell>
     <mat-cell *matCellDef="let element"> {{ element.name }} </mat-cell>
   </ng-container>
 
   <ng-container matColumnDef="actions">
-    <mat-header-cell *matHeaderCellDef> Actions </mat-header-cell>
+    <mat-header-cell *matHeaderCellDef> {{ 'groups.actions' | t }} </mat-header-cell>
     <mat-cell *matCellDef="let element">
-      <button mat-icon-button color="primary" (click)="openEditDialog(element)">
+      <button mat-icon-button color="primary" (click)="openEditDialog(element)" [attr.aria-label]="'common.edit' | t">
         <mat-icon>edit</mat-icon>
       </button>
-      <button mat-icon-button color="warn" (click)="delete(element)">
+      <button mat-icon-button color="warn" (click)="delete(element)" [attr.aria-label]="'common.delete' | t">
         <mat-icon>delete</mat-icon>
       </button>
     </mat-cell>

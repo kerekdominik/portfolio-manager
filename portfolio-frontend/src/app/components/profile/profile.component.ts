@@ -3,20 +3,23 @@ import { MatButtonModule } from '@angular/material/button';
 import {User, UserService} from '../../core/services/user.service';
 import {AuthService} from '../../core/services/auth.service';
 import {ThemeMode, ThemeService} from '../../core/services/theme.service';
+import {Key} from '../../core/i18n/i18n';
+import {TranslatePipe} from '../../core/i18n/i18n.pipes';
+import {LanguageSwitchComponent} from '../../shared/components/language-switch/language-switch.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, TranslatePipe, LanguageSwitchComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.css']
 })
 export class ProfileComponent {
   user: User | null = null;
-  readonly appearances: {label: string; mode: ThemeMode}[] = [
-    {label: 'Auto', mode: 'auto'},
-    {label: 'Light', mode: 'light'},
-    {label: 'Dark', mode: 'dark'}
+  readonly appearances: {label: Key; mode: ThemeMode}[] = [
+    {label: 'profile.auto', mode: 'auto'},
+    {label: 'profile.light', mode: 'light'},
+    {label: 'profile.dark', mode: 'dark'}
   ];
 
   constructor(private userService: UserService, private authService: AuthService, readonly themes: ThemeService) { }

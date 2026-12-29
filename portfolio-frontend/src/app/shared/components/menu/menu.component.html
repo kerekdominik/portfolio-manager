@@ -1,17 +1,17 @@
 @if (isAuthenticated()) {
   <header class="top-bar">
     <a class="brand" routerLink="/dashboard"><app-brand></app-brand></a>
-    <nav class="top-nav" aria-label="Main">
+    <nav class="top-nav" [attr.aria-label]="'nav.main' | t">
       @for (page of pages; track page.path) {
-        <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ page.label }}</a>
+        <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ page.label | t }}</a>
       }
-      <button type="button" (click)="logout()">Log out</button>
+      <button type="button" (click)="logout()">{{ 'common.logOut' | t }}</button>
     </nav>
   </header>
 
-  <nav class="bottom-nav" aria-label="Main">
+  <nav class="bottom-nav" [attr.aria-label]="'nav.main' | t">
     @for (page of pages; track page.path) {
-      <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ page.label }}</a>
+      <a [routerLink]="page.path" routerLinkActive="active" ariaCurrentWhenActive="page">{{ page.label | t }}</a>
     }
   </nav>
 }

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { MenuComponent } from './menu.component';
+import { setLanguage } from '../../../core/i18n/i18n';
 import { AuthService } from '../../../core/services/auth.service';
 
 describe('MenuComponent', () => {
@@ -31,6 +32,18 @@ describe('MenuComponent', () => {
 
     expect(links(root, '.top-nav')).toEqual(pages);
     expect(links(root, '.bottom-nav')).toEqual(pages);
+  });
+
+  it('changes its language at once, without being created again', async () => {
+    const root = await render(true);
+
+    setLanguage('hu');
+    fixture.detectChanges();
+    const hungarian = links(root, '.top-nav');
+    setLanguage('en');
+    localStorage.removeItem('language');
+
+    expect(hungarian).toEqual(['Áttekintés /dashboard', 'Portfólió /portfolio', 'Profil /profile']);
   });
 
   it('logs out from the top bar', async () => {

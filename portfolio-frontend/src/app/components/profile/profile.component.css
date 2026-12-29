@@ -45,8 +45,14 @@ legend {
   font: 700 16px var(--app-heading-font);
 }
 
-.appearance {
+.appearance,
+.language {
   margin-top: 12px;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font: 700 16px var(--app-heading-font);
 }
 
 .appearance button {

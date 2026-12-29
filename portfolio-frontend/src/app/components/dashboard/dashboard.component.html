@@ -1,20 +1,20 @@
 <main class="overview">
-  <h1>Overview</h1>
+  <h1>{{ 'overview.title' | t }}</h1>
 
   @switch (state) {
     @case ('loading') {
-      <div class="status"><mat-spinner diameter="40" aria-label="Loading your portfolio"></mat-spinner></div>
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'overview.loading' | t"></mat-spinner></div>
     }
     @case ('error') {
       <section class="card status error" role="alert">
-        <p>Your portfolio could not be loaded.</p>
-        <button type="button" (click)="load()">Try again</button>
+        <p>{{ 'overview.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
       </section>
     }
     @case ('empty') {
       <section class="card status empty">
-        <p>You have no assets yet.</p>
-        <a routerLink="/portfolio">Add your first one</a>
+        <p>{{ 'overview.empty' | t }}</p>
+        <a routerLink="/portfolio">{{ 'overview.addFirst' | t }}</a>
       </section>
     }
   }
@@ -22,18 +22,18 @@
   @if (state === 'ready' && overview) {
     <div class="figures">
       <section class="card total">
-        <h2>Total value</h2>
-        <p class="value">{{ overview.total.value | currency:'USD':'symbol':'1.0-0' }}</p>
+        <h2>{{ 'overview.totalValue' | t }}</h2>
+        <p class="value">{{ overview.total.value | money:'1.0-0' }}</p>
         <p class="gain" [class.down]="overview.total.gain < 0">
           {{ overview.total.gain | signed }} ({{ overview.total.percent | signed:'percent' }})
         </p>
       </section>
-      @for (part of [{name: 'Stocks', css: 'stocks', sum: overview.stocks}, {name: 'Crypto', css: 'crypto', sum: overview.crypto}]; track part.name) {
-        <section class="card" [class]="part.css">
-          <h2>{{ part.name }}</h2>
-          <p class="value">{{ part.sum.value | currency:'USD':'symbol':'1.0-0' }}</p>
-          <p class="gain" [class.down]="part.sum.gain < 0">
-            {{ part.sum.gain | signed }} ({{ part.sum.percent | signed:'percent' }})
+      @for (part of parts; track part.kind) {
+        <section class="card" [class]="part.kind">
+          <h2>{{ part.label | t }}</h2>
+          <p class="value">{{ overview[part.kind].value | money:'1.0-0' }}</p>
+          <p class="gain" [class.down]="overview[part.kind].gain < 0">
+            {{ overview[part.kind].gain | signed }} ({{ overview[part.kind].percent | signed:'percent' }})
           </p>
         </section>
       }
@@ -45,7 +45,7 @@
 
     @if (state === 'ready' && overview) {
       <section class="card gains">
-        <h2>Gains and losses</h2>
+        <h2>{{ 'overview.gains' | t }}</h2>
         @for (asset of overview.gains; track asset.kind + asset.name) {
           <div class="bar-row">
             <span class="symbol">{{ asset.symbol }}</span>
@@ -57,21 +57,21 @@
       </section>
 
       <section class="card split">
-        <h2>Stocks and crypto, by value</h2>
+        <h2>{{ 'overview.split' | t }}</h2>
         <div class="split-bar" aria-hidden="true"><i [style.width.%]="overview.stockShare"></i></div>
         <p>
-          <span>Stocks {{ overview.stockShare }}%</span>
-          <span>Crypto {{ 100 - overview.stockShare }}%</span>
+          <span>{{ 'common.stocks' | t }} {{ overview.stockShare }}%</span>
+          <span>{{ 'common.crypto' | t }} {{ 100 - overview.stockShare }}%</span>
         </p>
       </section>
 
       <section class="card groups">
-        <h2>Groups</h2>
+        <h2>{{ 'overview.groups' | t }}</h2>
         @for (group of overview.groups; track group.name) {
           <div class="group-row">
-            <span><b>{{ group.name }}</b><small>{{ group.symbols.join(', ') }}</small></span>
+            <span><b>{{ group.name === noGroup ? ('groups.none' | t) : group.name }}</b><small>{{ group.symbols.join(', ') }}</small></span>
             <span class="amount">
-              {{ group.value | currency:'USD':'symbol':'1.0-0' }}
+              {{ group.value | money:'1.0-0' }}
               <small class="gain" [class.down]="group.gain < 0">{{ group.gain | signed }} ({{ group.percent | signed:'percent' }})</small>
             </span>
           </div>
@@ -80,28 +80,28 @@
 
       <section class="card holdings">
         <div class="title-row">
-          <h2>Holdings</h2>
-          <a routerLink="/portfolio">Manage</a>
+          <h2>{{ 'overview.holdings' | t }}</h2>
+          <a routerLink="/portfolio">{{ 'overview.manage' | t }}</a>
         </div>
         <table>
           <thead>
           <tr>
-            <th scope="col">Asset</th>
-            <th scope="col" class="wide">Quantity</th>
-            <th scope="col" class="wide">Avg. price</th>
-            <th scope="col" class="wide">Price now</th>
-            <th scope="col">Value</th>
-            <th scope="col">Gain / loss</th>
+            <th scope="col">{{ 'table.asset' | t }}</th>
+            <th scope="col" class="wide">{{ 'table.quantity' | t }}</th>
+            <th scope="col" class="wide">{{ 'table.averagePrice' | t }}</th>
+            <th scope="col" class="wide">{{ 'table.priceNow' | t }}</th>
+            <th scope="col">{{ 'table.value' | t }}</th>
+            <th scope="col">{{ 'table.gain' | t }}</th>
           </tr>
           </thead>
           <tbody>
             @for (asset of overview.holdings; track asset.kind + asset.name) {
               <tr>
-                <th scope="row">{{ asset.name }} <small>{{ asset.symbol }}@if (asset.purchases > 1) { · {{ asset.purchases }} purchases}</small></th>
-                <td class="wide">{{ asset.quantity | number:'1.0-8' }}</td>
-                <td class="wide">{{ asset.averagePrice | currency }}</td>
-                <td class="wide">{{ asset.currentPrice | currency }}</td>
-                <td>{{ asset.value | currency:'USD':'symbol':'1.0-0' }}</td>
+                <th scope="row">{{ asset.name }} <small>{{ asset.symbol }}@if (asset.purchases > 1) { · {{ 'overview.purchases' | t:{count: asset.purchases} }}}</small></th>
+                <td class="wide">{{ asset.quantity | num:'1.0-8' }}</td>
+                <td class="wide">{{ asset.averagePrice | money }}</td>
+                <td class="wide">{{ asset.currentPrice | money }}</td>
+                <td>{{ asset.value | money:'1.0-0' }}</td>
                 <td class="gain" [class.down]="asset.gain < 0">
                   {{ asset.gain | signed }}<small>{{ asset.percent | signed:'percent' }}</small>
                 </td>

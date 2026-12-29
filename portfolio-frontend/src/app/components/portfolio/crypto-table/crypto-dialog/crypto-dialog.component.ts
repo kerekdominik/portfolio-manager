@@ -16,13 +16,10 @@ import { map, Observable, startWith } from 'rxjs';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Group, GroupService } from '../../../services/group.service';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import {
-  DateAdapter,
-  MAT_DATE_FORMATS,
-  MAT_NATIVE_DATE_FORMATS,
-  MatNativeDateModule,
-  NativeDateAdapter
-} from '@angular/material/core';
+import { MatNativeDateModule } from '@angular/material/core';
+import { CALENDAR_PROVIDERS } from '../../../../core/i18n/calendar';
+import { t } from '../../../../core/i18n/i18n';
+import { TranslatePipe } from '../../../../core/i18n/i18n.pipes';
 import { MatIconModule } from '@angular/material/icon';
 import { CryptoService, Crypto, CryptoListItem, CryptoRequest } from '../../../services/crypto.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
@@ -35,6 +32,7 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
   standalone: true,
   imports: [
     FormErrorComponent,
+    TranslatePipe,
     MatDialogTitle,
     MatDialogContent,
     MatFormFieldModule,
@@ -51,10 +49,7 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
     MatNativeDateModule,
     MatIconModule
   ],
-  providers: [
-    { provide: DateAdapter, useClass: NativeDateAdapter },
-    { provide: MAT_DATE_FORMATS, useValue: MAT_NATIVE_DATE_FORMATS },
-  ],
+  providers: [CALENDAR_PROVIDERS],
   templateUrl: './crypto-dialog.component.html',
   styleUrls: ['./crypto-dialog.component.css']
 })
@@ -160,7 +155,7 @@ export class CryptoDialogComponent implements OnInit {
 
   private showFailure(error: HttpErrorResponse): void {
     console.error('Saving failed:', error);
-    this.errorMessage = reason(error, 'It could not be saved. Please try again.');
+    this.errorMessage = reason(error, t('form.saveFailed'));
   }
 
   onCancel(): void {

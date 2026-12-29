@@ -37,7 +37,8 @@ export interface GroupTotals extends Totals {
   symbols: string[];
 }
 
-const NO_GROUP = 'No group';
+/** Stands for the missing group; shown translated. */
+export const NO_GROUP = 'No group';
 
 export function totals(lots: Lot[]): Totals {
   const value = lots.reduce((sum, lot) => sum + lot.quantity * lot.currentPrice, 0);

@@ -1,5 +1,7 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import {filter} from 'rxjs';
+import {t} from '../../../core/i18n/i18n';
+import {TranslatePipe} from '../../../core/i18n/i18n.pipes';
 import {ConfirmDialogComponent} from '../../../shared/components/confirm-dialog/confirm-dialog.component';
 import {
   MatCell,
@@ -20,6 +22,7 @@ import {Group, GroupService} from '../../services/group.service';
   selector: 'app-groups-table',
   standalone: true,
   imports: [
+    TranslatePipe,
     MatTable,
     MatHeaderCell,
     MatColumnDef,
@@ -93,7 +96,7 @@ export class GroupsTableComponent {
 
   delete(element: Group): void {
     this.errorMessage = '';
-    this.dialog.open(ConfirmDialogComponent, {data: {message: `Delete the group ${element.name}?`}})
+    this.dialog.open(ConfirmDialogComponent, {data: {message: t('groups.confirmDelete', {name: element.name})}})
       .afterClosed()
       .pipe(filter(Boolean))
       .subscribe(() => this.groupService.deleteGroup(element.id).subscribe({
@@ -103,7 +106,7 @@ export class GroupsTableComponent {
         },
         error: (error) => {
           console.error("Error deleting group:", error);
-          this.errorMessage = `${element.name} could not be deleted.`;
+          this.errorMessage = t('groups.deleteFailed', {name: element.name});
         }
       }));
   }

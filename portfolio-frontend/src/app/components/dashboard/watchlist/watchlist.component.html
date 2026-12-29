@@ -1,7 +1,7 @@
 <section class="card">
   <div class="title-row">
-    <h2>Watchlist</h2>
-    <button type="button" class="watch" (click)="openAdd()">+ Watch</button>
+    <h2>{{ 'watchlist.title' | t }}</h2>
+    <button type="button" class="watch" (click)="openAdd()">{{ 'watchlist.watch' | t }}</button>
   </div>
 
   @if (errorMessage) {
@@ -10,12 +10,12 @@
 
   @switch (state) {
     @case ('loading') {
-      <div class="status"><mat-spinner diameter="32" aria-label="Loading the watchlist"></mat-spinner></div>
+      <div class="status"><mat-spinner diameter="32" [attr.aria-label]="'watchlist.loading' | t"></mat-spinner></div>
     }
     @case ('error') {
       <div class="status" role="alert">
-        <p>The watchlist could not be loaded.</p>
-        <button type="button" class="retry" (click)="load()">Try again</button>
+        <p>{{ 'watchlist.loadFailed' | t }}</p>
+        <button type="button" class="retry" (click)="load()">{{ 'common.tryAgain' | t }}</button>
       </div>
     }
     @case ('ready') {
@@ -24,22 +24,22 @@
           <span class="who"><b>{{ asset.name }}</b><small>{{ asset.symbol.toUpperCase() }}</small></span>
           <span class="numbers">
             @if (asset.price === null) {
-              <small>Price not available</small>
+              <small>{{ 'watchlist.noPrice' | t }}</small>
             } @else {
-              <b>{{ asset.price | currency:'USD':'symbol':'1.2-8' }}</b>
+              <b>{{ asset.price | money:'1.2-8' }}</b>
               @if (asset.ytdPercent !== null) {
-                <small class="change" [class.down]="asset.ytdPercent < 0">YTD {{ asset.ytdPercent | signed:'percent' }}</small>
+                <small class="change" [class.down]="asset.ytdPercent < 0">{{ 'watchlist.ytd' | t }} {{ asset.ytdPercent | signed:'percent' }}</small>
               }
               @if (isOld(asset)) {
-                <small>as of {{ fromIsoDate(asset.priceDate!) | date:'MMM d' }}</small>
+                <small>{{ 'watchlist.asOf' | t:{date: (asset.priceDate | day:'MMM d')} }}</small>
               }
             }
           </span>
-          <button type="button" class="remove" [attr.aria-label]="'Remove ' + asset.name + ' from the watchlist'"
+          <button type="button" class="remove" [attr.aria-label]="'watchlist.remove' | t:{name: asset.name}"
                   (click)="remove(asset)">×</button>
         </div>
       } @empty {
-        <p class="status">Nothing watched yet. Use “+ Watch” to follow a stock or coin.</p>
+        <p class="status">{{ 'watchlist.empty' | t }}</p>
       }
     }
   }

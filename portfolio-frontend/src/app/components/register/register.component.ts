@@ -7,6 +7,9 @@ import {Router, RouterLink} from '@angular/router';
 import {BrandComponent} from '../../shared/components/brand/brand.component';
 import {reason} from '../services/reason';
 import {AuthService} from '../../core/services/auth.service';
+import {t} from '../../core/i18n/i18n';
+import {TranslatePipe} from '../../core/i18n/i18n.pipes';
+import {LanguageSwitchComponent} from '../../shared/components/language-switch/language-switch.component';
 
 @Component({
   selector: 'app-register',
@@ -17,7 +20,9 @@ import {AuthService} from '../../core/services/auth.service';
     MatInputModule,
     MatButtonModule,
     RouterLink,
-    BrandComponent
+    BrandComponent,
+    TranslatePipe,
+    LanguageSwitchComponent
   ],
   templateUrl: './register.component.html',
   styleUrl: '../../shared/auth-page.css'
@@ -45,7 +50,7 @@ export class RegisterComponent {
         },
         error: (error) => {
           console.error('Registration failed', error);
-          this.errorMessage = reason(error, 'Registration failed. Please try again.');
+          this.errorMessage = reason(error, t('register.failed'));
         }
       });
   }

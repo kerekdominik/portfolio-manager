@@ -41,6 +41,12 @@ button.full-width {
   color: var(--app-loss);
 }
 
+.languages {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
 .divider {
   display: flex;
   align-items: center;

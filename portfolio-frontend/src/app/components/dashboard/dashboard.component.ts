@@ -1,11 +1,11 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DecimalPipe } from '@angular/common';
+import { MoneyPipe, NumPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { RouterLink } from '@angular/router';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { WatchlistComponent } from './watchlist/watchlist.component';
 import { HoldingsService } from '../services/holdings.service';
-import { byAsset, byGroup, GroupTotals, Holding, Lot, totals, Totals } from '../services/holdings';
+import { byAsset, byGroup, GroupTotals, Holding, Lot, NO_GROUP, totals, Totals } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
 
 interface Overview {
@@ -22,12 +22,14 @@ interface Overview {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CurrencyPipe, DecimalPipe, RouterLink, MatProgressSpinner, WatchlistComponent, SignedPipe],
+  imports: [MoneyPipe, NumPipe, TranslatePipe, RouterLink, MatProgressSpinner, WatchlistComponent, SignedPipe],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })
 export class DashboardComponent implements OnInit {
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
+  readonly noGroup = NO_GROUP;
+  readonly parts = [{kind: 'stocks', label: 'common.stocks'}, {kind: 'crypto', label: 'common.crypto'}] as const;
   overview?: Overview;
 
   private readonly holdingsService = inject(HoldingsService);

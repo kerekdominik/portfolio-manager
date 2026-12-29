@@ -2,6 +2,8 @@ import {Component, Inject} from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
 import {Group, GroupService} from '../../../services/group.service';
 import {reason} from '../../../services/reason';
+import {t} from '../../../../core/i18n/i18n';
+import {TranslatePipe} from '../../../../core/i18n/i18n.pipes';
 import {FormsModule} from '@angular/forms';
 import {MatFormField, MatLabel} from '@angular/material/form-field';
 import {MatInput} from '@angular/material/input';
@@ -20,6 +22,7 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
   standalone: true,
   imports: [
     FormErrorComponent,
+    TranslatePipe,
     FormsModule,
     MatFormField,
     MatInput,
@@ -67,7 +70,7 @@ export class GroupDialogComponent {
 
   private showFailure(error: HttpErrorResponse): void {
     console.error('Saving failed:', error);
-    this.errorMessage = reason(error, 'It could not be saved. Please try again.');
+    this.errorMessage = reason(error, t('form.saveFailed'));
   }
 
   onCancel(): void {
