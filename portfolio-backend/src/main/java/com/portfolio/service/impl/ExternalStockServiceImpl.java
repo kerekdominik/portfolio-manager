@@ -57,17 +57,64 @@ public class ExternalStockServiceImpl implements ExternalStockService {
         }
 
         // CSV columns: symbol, name, exchange, assetType, ipoDate, delistingDate, status
-        String[] lines = get(queryUrl("LISTING_STATUS", null)).split("\\R");
+        List<List<String>> rows = parseCsv(get(queryUrl("LISTING_STATUS", null)));
 
         List<StockListItem> stockList = new ArrayList<>();
-        for (int i = 1; i < lines.length; i++) { // index 0 is the header row
-            String[] data = lines[i].split(",");
-            if (data.length >= 7) {
-                stockList.add(new StockListItem(data[0], data[1], data[2], data[3], data[6]));
+        for (int i = 1; i < rows.size(); i++) { // index 0 is the header row
+            List<String> data = rows.get(i);
+            if (data.size() >= 7) {
+                stockList.add(new StockListItem(data.get(0), data.get(1), data.get(2), data.get(3), data.get(6)));
             }
         }
 
         return stockListItemRepository.saveAll(stockList);
+    }
+
+    // RFC 4180: fields may be quoted, and a quoted field may contain commas, line breaks, or doubled quotes.
+    private static List<List<String>> parseCsv(String csv) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+
+        for (int i = 0; i < csv.length(); i++) {
+            char c = csv.charAt(i);
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < csv.length() && csv.charAt(i + 1) == '"') {
+                        field.append('"');
+                        i++;
+                    } else {
+                        quoted = false;
+                    }
+                } else {
+                    field.append(c);
+                }
+            } else if (c == '"') {
+                quoted = true;
+            } else if (c == ',') {
+                row.add(field.toString());
+                field.setLength(0);
+            } else if (c == 13 || c == 10) {
+                if (c == 13 && i + 1 < csv.length() && csv.charAt(i + 1) == 10) {
+                    i++;
+                }
+                row.add(field.toString());
+                field.setLength(0);
+                if (!(row.size() == 1 && row.get(0).isEmpty())) {
+                    rows.add(row);
+                }
+                row = new ArrayList<>();
+            } else {
+                field.append(c);
+            }
+        }
+
+        if (field.length() > 0 || !row.isEmpty()) {
+            row.add(field.toString());
+            rows.add(row);
+        }
+        return rows;
     }
 
     @Override

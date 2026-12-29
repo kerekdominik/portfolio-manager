@@ -75,6 +75,21 @@ class ExternalStockServiceImplTest {
     }
 
     @Test
+    void fetchAllStocks_parsesQuotedCommasAndEscapedQuotes() throws Exception {
+        givenResponse(200, """
+                symbol,name,exchange,assetType,ipoDate,delistingDate,status
+                AAPL,"Apple, Inc.",NASDAQ,Stock,1980-12-12,null,Active
+                FOO,"Foo ""Bar"", Ltd",NYSE,Stock,2000-01-01,null,Active
+                """);
+        List<StockListItem> expected = List.of(
+                new StockListItem("AAPL", "Apple, Inc.", "NASDAQ", "Stock", "Active"),
+                new StockListItem("FOO", "Foo \"Bar\", Ltd", "NYSE", "Stock", "Active"));
+        when(stockListItemRepository.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        assertEquals(expected, service.fetchAllStocks());
+    }
+
+    @Test
     void fetchAllStocks_errorStatus_throwsWithoutLeakingKey() throws Exception {
         givenResponse(503, null);
 
