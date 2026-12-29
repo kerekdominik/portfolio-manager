@@ -57,4 +57,14 @@ describe('StockDialogComponent', () => {
 
     expect(http.expectOne({method: 'POST', url: '/api/stock'}).request.body.purchaseDate).toBe('2025-07-18');
   });
+
+  it('sends only what the server takes', () => {
+    component.data.stockList = [{symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ'}];
+    component.stockForm.patchValue({name: 'Apple', quantity: 2, price: 100, purchaseDate: new Date(2025, 6, 18)});
+
+    component.onSave();
+
+    expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/stock'}).request.body).toEqual(
+      {symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: ''});
+  });
 });

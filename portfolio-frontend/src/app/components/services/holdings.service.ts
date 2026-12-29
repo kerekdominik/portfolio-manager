@@ -15,7 +15,7 @@ export class HoldingsService {
     return forkJoin([this.stocks.getAllStocks(), this.cryptos.getAllCryptos()]).pipe(
       map(([stocks, cryptos]) => [
         ...stocks.map(stock => ({...stock, kind: 'stock' as const, key: stock.symbol})),
-        ...cryptos.map(crypto => ({...crypto, kind: 'crypto' as const, key: crypto.coinId!}))
+        ...cryptos.map(crypto => ({...crypto, kind: 'crypto' as const, key: crypto.coinId}))
       ])
     );
   }

@@ -3,7 +3,7 @@ import { AuthService } from '../services/auth.service';
 import {inject} from '@angular/core';
 import {catchError, throwError} from 'rxjs';
 
-export const authInterceptorFn: HttpInterceptorFn = (request: HttpRequest<any>, next) => {
+export const authInterceptorFn: HttpInterceptorFn = (request: HttpRequest<unknown>, next) => {
   const authService = inject(AuthService);
   const token = authService.getToken();
 

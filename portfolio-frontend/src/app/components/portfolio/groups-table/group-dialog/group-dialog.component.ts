@@ -1,6 +1,6 @@
 import {Component, Inject} from '@angular/core';
 import {HttpErrorResponse} from '@angular/common/http';
-import {GroupService} from '../../../services/group.service';
+import {Group, GroupService} from '../../../services/group.service';
 import {reason} from '../../../services/reason';
 import {FormsModule} from '@angular/forms';
 import {MatFormField, MatLabel} from '@angular/material/form-field';
@@ -41,7 +41,7 @@ export class GroupDialogComponent {
   constructor(
     private readonly groupService: GroupService,
     private readonly dialogRef: MatDialogRef<GroupDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: any
+    @Inject(MAT_DIALOG_DATA) public data: Group | null
   ) {
     if (data) {
       this.isEditMode = true;

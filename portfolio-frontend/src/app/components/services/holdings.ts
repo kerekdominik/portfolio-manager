@@ -1,6 +1,6 @@
 /** One purchase of a stock or a coin. */
 export interface Lot {
-  id?: string;
+  id?: number;
   purchaseDate?: string;
   kind: 'stock' | 'crypto';
   /** Identifies the asset: the stock symbol or the CoinGecko coin id. */

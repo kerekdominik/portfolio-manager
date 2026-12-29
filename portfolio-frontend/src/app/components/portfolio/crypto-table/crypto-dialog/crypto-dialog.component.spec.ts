@@ -57,4 +57,14 @@ describe('CryptoDialogComponent', () => {
 
     expect(http.expectOne({method: 'POST', url: '/api/crypto'}).request.body.purchaseDate).toBe('2025-07-18');
   });
+
+  it('sends the coin id and only what the server takes', () => {
+    component.data.cryptoList = [{id: 'bitcoin', name: 'Bitcoin', symbol: 'btc'}];
+    component.cryptoForm.patchValue({name: 'Bitcoin', quantity: 2, price: 100, purchaseDate: new Date(2025, 6, 18)});
+
+    component.onSave();
+
+    expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/crypto'}).request.body).toEqual(
+      {id: 'bitcoin', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: ''});
+  });
 });

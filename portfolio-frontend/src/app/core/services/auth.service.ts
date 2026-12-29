@@ -23,9 +23,9 @@ export class AuthService {
       );
   }
 
-  register(username: string, password: string, email: string, firstName: string, lastName: string): Observable<any> {
+  register(username: string, password: string, email: string, firstName: string, lastName: string): Observable<{ token: string }> {
     const registrationData = { username, password, email, firstName, lastName };
-    return this.http.post(`${this.baseUrl}/auth/register`, registrationData);
+    return this.http.post<{ token: string }>(`${this.baseUrl}/auth/register`, registrationData);
   }
 
   googleLogin() {

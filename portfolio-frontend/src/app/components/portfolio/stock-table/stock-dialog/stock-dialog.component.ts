@@ -24,7 +24,7 @@ import {
   NativeDateAdapter
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { StockService, Stock } from '../../../services/stock.service';
+import { StockService, Stock, StockListItem, StockRequest } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -61,14 +61,14 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
 export class StockDialogComponent implements OnInit {
   groups: Group[] = [];
   stockForm: FormGroup;
-  filteredStockList: Observable<{ symbol: string; name: string; exchange: string }[]>;
+  filteredStockList: Observable<StockListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  stockId?: string;
+  stockId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<StockDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { element?: Stock; stockList: { symbol: string; name: string; exchange: string }[] },
+    @Inject(MAT_DIALOG_DATA) public data: { element?: Stock; stockList: StockListItem[] },
     private readonly groupService: GroupService,
     private readonly stockService: StockService
   ) {
@@ -76,7 +76,6 @@ export class StockDialogComponent implements OnInit {
 
     this.stockForm = new FormGroup({
       name: new FormControl('', Validators.required),
-      id: new FormControl(''),
       symbol: new FormControl({ value: '', disabled: true }),
       exchange: new FormControl({ value: '', disabled: true }),
       quantity: new FormControl('', Validators.required),
@@ -89,7 +88,7 @@ export class StockDialogComponent implements OnInit {
       this.stockId = data.element.id;
     }
 
-    this.filteredStockList = new Observable<{ symbol: string; name: string; exchange: string }[]>();
+    this.filteredStockList = new Observable<StockListItem[]>();
   }
 
   ngOnInit(): void {
@@ -104,7 +103,6 @@ export class StockDialogComponent implements OnInit {
 
           this.stockForm.patchValue({
             name: this.data.element.name,
-            id: this.data.element.id,
             symbol: this.data.element.symbol,
             exchange: this.data.element.exchange,
             quantity: this.data.element.quantity,
@@ -140,7 +138,7 @@ export class StockDialogComponent implements OnInit {
     });
   }
 
-  private _filter(value: string): { symbol: string; name: string; exchange: string }[] {
+  private _filter(value: string): StockListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.stockList.filter(stock => stock.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
@@ -165,13 +163,11 @@ export class StockDialogComponent implements OnInit {
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
-      const stockData: Stock = {
-        id: formData.id,
+      const stockData: StockRequest = {
         symbol: formData.symbol,
         name: formData.name,
         exchange: formData.exchange,
         quantity: formData.quantity,
-        currentPrice: 0,
         price: formData.price,
         purchaseDate: formattedDate,
         groupId: formData.groupId,

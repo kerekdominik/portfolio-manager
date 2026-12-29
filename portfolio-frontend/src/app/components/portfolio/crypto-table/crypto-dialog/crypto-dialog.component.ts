@@ -24,7 +24,7 @@ import {
   NativeDateAdapter
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { CryptoService, Crypto } from '../../../services/crypto.service';
+import { CryptoService, Crypto, CryptoListItem, CryptoRequest } from '../../../services/crypto.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -61,14 +61,14 @@ import { FormErrorComponent } from '../../../../shared/components/form-error/for
 export class CryptoDialogComponent implements OnInit {
   groups: Group[] = [];
   cryptoForm: FormGroup;
-  filteredCryptoList: Observable<{ id: string; name: string; symbol: string }[]>;
+  filteredCryptoList: Observable<CryptoListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  cryptoId?: string;
+  cryptoId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<CryptoDialogComponent>,
-    @Inject(MAT_DIALOG_DATA) public data: { element?: Crypto; cryptoList: { id: string; name: string; symbol: string }[] },
+    @Inject(MAT_DIALOG_DATA) public data: { element?: Crypto; cryptoList: CryptoListItem[] },
     private readonly groupService: GroupService,
     private readonly cryptoService: CryptoService
   ) {
@@ -84,7 +84,7 @@ export class CryptoDialogComponent implements OnInit {
       groupId: new FormControl(''),
     });
 
-    this.filteredCryptoList = new Observable<{ id: string; name: string; symbol: string }[]>();
+    this.filteredCryptoList = new Observable<CryptoListItem[]>();
   }
 
   ngOnInit(): void {
@@ -100,7 +100,7 @@ export class CryptoDialogComponent implements OnInit {
           this.cryptoId = this.data.element.id;
           this.cryptoForm.patchValue({
             name: this.data.element.name,
-            id: this.data.element.id,
+            id: this.data.element.coinId,
             symbol: this.data.element.symbol,
             quantity: this.data.element.quantity,
             price: this.data.element.price,
@@ -135,7 +135,7 @@ export class CryptoDialogComponent implements OnInit {
     });
   }
 
-  private _filter(value: string): { id: string; name: string; symbol: string }[] {
+  private _filter(value: string): CryptoListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.cryptoList.filter(crypto => crypto.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
@@ -160,12 +160,9 @@ export class CryptoDialogComponent implements OnInit {
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
-      const cryptoData: Crypto = {
+      const cryptoData: CryptoRequest = {
         id: formData.id,
-        name: formData.name,
-        symbol: formData.symbol,
         quantity: formData.quantity,
-        currentPrice: 0,
         price: formData.price,
         purchaseDate: formattedDate,
         groupId: formData.groupId,
