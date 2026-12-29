@@ -6,6 +6,7 @@ import {MatButton} from '@angular/material/button';
 import {NgIf} from '@angular/common';
 import {MenuComponent} from './shared/components/menu/menu.component';
 import {APP_VERSION} from '../version';
+import {ThemeService} from './core/services/theme.service';
 
 const DEV_SUFFIX = ' - DEV';
 
@@ -20,6 +21,7 @@ export class AppComponent {
   readonly version = APP_VERSION;
 
   constructor() {
+    inject(ThemeService); // applies the remembered appearance on every page
     const tab = inject(Title);
     // tells the DEV tab apart from PROD
     if (isDevMode() && !tab.getTitle().endsWith(DEV_SUFFIX)) {
