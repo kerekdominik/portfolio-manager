@@ -75,7 +75,8 @@ export class StockDialogComponent implements OnInit {
     this.isEditMode = !!data.element;
 
     this.stockForm = new FormGroup({
-      name: new FormControl('', Validators.required),
+      // the server does not change which asset a purchase is of
+      name: new FormControl({ value: '', disabled: this.isEditMode }, Validators.required),
       symbol: new FormControl({ value: '', disabled: true }),
       exchange: new FormControl({ value: '', disabled: true }),
       quantity: new FormControl('', Validators.required),
@@ -119,15 +120,19 @@ export class StockDialogComponent implements OnInit {
 
     this.filteredStockList = this.stockForm.get('name')!.valueChanges.pipe(
       startWith(''),
-      map(value => this._filter(value || ''))
+      map(value => this._filter(this.displayFn(value)))
     );
 
-    this.stockForm.get('name')!.valueChanges.subscribe(name => {
-      const selectedStock = this.data.stockList.find(stock => stock.name === name);
-      if (selectedStock) {
+    this.stockForm.get('name')!.valueChanges.subscribe(value => {
+      // an existing purchase keeps its asset, so nothing is looked up while editing
+      if (this.isEditMode) {
+        return;
+      }
+      const selected = this.chosen(value);
+      if (selected) {
         this.stockForm.patchValue({
-          symbol: selectedStock.symbol,
-          exchange: selectedStock.exchange
+          symbol: selected.symbol,
+          exchange: selected.exchange
         }, {emitEvent: false});
       } else {
         this.stockForm.patchValue({
@@ -138,13 +143,22 @@ export class StockDialogComponent implements OnInit {
     });
   }
 
+  /** The picked list entry; a typed name counts only if exactly one entry has it. */
+  private chosen(value: string | StockListItem): StockListItem | undefined {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const matches = this.data.stockList.filter(stock => stock.name === value);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
   private _filter(value: string): StockListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.stockList.filter(stock => stock.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
 
-  displayFn(name?: string): string {
-    return name ?? '';
+  displayFn(value?: string | StockListItem): string {
+    return typeof value === 'string' ? value : value?.name ?? '';
   }
 
   private showFailure(error: HttpErrorResponse): void {
@@ -165,7 +179,7 @@ export class StockDialogComponent implements OnInit {
 
       const stockData: StockRequest = {
         symbol: formData.symbol,
-        name: formData.name,
+        name: this.displayFn(formData.name),
         exchange: formData.exchange,
         quantity: formData.quantity,
         price: formData.price,
