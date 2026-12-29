@@ -1,15 +1,16 @@
 import {Component} from '@angular/core';
 import {RouterLink} from '@angular/router';
+import {TranslatePipe} from '../../core/i18n/i18n.pipes';
 
 @Component({
   selector: 'app-not-found',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, TranslatePipe],
   template: `
     <main>
-      <h1>Page not found</h1>
-      <p>There is nothing at this address.</p>
-      <a routerLink="/">Go to the start page</a>
+      <h1>{{ 'notFound.title' | t }}</h1>
+      <p>{{ 'notFound.text' | t }}</p>
+      <a routerLink="/">{{ 'notFound.home' | t }}</a>
     </main>
   `,
   styles: `

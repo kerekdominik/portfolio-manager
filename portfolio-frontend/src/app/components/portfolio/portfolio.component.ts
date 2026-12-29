@@ -1,6 +1,7 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { DayPipe, MoneyPipe, num, NumPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { Key, t } from '../../core/i18n/i18n';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -23,14 +24,14 @@ const FORM_DIALOG: MatDialogConfig = {width: '400px', maxWidth: '100vw', panelCl
 @Component({
   selector: 'app-portfolio',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner,
+  imports: [MoneyPipe, DayPipe, NumPipe, TranslatePipe, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner,
     GroupsTableComponent, SignedPipe],
   templateUrl: './portfolio.component.html',
   styleUrl: './portfolio.component.css'
 })
 export class PortfolioComponent implements OnInit {
-  readonly filters: { value: Filter; label: string }[] = [
-    {value: 'all', label: 'All'}, {value: 'stock', label: 'Stocks'}, {value: 'crypto', label: 'Crypto'}
+  readonly filters: { value: Filter; label: Key }[] = [
+    {value: 'all', label: 'holdings.all'}, {value: 'stock', label: 'common.stocks'}, {value: 'crypto', label: 'common.crypto'}
   ];
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   filter: Filter = 'all';
@@ -104,7 +105,7 @@ export class PortfolioComponent implements OnInit {
 
   delete(holding: Holding, lot: Lot): void {
     this.errorMessage = '';
-    const message = `Delete the purchase of ${lot.quantity} ${holding.symbol}?`;
+    const message = t('holdings.confirmDelete', {quantity: num(lot.quantity, '1.0-8'), symbol: holding.symbol});
     this.dialog.open(ConfirmDialogComponent, {data: {message}})
       .afterClosed()
       .pipe(filter(Boolean))
@@ -114,7 +115,7 @@ export class PortfolioComponent implements OnInit {
           next: () => this.load(true),
           error: err => {
             console.error('Failed to delete', err);
-            this.errorMessage = `The ${holding.name} purchase could not be deleted.`;
+            this.errorMessage = t('holdings.deleteFailed', {name: holding.name});
           }
         });
       });

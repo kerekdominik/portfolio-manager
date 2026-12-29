@@ -8,6 +8,8 @@ import { MatFormField, MatHint, MatLabel } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 import { MatOption } from '@angular/material/core';
 import { map, Subscription } from 'rxjs';
+import { t } from '../../../../core/i18n/i18n';
+import { TranslatePipe } from '../../../../core/i18n/i18n.pipes';
 import { CryptoService } from '../../../services/crypto.service';
 import { StockService } from '../../../services/stock.service';
 import { AssetType, WatchlistService } from '../../../services/watchlist.service';
@@ -53,7 +55,7 @@ export function matches(assets: Asset[], text: string, limit = 20): Asset[] {
 @Component({
   selector: 'app-add-watch-dialog',
   standalone: true,
-  imports: [MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatAutocomplete,
+  imports: [TranslatePipe, MatDialogTitle, MatDialogContent, MatDialogActions, MatDialogClose, MatAutocomplete,
     MatAutocompleteTrigger, MatOption, MatButton, MatFormField, MatLabel, MatHint, MatInput],
   templateUrl: './add-watch-dialog.component.html',
   styleUrl: './add-watch-dialog.component.css'
@@ -96,7 +98,7 @@ export class AddWatchDialogComponent implements OnInit {
       error: err => {
         console.error('Failed to load the asset list', err);
         this.loading = false;
-        this.errorMessage = 'The list of assets could not be loaded.';
+        this.errorMessage = t('addWatch.listFailed');
       }
     });
   }
@@ -121,7 +123,7 @@ export class AddWatchDialogComponent implements OnInit {
       next: () => this.ref.close(true),
       error: (err: HttpErrorResponse) => {
         console.error('Failed to add to the watchlist', err);
-        this.errorMessage = err.status === 409 ? 'It is already on your watchlist.' : 'It could not be added.';
+        this.errorMessage = t(err.status === 409 ? 'addWatch.duplicate' : 'addWatch.failed');
       }
     });
   }

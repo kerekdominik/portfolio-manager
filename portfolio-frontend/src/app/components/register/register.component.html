@@ -3,44 +3,45 @@
     <h1><app-brand></app-brand></h1>
     <form (ngSubmit)="onSubmit()" #registerForm="ngForm">
       <mat-form-field class="full-width">
-        <mat-label>Username</mat-label>
+        <mat-label>{{ 'register.username' | t }}</mat-label>
         <input matInput type="text" name="username" autocomplete="nickname" [(ngModel)]="username" required>
       </mat-form-field>
 
       <mat-form-field class="full-width">
-        <mat-label>Email</mat-label>
+        <mat-label>{{ 'register.email' | t }}</mat-label>
         <input matInput type="email" name="email" autocomplete="username" [(ngModel)]="email" required>
       </mat-form-field>
 
       <div class="pair">
         <mat-form-field>
-          <mat-label>First name</mat-label>
+          <mat-label>{{ 'register.firstName' | t }}</mat-label>
           <input matInput type="text" name="firstName" autocomplete="given-name" [(ngModel)]="firstName" required>
         </mat-form-field>
 
         <mat-form-field>
-          <mat-label>Last name</mat-label>
+          <mat-label>{{ 'register.lastName' | t }}</mat-label>
           <input matInput type="text" name="lastName" autocomplete="family-name" [(ngModel)]="lastName" required>
         </mat-form-field>
       </div>
 
       <mat-form-field class="full-width">
-        <mat-label>Password</mat-label>
+        <mat-label>{{ 'login.password' | t }}</mat-label>
         <input matInput type="password" name="password" autocomplete="new-password" [(ngModel)]="password" required>
       </mat-form-field>
 
       <mat-form-field class="full-width">
-        <mat-label>Confirm password</mat-label>
+        <mat-label>{{ 'register.confirmPassword' | t }}</mat-label>
         <input matInput type="password" name="confirmPassword" autocomplete="new-password" [(ngModel)]="confirmPassword" required>
       </mat-form-field>
 
       @if (confirmPassword && !passwordsMatch()) {
-        <p class="failure">The passwords do not match.</p>
+        <p class="failure">{{ 'register.mismatch' | t }}</p>
       }
       <p class="failure" role="alert" *ngIf="errorMessage">{{ errorMessage }}</p>
 
-      <button mat-flat-button type="submit" class="full-width" [disabled]="!registerForm.valid || !passwordsMatch()">Register</button>
-      <button mat-button type="button" class="full-width back" routerLink="/">Back to log in</button>
+      <button mat-flat-button type="submit" class="full-width" [disabled]="!registerForm.valid || !passwordsMatch()">{{ 'register.submit' | t }}</button>
+      <button mat-button type="button" class="full-width back" routerLink="/">{{ 'register.back' | t }}</button>
     </form>
+    <app-language-switch class="languages"></app-language-switch>
   </section>
 </main>

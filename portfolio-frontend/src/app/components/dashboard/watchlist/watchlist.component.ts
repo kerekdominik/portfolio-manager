@@ -1,18 +1,19 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { DayPipe, MoneyPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
+import { t } from '../../../core/i18n/i18n';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { filter } from 'rxjs';
 import { WatchedAsset, WatchlistService } from '../../services/watchlist.service';
-import { fromIsoDate, toIsoDate } from '../../services/dates';
+import { toIsoDate } from '../../services/dates';
 import { SignedPipe } from '../../services/signed.pipe';
 import { AddWatchDialogComponent } from './add-watch-dialog/add-watch-dialog.component';
 
 @Component({
   selector: 'app-watchlist',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, MatProgressSpinner, SignedPipe],
+  imports: [MoneyPipe, DayPipe, TranslatePipe, MatProgressSpinner, SignedPipe],
   templateUrl: './watchlist.component.html',
   styleUrl: './watchlist.component.css'
 })
@@ -21,7 +22,6 @@ export class WatchlistComponent implements OnInit {
   assets: WatchedAsset[] = [];
   errorMessage = '';
 
-  readonly fromIsoDate = fromIsoDate;
   private readonly today = toIsoDate(new Date());
   private readonly watchlist = inject(WatchlistService);
   private readonly dialog = inject(MatDialog);
@@ -65,7 +65,7 @@ export class WatchlistComponent implements OnInit {
       next: () => this.load(true),
       error: err => {
         console.error('Failed to remove from the watchlist', err);
-        this.errorMessage = `${asset.name} could not be removed.`;
+        this.errorMessage = t('watchlist.removeFailed', {name: asset.name});
       }
     });
   }
