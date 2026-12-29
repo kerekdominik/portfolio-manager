@@ -1,3 +1,4 @@
+import { AuthService } from '../../core/services/auth.service';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { LoginComponent } from './login.component';
@@ -47,5 +48,17 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!.textContent).toContain('Invalid email or password');
+  });
+
+  it('starts the Google sign-in from a button that loads no outside image', () => {
+    const google = spyOn(TestBed.inject(AuthService), 'googleLogin');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.google')!;
+
+    button.click();
+
+    expect(button.textContent!.trim()).toBe('Continue with Google');
+    expect(button.querySelector('img')).toBeNull();
+    expect(google).toHaveBeenCalled();
   });
 });
