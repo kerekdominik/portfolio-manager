@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { AppComponent } from './app.component';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -26,6 +27,16 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
     expect(app.title).toEqual('portfolio-frontend');
+  });
+
+  it('should mark the browser tab title once in development mode', () => {
+    const title = TestBed.inject(Title);
+    title.setTitle('Portfolio');
+
+    TestBed.createComponent(AppComponent);
+    TestBed.createComponent(AppComponent);
+
+    expect(title.getTitle()).toEqual('Portfolio - DEV');
   });
 
   it('should render the menu and the router outlet', () => {
