@@ -1,6 +1,7 @@
-import {HttpInterceptorFn, HttpRequest} from '@angular/common/http';
+import {HttpErrorResponse, HttpInterceptorFn, HttpRequest} from '@angular/common/http';
 import { AuthService } from '../services/auth.service';
 import {inject} from '@angular/core';
+import {catchError, throwError} from 'rxjs';
 
 export const authInterceptorFn: HttpInterceptorFn = (request: HttpRequest<any>, next) => {
   const authService = inject(AuthService);
@@ -14,5 +15,13 @@ export const authInterceptorFn: HttpInterceptorFn = (request: HttpRequest<any>, 
     });
   }
 
-  return next(request);
+  return next(request).pipe(
+    catchError((error: HttpErrorResponse) => {
+      // the session is over; a 401 from /auth/ is a wrong password, which the login page explains
+      if (error.status === 401 && !request.url.includes('/auth/')) {
+        authService.logout();
+      }
+      return throwError(() => error);
+    })
+  );
 };

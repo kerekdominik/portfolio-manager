@@ -16,9 +16,10 @@ export class Oauth2RedirectComponent implements OnInit {
       const token = params['token'];
       if (token) {
         this.authService.setToken(token);
-        this.router.navigate(['/dashboard']).then(r => console.log(r));
+        // replace this entry, so the token does not stay in the browser history
+        void this.router.navigate(['/dashboard'], {replaceUrl: true});
       } else {
-        this.router.navigate(['/login']).then(r => console.log(r));
+        void this.router.navigate(['/'], {replaceUrl: true});
       }
     });
   }

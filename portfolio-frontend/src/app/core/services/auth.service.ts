@@ -37,8 +37,27 @@ export class AuthService {
     void this.router.navigate(['']);
   }
 
+  /** Whether there is a token that has not expired; one that has is forgotten. */
   isAuthenticated(): boolean {
-    return !!this.getToken();
+    const token = this.getToken();
+    if (!token) {
+      return false;
+    }
+    if (this.expiresAt(token) > Date.now()) {
+      return true;
+    }
+    this.removeToken();
+    return false;
+  }
+
+  /** The expiry in milliseconds, or 0 if the token cannot be read. The server still checks the signature. */
+  private expiresAt(token: string): number {
+    try {
+      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return (JSON.parse(atob(payload)).exp ?? 0) * 1000;
+    } catch {
+      return 0;
+    }
   }
 
   setToken(token: string): void {
