@@ -245,7 +245,7 @@ erDiagram
 
 | Source | Used for | Notes |
 |---|---|---|
-| [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). |
+| [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). The portfolio and dashboard endpoints fetch all held coins in one request and save the prices; if CoinGecko fails, the last saved price is used. |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. |
 
 ## Testing and quality

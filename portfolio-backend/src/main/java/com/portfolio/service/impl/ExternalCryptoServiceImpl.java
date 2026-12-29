@@ -69,7 +69,7 @@ public class ExternalCryptoServiceImpl implements ExternalCryptoService {
     }
 
     @Override
-    @Cacheable(value = "cryptoPriceCache", key = "#cryptoId")
+    @Cacheable(value = "cryptoPriceCache", key = "#cryptoId", sync = true)
     public CurrentCryptoResponse getCryptoPriceInUsd(String cryptoId) throws IOException, InterruptedException {
         HttpResponse<String> response = get(COINGECKO_API_BASE_URL + "/simple/price?ids=" + cryptoId + "&vs_currencies=usd");
 

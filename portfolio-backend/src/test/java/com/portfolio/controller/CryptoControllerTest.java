@@ -16,6 +16,7 @@ import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.service.ExternalCryptoService;
+import com.portfolio.service.impl.CryptoPriceService;
 import com.portfolio.service.impl.CryptoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +58,8 @@ class CryptoControllerTest {
     private CryptoService cryptoService;
     @Mock
     private ExternalCryptoService externalCryptoService;
+    @Mock
+    private CryptoPriceService cryptoPriceService;
 
     private CryptoController controller;
     private User user;
@@ -66,7 +69,8 @@ class CryptoControllerTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
         controller = new CryptoController(portfolioAssetRepository, groupRepository, cryptoListRepository,
-                portfolioRepository, cryptoService, externalCryptoService, clock);
+                portfolioRepository, cryptoService, externalCryptoService, clock,
+                cryptoPriceService);
 
         user = User.builder().id(1L).email("test@example.com").build();
         portfolio = new Portfolio();
@@ -179,9 +183,9 @@ class CryptoControllerTest {
                 new Group("Long term", user), 2.0, LocalDate.of(2025, 1, 1), 100.0, 0.0);
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
                 null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
+        bitcoin.setCurrentPrice(150.0);
         when(portfolioRepository.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(portfolioAssetRepository.findByPortfolio(portfolio)).thenReturn(List.of(bitcoin, apple));
-        when(externalCryptoService.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 150.0));
+        when(cryptoPriceService.refreshPrices(portfolio)).thenReturn(List.of(bitcoin, apple));
 
         ResponseEntity<List<CryptoResponseDto>> response = controller.getAllCryptosInPortfolio(user);
 

@@ -1,5 +1,6 @@
 package com.portfolio.configuration.security;
 
+import com.portfolio.service.impl.CryptoPriceService;
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.controller.DashboardController;
 import com.portfolio.entity.Portfolio;
@@ -67,6 +68,9 @@ class SecurityConfigTest {
     private PortfolioValueService portfolioValueService;
     @MockitoBean
     private PortfolioRepository portfolioRepository;
+
+    @MockitoBean
+    private CryptoPriceService cryptoPriceService;
 
     @TestConfiguration
     @EnableConfigurationProperties(AppProperties.class)
