@@ -2,6 +2,7 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.UserResponseDto;
 import com.portfolio.entity.User;
+import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.UserMapper;
 import com.portfolio.repository.UserRepository;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,7 +29,7 @@ public class UserController {
     public ResponseEntity<UserResponseDto> getCurrentUser(Authentication authentication) {
         String email = ((User) authentication.getPrincipal()).getEmail();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
         UserResponseDto userDto = userMapper.userToUserResponseDto(user);
         return ResponseEntity.ok(userDto);
     }

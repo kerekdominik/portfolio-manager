@@ -7,6 +7,7 @@ import com.portfolio.entity.User;
 import com.portfolio.repository.GroupRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,7 +32,7 @@ public class GroupController {
             summary = "Create a new group",
             description = "Allows the logged-in user to create a new group. The group is associated with the user's account."
     )
-    public ResponseEntity<Map<String, String>> createGroup(@RequestBody GroupRequestDto groupDto, @AuthenticationPrincipal User user) {
+    public ResponseEntity<Map<String, String>> createGroup(@Valid @RequestBody GroupRequestDto groupDto, @AuthenticationPrincipal User user) {
         Group newGroup = new Group(groupDto.getName(), user); // Set the logged-in user as the owner of the group
         groupRepository.save(newGroup);
 
@@ -58,7 +59,7 @@ public class GroupController {
             summary = "Update a group",
             description = "Updates the name of an existing group for the logged-in user by the group ID."
     )
-    public ResponseEntity<Map<String, String>> updateGroup(@PathVariable Long id, @RequestBody GroupRequestDto groupDto, @AuthenticationPrincipal User user) {
+    public ResponseEntity<Map<String, String>> updateGroup(@PathVariable Long id, @Valid @RequestBody GroupRequestDto groupDto, @AuthenticationPrincipal User user) {
         return groupRepository.findByIdAndUser(id, user)
                 .map(existingGroup -> {
                     existingGroup.setName(groupDto.getName());

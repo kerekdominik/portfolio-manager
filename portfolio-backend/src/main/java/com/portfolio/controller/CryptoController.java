@@ -8,6 +8,7 @@ import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Crypto;
 import com.portfolio.entity.asset.external.CryptoListItem;
 import com.portfolio.exception.ExternalApiException;
+import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
@@ -17,6 +18,7 @@ import com.portfolio.service.impl.CryptoService;
 import com.portfolio.service.ExternalCryptoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -55,13 +57,14 @@ public class CryptoController {
     @PostMapping
     @Operation(summary = "Add cryptocurrency to portfolio", description = "Adds a new cryptocurrency to the user's portfolio.")
     public ResponseEntity<Map<String, String>> addCryptoToPortfolio(
-            @RequestBody CryptoRequestDto cryptoRequest,
+            @Valid @RequestBody CryptoRequestDto cryptoRequest,
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
-        Optional<CryptoListItem> cryptoListItemOpt = cryptoListRepository.findById(cryptoRequest.getId());
+        Optional<CryptoListItem> cryptoListItemOpt = Optional.ofNullable(cryptoRequest.getId())
+                .flatMap(cryptoListRepository::findById);
         if (cryptoListItemOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of(ERROR, "Invalid asset ID"));
         }
@@ -99,7 +102,7 @@ public class CryptoController {
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         List<CryptoResponseDto> cryptos = portfolioPriceService.refreshPrices(portfolio).stream()
                 .filter(asset -> asset.getAsset() instanceof Crypto)
@@ -113,11 +116,11 @@ public class CryptoController {
     @Operation(summary = "Update cryptocurrency in portfolio", description = "Updates the details of a cryptocurrency in the user's portfolio.")
     public ResponseEntity<Map<String, String>> updateCryptoInPortfolio(
             @PathVariable Long id,
-            @RequestBody CryptoRequestDto cryptoRequest,
+            @Valid @RequestBody CryptoRequestDto cryptoRequest,
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
         if (portfolioAssetOpt.isEmpty()) {
@@ -148,7 +151,7 @@ public class CryptoController {
             @AuthenticationPrincipal User user) {
 
         Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException(PORTFOLIO_NOT_FOUND));
+                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
 
         Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
         if (portfolioAssetOpt.isPresent()) {
