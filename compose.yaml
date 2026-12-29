@@ -1,7 +1,8 @@
 # Portfolio manager: nginx (Angular app + /api proxy) -> Spring Boot backend -> PostgreSQL.
 #
 #   cp .env.example .env     # then fill in the values
-#   docker compose up -d --build     # build the images here and start
+#   docker compose up -d --build     # build the images here
+#   docker compose pull && docker compose up -d     # or use images published by hand (ghcr.io)
 #
 # Only the frontend port is published. The backend and the database are reachable inside the compose network only.
 name: portfolio-manager
@@ -24,6 +25,7 @@ services:
       retries: 5
 
   backend:
+    image: ghcr.io/kerekdominik/portfolio-manager-backend:${IMAGE_TAG:-latest}
     build: ./portfolio-backend
     restart: unless-stopped
     depends_on:
@@ -48,6 +50,7 @@ services:
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: INFO
 
   frontend:
+    image: ghcr.io/kerekdominik/portfolio-manager-frontend:${IMAGE_TAG:-latest}
     build: ./portfolio-frontend
     restart: unless-stopped
     depends_on:

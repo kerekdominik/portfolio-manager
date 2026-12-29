@@ -1,7 +1,7 @@
 name: Docker images
 
 # Builds the backend and frontend images as a check that both Dockerfiles still work.
-# Nothing is pushed to a registry and no secrets are used. Run the app from source: docker compose up -d --build
+# Nothing is pushed here and no secrets are used. To publish images, start publish-images.yml by hand.
 
 on:
   push:
