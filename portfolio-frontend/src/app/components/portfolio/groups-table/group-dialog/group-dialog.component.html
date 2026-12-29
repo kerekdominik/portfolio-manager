@@ -6,11 +6,11 @@
       <mat-label>Group Name</mat-label>
       <input matInput [(ngModel)]="groupName" name="groupName" required placeholder="Enter group name" />
     </mat-form-field>
+    <app-form-error [message]="errorMessage"></app-form-error>
   </div>
 
   <div mat-dialog-actions>
     <button mat-button type="button" (click)="onCancel()">Cancel</button>
     <button mat-button color="primary" type="submit">{{ isEditMode ? 'Save' : 'Add Group' }}</button>
-    <button *ngIf="isEditMode" mat-button color="warn" type="button" (click)="deleteGroup()">Delete</button>
   </div>
 </form>

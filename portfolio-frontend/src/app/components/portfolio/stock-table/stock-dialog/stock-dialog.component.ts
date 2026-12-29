@@ -26,11 +26,15 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { StockService, Stock } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
+import { reason } from '../../../services/reason';
+import { HttpErrorResponse } from '@angular/common/http';
+import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({
   selector: 'app-stock-dialog',
   standalone: true,
   imports: [
+    FormErrorComponent,
     MatDialogTitle,
     MatDialogContent,
     MatFormFieldModule,
@@ -59,6 +63,7 @@ export class StockDialogComponent implements OnInit {
   stockForm: FormGroup;
   filteredStockList: Observable<{ symbol: string; name: string; exchange: string }[]>;
   isEditMode: boolean;
+  errorMessage = '';
   stockId?: string;
 
   constructor(
@@ -144,12 +149,18 @@ export class StockDialogComponent implements OnInit {
     return name ?? '';
   }
 
+  private showFailure(error: HttpErrorResponse): void {
+    console.error('Saving failed:', error);
+    this.errorMessage = reason(error, 'It could not be saved. Please try again.');
+  }
+
   onCancel(): void {
     this.dialogRef.close();
   }
 
   onSave(): void {
     if (this.stockForm.valid) {
+      this.errorMessage = '';
       const formData = this.stockForm.getRawValue();
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
@@ -169,12 +180,12 @@ export class StockDialogComponent implements OnInit {
       if (this.isEditMode && this.stockId) {
         this.stockService.updateStock(this.stockId, stockData).subscribe({
           next: () => this.dialogRef.close(true),
-          error: (error) => console.error('Error updating stock:', error)
+          error: (error) => this.showFailure(error)
         });
       } else {
         this.stockService.createStock(stockData).subscribe({
           next: () => this.dialogRef.close(true),
-          error: (error) => console.error('Error creating stock:', error)
+          error: (error) => this.showFailure(error)
         });
       }
     }

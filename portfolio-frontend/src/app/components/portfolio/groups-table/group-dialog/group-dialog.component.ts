@@ -1,5 +1,7 @@
 import {Component, Inject} from '@angular/core';
+import {HttpErrorResponse} from '@angular/common/http';
 import {GroupService} from '../../../services/group.service';
+import {reason} from '../../../services/reason';
 import {FormsModule} from '@angular/forms';
 import {MatFormField, MatLabel} from '@angular/material/form-field';
 import {MatInput} from '@angular/material/input';
@@ -11,12 +13,13 @@ import {
   MatDialogRef,
   MatDialogTitle
 } from '@angular/material/dialog';
-import {NgIf} from '@angular/common';
+import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({
   selector: 'app-add-group',
   standalone: true,
   imports: [
+    FormErrorComponent,
     FormsModule,
     MatFormField,
     MatInput,
@@ -24,8 +27,7 @@ import {NgIf} from '@angular/common';
     MatLabel,
     MatDialogTitle,
     MatDialogContent,
-    MatDialogActions,
-    NgIf
+    MatDialogActions
   ],
   templateUrl: './group-dialog.component.html',
   styleUrl: './group-dialog.component.css'
@@ -34,6 +36,7 @@ export class GroupDialogComponent {
   groupName: string = '';
   isEditMode: boolean = false;
   groupId?: number;
+  errorMessage = '';
 
   constructor(
     private readonly groupService: GroupService,
@@ -48,26 +51,23 @@ export class GroupDialogComponent {
   }
 
   saveGroup() {
+    this.errorMessage = '';
     if (this.isEditMode && this.groupId != null) {
       this.groupService.updateGroup(this.groupId, this.groupName).subscribe({
         next: () => this.dialogRef.close({ name: this.groupName, id: this.groupId }),
-        error: (error) => console.error('Error updating group:', error)
+        error: (error) => this.showFailure(error)
       });
     } else {
       this.groupService.createGroup(this.groupName).subscribe({
         next: (createdGroup) => this.dialogRef.close(createdGroup),
-        error: (error) => console.error('Error creating group:', error)
+        error: (error) => this.showFailure(error)
       });
     }
   }
 
-  deleteGroup() {
-    if (this.groupId != null) {
-      this.groupService.deleteGroup(this.groupId).subscribe({
-        next: () => this.dialogRef.close({ delete: true, id: this.groupId }),
-        error: (error) => console.error('Error deleting group:', error)
-      });
-    }
+  private showFailure(error: HttpErrorResponse): void {
+    console.error('Saving failed:', error);
+    this.errorMessage = reason(error, 'It could not be saved. Please try again.');
   }
 
   onCancel(): void {

@@ -5,6 +5,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import {Router, RouterLink} from '@angular/router';
 import {BrandComponent} from '../../shared/components/brand/brand.component';
+import {reason} from '../services/reason';
 import {AuthService} from '../../core/services/auth.service';
 
 @Component({
@@ -44,7 +45,7 @@ export class RegisterComponent {
         },
         error: (error) => {
           console.error('Registration failed', error);
-          this.errorMessage = 'Invalid registration data';
+          this.errorMessage = reason(error, 'Registration failed. Please try again.');
         }
       });
   }

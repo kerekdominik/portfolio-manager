@@ -31,6 +31,17 @@ describe('RegisterComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('shows why registering was refused', () => {
+    spyOn(console, 'error');
+
+    component.onSubmit();
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/register')
+      .flush({error: 'Email already in use'}, {status: 409, statusText: 'Conflict'});
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Email already in use');
+  });
+
   it('does not register when going back to the login page', () => {
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.back')!.click();
 
