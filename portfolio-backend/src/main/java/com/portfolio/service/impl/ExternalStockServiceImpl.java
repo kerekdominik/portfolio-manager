@@ -64,9 +64,9 @@ public class ExternalStockServiceImpl implements ExternalStockService {
 
         List<StockListItem> stockList = new ArrayList<>();
         for (int i = 1; i < lines.length; i++) { // index 0 is the header row
-            String[] data = lines[i].split(",");
-            if (data.length >= 7) {
-                stockList.add(new StockListItem(data[0], data[1], data[2], data[3], data[6]));
+            List<String> data = splitCsvLine(lines[i]);
+            if (data.size() >= 7) {
+                stockList.add(new StockListItem(data.get(0), data.get(1), data.get(2), data.get(3), data.get(6)));
             }
         }
 
@@ -107,6 +107,31 @@ public class ExternalStockServiceImpl implements ExternalStockService {
                 .filter(month -> month.getKey().startsWith(december))
                 .map(month -> Double.parseDouble(month.getValue().path("4. close").asText()))
                 .findFirst();
+    }
+
+    // a quoted field may contain commas, and a doubled quote stands for one quote
+    private static List<String> splitCsvLine(String line) {
+        List<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        int i = 0;
+        while (i < line.length()) {
+            char c = line.charAt(i);
+            if (quoted && line.startsWith("\"\"", i)) {
+                field.append('"');
+                i++;
+            } else if (c == '"' && (quoted || field.isEmpty())) {
+                quoted = !quoted;
+            } else if (c == ',' && !quoted) {
+                fields.add(field.toString());
+                field.setLength(0);
+            } else {
+                field.append(c);
+            }
+            i++;
+        }
+        fields.add(field.toString());
+        return fields;
     }
 
     private JsonNode query(String function, String symbol) throws IOException, InterruptedException {
