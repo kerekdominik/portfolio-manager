@@ -61,7 +61,6 @@ class AuthServiceTest {
         registerRequestDto.setEmail("test@example.com");
         registerRequestDto.setFirstName("John");
         registerRequestDto.setLastName("Doe");
-        registerRequestDto.setRole("USER");
 
         User user = spy(new User());
         user.setUsername("testUser");

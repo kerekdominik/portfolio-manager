@@ -38,7 +38,6 @@ class AuthControllerTest {
         registerRequestDto.setPassword("SecurePassword123!");
         registerRequestDto.setFirstName("John");
         registerRequestDto.setLastName("Doe");
-        registerRequestDto.setRole("USER");
 
         AuthenticationResponseDto authResponse = AuthenticationResponseDto.builder()
                 .token("mocked-jwt-token")

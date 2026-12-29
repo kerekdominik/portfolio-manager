@@ -192,4 +192,14 @@ class UserTest {
         assertTrue(toString.contains("role=USER"));
         assertTrue(toString.contains("portfolio"));
     }
+
+    @Test
+    void testAuthoritiesFollowTheStoredRole() {
+        User admin = User.builder().role(Role.ADMIN).build();
+        User withoutRole = User.builder().role(null).build(); // accounts created by Google sign-in had none
+
+        assertEquals("ADMIN", admin.getAuthorities().iterator().next().getAuthority());
+        assertEquals("USER", withoutRole.getAuthorities().iterator().next().getAuthority());
+        assertEquals(Role.USER, new User().getRole());
+    }
 }

@@ -1,6 +1,5 @@
 package com.portfolio.dto.auth;
 
-import com.portfolio.entity.enums.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -24,6 +23,4 @@ public class RegisterRequestDto {
 
     @NotBlank(message = "Last name is mandatory")
     private String lastName;
-
-    private String role = Role.USER.name();
 }
