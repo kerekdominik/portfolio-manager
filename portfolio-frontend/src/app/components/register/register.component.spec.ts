@@ -31,6 +31,12 @@ describe('RegisterComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('does not register when going back to the login page', () => {
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.back')!.click();
+
+    TestBed.inject(HttpTestingController).expectNone('/api/auth/register');
+  });
+
   it('should not write the password to the console', () => {
     const logs = [spyOn(console, 'log'), spyOn(console, 'error')];
     component.password = 'S3cret-pass';

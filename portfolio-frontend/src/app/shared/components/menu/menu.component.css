@@ -12,16 +12,7 @@
 }
 
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--app-accent);
   text-decoration: none;
-}
-
-.brand span {
-  color: var(--app-ink);
-  font: 700 18px var(--app-heading-font);
 }
 
 .top-nav {
