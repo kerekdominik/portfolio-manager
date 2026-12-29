@@ -55,15 +55,21 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 
 - [ ] Reads the XML of an Activity Flex Query with the sections Trades, Open Positions, Cash Transactions and Financial Instrument Information. A missing section is named in the message.
 - [ ] A guide in the app shows which boxes to tick in IBKR.
-- [ ] A file with several accounts creates one account each. The user marks which are TBSZ and their year.
+- [ ] A file with several accounts creates one account each. For each new one the user says whether it is a TBSZ and chooses its year. If the file shows when the account was opened or first paid into, that year is filled in as a suggestion.
+- [ ] An account can also be created by hand, choosing the kind and, for a TBSZ, the year.
 - [ ] Uploading the same or an overlapping file adds nothing twice; trades are matched by IBKR's trade id.
 - [ ] Quantity check: the trades of each security must add up to the open position. A difference is shown, with the offer to add an opening position at IBKR's cost price.
 - [ ] The file is not kept. External entities are switched off when reading the XML.
 
+**Inconsistencies**
+
+- [ ] Anything that does not add up is marked and the user is asked; nothing is corrected silently. This covers a quantity that differs from the open position, a sale without enough bought before it, a changed trade, cash that differs from the balance in the file, a security whose currency or type changed, and a payment into a TBSZ after its first year.
+- [ ] "Decide later" is possible. The mark stays on the row and on the account until it is settled.
+
 **Editing**
 
 - [ ] Imported trades and cash movements can be edited and deleted, and are marked as such.
-- [ ] A later file leaves an edited row alone. Only if IBKR itself changed the row since are both versions shown, and the user picks one.
+- [ ] A later file leaves an edited row alone. If IBKR itself changed the row since, both versions are shown and the user picks one.
 - [ ] A deleted row does not come back with the next file.
 - [ ] "Back to the statement" undoes an edit.
 
@@ -86,6 +92,7 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 - [ ] Live prices for EU securities, once a source is chosen.
 - [ ] Split of the portfolio by type, currency and account.
 - [ ] Dividends per year.
+- [ ] Net worth of the past: if the Flex Query can include the daily account value, it fills the time before the snapshots of #185 began.
 
 ### P2: keep possible
 
@@ -93,32 +100,33 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 
 ## TBSZ rates
 
-Checked on 2026-12-29, for contracts made or renewed after 31 December 2024:
+Checked on 2026-12-29:
 
-| Closed | Income tax | Social contribution | Together |
-|---|---|---|---|
-| before the end of year 3 | 15% | 13% | 28% |
-| from the end of year 3, before the end of year 5 | 10% | 8% | 18% |
-| at the end of year 5 | 0% | 0% | 0% |
+| Closed | Contract until 2024 | Contract made or renewed from 2025 |
+|---|---|---|
+| before the end of year 3 | 15% | 28% (15% income tax + 13% social contribution) |
+| from the end of year 3, before the end of year 5 | 10% | 18% (10% + 8%) |
+| at the end of year 5 | 0% | 0% |
 
 - The year of the payment is the collecting year, and the lock-in starts on 1 January after it. A 2026 contract reaches three years on 31 December 2029 and five on 31 December 2031.
-- Sources: [income tax act, § 67/B](https://net.jogtar.hu/jogszabaly?docid=99500117.tv), [NAV booklet 49 on the social contribution, 16 January 2026](https://nav.gov.hu/pfile/file?path=%2Fugyfeliranytu%2Fnezzen-utana%2Finf_fuz%2F2026%2F49.-A-szocialis-hozzajarulasi-ado-2026.-01.-16).
-- Contracts from 2024 or earlier: the dates are shown, the tax is not, until their rates are checked.
+- Sources: [income tax act, § 67/B](https://net.jogtar.hu/jogszabaly?docid=99500117.tv), [social contribution act, § 36/I](https://net.jogtar.hu/jogszabaly?docid=a1800052.tv) (only contracts made or renewed after 31 December 2024 pay it), [NAV booklet 49 on the social contribution, 16 January 2026](https://nav.gov.hu/pfile/file?path=%2Fugyfeliranytu%2Fnezzen-utana%2Finf_fuz%2F2026%2F49.-A-szocialis-hozzajarulasi-ado-2026.-01.-16).
+- A contract from 2024 or earlier that was renewed counts as a new one, so the user can say when.
 - The rates are kept in one place with their start date, because they have changed before.
 
 ## Data
 
 | Table | Holds |
 |---|---|
-| `investment_account` | user, name, kind (IBKR, IBKR TBSZ), IBKR account id, TBSZ year |
+| `investment_account` | user, name, kind (IBKR, IBKR TBSZ), keyed hash and last four characters of the IBKR account id, TBSZ year |
 | `security` | ISIN, currency, symbol, name, exchange, type (stock, ETF, bond) |
-| `trade` | account, security, buy or sell, date, quantity, price, fee, currency, IBKR trade id, values from the statement, edited, deleted |
+| `trade` | account, security, buy or sell, date, quantity, price, fee, currency, IBKR trade id, values from the statement, edited, deleted, open question |
 | `cash_movement` | account, date, kind (deposit, withdrawal, dividend, interest, tax, fee), amount, currency, IBKR id |
 | `security_price` | security, day, price, source |
 
 - A security is identified by ISIN and currency: the same ETF trades on several exchanges in different currencies.
 - The existing tables stay for manual entries and are read together with the new ones. Moving them would risk real data for no visible gain now.
 - Deleting a user in the admin app must delete these too.
+- As in #185, no personal data is saved: the holder's name and address in the file are not read.
 
 ## Why the current price source is not enough
 
@@ -138,7 +146,6 @@ Checked on 2026-12-29, for contracts made or renewed after 31 December 2024:
 | Question | Who | Blocks |
 |---|---|---|
 | A Flex Query file with changed amounts and account ids, holding at least one ETF, one bond and one sale if there are any | owner | the parser |
-| Which years are the TBSZ contracts from? Before 2025 the tax rules differ | owner | tax estimate |
 | How is the yield worked out when money was paid in as EUR or USD: at the rate of that day, or of the closing day? | NAV or IBKR | tax estimate |
 | How far back does one Flex Query reach? Older years may need one file each | first real query | no |
 | Which price source for EU securities? Try one ISIN on each free key | during P1 | no |
