@@ -7,6 +7,7 @@ import {Oauth2RedirectComponent} from './components/oauth2-redirect/oauth2-redir
 import {AuthGuard} from './core/guards/auth.guard';
 import {PortfolioComponent} from './components/portfolio/portfolio.component';
 import {ProfileComponent} from './components/profile/profile.component';
+import {NotFoundComponent} from './components/not-found/not-found.component';
 
 export const routes: Routes = [
   { path: '', component: LoginComponent, canActivate: [LoginGuard] },
@@ -19,6 +20,7 @@ export const routes: Routes = [
   },
   { path: 'portfolio', component: PortfolioComponent, canActivate: [AuthGuard] },
   { path: 'profile', component: ProfileComponent, canActivate: [AuthGuard] },
+  { path: '**', component: NotFoundComponent },
 ];
 
 @NgModule({
