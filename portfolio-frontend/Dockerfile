@@ -9,6 +9,9 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+# the release workflow passes the version of the tag; the app shows it at the bottom of the page
+ARG APP_VERSION=dev
+RUN echo "export const APP_VERSION = '${APP_VERSION}';" > src/version.ts
 RUN npm run build -- --configuration production
 
 # ---- runtime: unprivileged nginx serves the files and proxies /api to the backend --------------

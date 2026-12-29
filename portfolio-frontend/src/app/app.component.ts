@@ -5,6 +5,7 @@ import {MatToolbar} from '@angular/material/toolbar';
 import {MatButton} from '@angular/material/button';
 import {NgIf} from '@angular/common';
 import {MenuComponent} from './shared/components/menu/menu.component';
+import {APP_VERSION} from '../version';
 
 const DEV_SUFFIX = ' - DEV';
 
@@ -16,6 +17,7 @@ const DEV_SUFFIX = ' - DEV';
 })
 export class AppComponent {
   title = 'portfolio-frontend';
+  readonly version = APP_VERSION;
 
   constructor() {
     const tab = inject(Title);
