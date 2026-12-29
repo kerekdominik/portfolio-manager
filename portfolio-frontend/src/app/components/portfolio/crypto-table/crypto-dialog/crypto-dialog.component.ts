@@ -25,6 +25,7 @@ import {
 } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CryptoService, Crypto } from '../../../services/crypto.service';
+import { fromIsoDate, toIsoDate } from '../../../services/dates';
 
 @Component({
   selector: 'app-crypto-dialog',
@@ -98,7 +99,7 @@ export class CryptoDialogComponent implements OnInit {
             symbol: this.data.element.symbol,
             quantity: this.data.element.quantity,
             price: this.data.element.price,
-            purchaseDate: new Date(this.data.element.purchaseDate),
+            purchaseDate: fromIsoDate(this.data.element.purchaseDate),
             groupId: selectedGroup ? selectedGroup.id : ''
           });
         }
@@ -146,9 +147,7 @@ export class CryptoDialogComponent implements OnInit {
     if (this.cryptoForm.valid) {
       const formData = this.cryptoForm.getRawValue();
 
-      const purchaseDate = new Date(formData.purchaseDate);
-      purchaseDate.setHours(1, 0, 0, 0); // Set to 1AM to avoid timezone issues
-      const formattedDate = purchaseDate.toISOString().slice(0, 10);
+      const formattedDate = toIsoDate(new Date(formData.purchaseDate));
 
       const cryptoData: Crypto = {
         id: formData.id,
