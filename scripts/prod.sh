@@ -39,6 +39,18 @@ if [ -n "$(compose ps -q --status running postgres)" ]; then
 fi
 
 sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$version/" "$dir/.env"
+# releases before the admin app have no admin image: leave it out then
+if docker manifest inspect "ghcr.io/kerekdominik/portfolio-manager-admin:$version" >/dev/null 2>&1; then
+    export COMPOSE_PROFILES=admin
+    host=$(tailscale status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -n1 || true)
+    if [ -n "$host" ] && ! grep -q '^APP_ADMIN_URL=' "$dir/.env"; then
+        echo "APP_ADMIN_URL=https://$host:8445" >> "$dir/.env"
+    fi
+else
+    compose --profile admin rm --stop --force admin
+    echo "No admin image for $version, the admin app is not running"
+fi
+
 compose pull --quiet
 compose up -d --no-build --wait
 compose ps

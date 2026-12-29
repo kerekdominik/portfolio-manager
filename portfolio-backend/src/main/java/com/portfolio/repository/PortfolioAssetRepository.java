@@ -2,6 +2,7 @@ package com.portfolio.repository;
 
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.PortfolioAsset;
+import com.portfolio.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -15,4 +16,6 @@ public interface PortfolioAssetRepository extends JpaRepository<PortfolioAsset, 
     Optional<PortfolioAsset> findByIdAndPortfolio(Long id, Portfolio portfolio);
 
     List<PortfolioAsset> findByGroupId(Long groupId);
+
+    long countByPortfolioUser(User user);
 }

@@ -1,0 +1,65 @@
+<main class="auth" *ngIf="!signedIn">
+  <section class="card">
+    <h1>Portfolio Admin</h1>
+    <form (ngSubmit)="signIn()" #form="ngForm">
+      <mat-form-field class="full-width">
+        <mat-label>E-mail</mat-label>
+        <input matInput type="email" name="email" autocomplete="username" [(ngModel)]="email" required>
+      </mat-form-field>
+
+      <mat-form-field class="full-width">
+        <mat-label>Password</mat-label>
+        <input matInput type="password" name="password" autocomplete="current-password" [(ngModel)]="password" required>
+      </mat-form-field>
+
+      <p class="failure" role="alert" *ngIf="error">{{ error }}</p>
+
+      <button mat-flat-button type="submit" class="full-width" [disabled]="!form.valid">Log in</button>
+    </form>
+  </section>
+</main>
+
+<main class="page" *ngIf="signedIn">
+  <header>
+    <h1>Portfolio Admin</h1>
+    <button mat-button type="button" class="sign-out" (click)="signOut()">Sign out</button>
+  </header>
+
+  <p class="notice failure" role="alert" *ngIf="error">{{ error }}</p>
+  <output class="notice" *ngIf="issued">
+    <span>New password for {{ issued.email }}: <code>{{ issued.password }}</code> (shown only once)</span>
+    <button mat-button type="button" (click)="issued = null">Done</button>
+  </output>
+
+  <dl class="status" *ngIf="status">
+    <div><dt>Accounts</dt><dd>{{ status.users }}</dd></div>
+    <div><dt>Disabled</dt><dd>{{ status.disabledUsers }}</dd></div>
+    <div><dt>Purchases</dt><dd>{{ status.purchases }}</dd></div>
+    <div><dt>Watched assets</dt><dd>{{ status.watchlistItems }}</dd></div>
+    <div><dt>Newest price</dt><dd>{{ (status.lastPriceDate | date: 'yyyy-MM-dd') ?? 'none' }}</dd></div>
+  </dl>
+
+  <div class="table">
+    <table>
+      <thead>
+      <tr><th>Account</th><th>Sign-in</th><th>Purchases</th><th>State</th><th></th></tr>
+      </thead>
+      <tbody>
+      <tr *ngFor="let user of users">
+        <td>{{ user.email }}<small>{{ user.firstName }} {{ user.lastName }}</small></td>
+        <td>{{ user.signIn === 'GOOGLE' ? 'Google' : 'Password' }}</td>
+        <td class="purchases">{{ user.purchases }}</td>
+        <td>{{ user.role === 'ADMIN' ? 'Administrator' : user.enabled ? 'Active' : 'Disabled' }}</td>
+        <td class="actions">
+          <ng-container *ngIf="user.role !== 'ADMIN'">
+            <button mat-button type="button" class="toggle" (click)="toggle(user)">{{ user.enabled ? 'Disable' : 'Enable' }}</button>
+            <button mat-button type="button" class="reset" *ngIf="user.signIn === 'PASSWORD'" (click)="resetPassword(user)">New password</button>
+            <button mat-button type="button" class="delete" (click)="remove(user)">Delete</button>
+          </ng-container>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+  <footer class="app-version">Version {{ version }}</footer>
+</main>

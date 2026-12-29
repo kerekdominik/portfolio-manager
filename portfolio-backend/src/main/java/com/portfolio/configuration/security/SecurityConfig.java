@@ -1,6 +1,7 @@
 package com.portfolio.configuration.security;
 
 import com.portfolio.configuration.AppProperties;
+import com.portfolio.entity.enums.Role;
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -52,6 +53,7 @@ public class SecurityConfig {
                                 "/oauth2/**",
                                 "/actuator/health"
                         ).permitAll()
+                        .requestMatchers("/api/admin/**").hasAuthority(Role.ADMIN.name())
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

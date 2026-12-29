@@ -37,6 +37,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
+                true,
                 mockPortfolio,
                 null // Groups initialized as null in constructor
         );
@@ -136,6 +137,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
+                true,
                 mockPortfolio,
                 null
         );
@@ -148,6 +150,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
+                true,
                 mockPortfolio,
                 null
         );
@@ -160,6 +163,7 @@ class UserTest {
                 "Jane",
                 "Smith",
                 Role.ADMIN,
+                true,
                 mockPortfolio,
                 null
         );

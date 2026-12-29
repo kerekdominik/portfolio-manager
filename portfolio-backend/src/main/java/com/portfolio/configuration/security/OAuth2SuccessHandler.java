@@ -6,6 +6,7 @@ import com.portfolio.exception.PasswordAccountException;
 import com.portfolio.service.impl.OAuth2CodeService;
 import com.portfolio.service.impl.OAuth2Service;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
@@ -36,6 +37,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
             redirectUrl += "code=" + codeService.issue(authResponse.getToken());
         } catch (PasswordAccountException e) {
             redirectUrl += "error=password-account";
+        } catch (DisabledException e) {
+            redirectUrl += "error=account-disabled";
         }
         response.sendRedirect(redirectUrl);
     }

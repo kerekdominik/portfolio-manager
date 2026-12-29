@@ -1,0 +1,110 @@
+import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, inject, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { MatButtonModule } from '@angular/material/button';
+import { MatInputModule } from '@angular/material/input';
+import { forkJoin, Observable } from 'rxjs';
+import { AuthService } from '../../../../src/app/core/services/auth.service';
+import { APP_VERSION } from '../../../../src/version';
+import { AdminApiService, AdminUser, SystemStatus } from './admin-api.service';
+
+/** The whole admin app: a sign-in form, and behind it the status and the accounts. */
+@Component({
+  selector: 'admin-root',
+  standalone: true,
+  imports: [NgIf, NgFor, DatePipe, FormsModule, MatButtonModule, MatInputModule],
+  templateUrl: './admin.component.html',
+  styleUrls: ['../../../../src/app/shared/auth-page.css', './admin.component.css']
+})
+export class AdminComponent implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly api = inject(AdminApiService);
+  readonly version = APP_VERSION;
+
+  email = '';
+  password = '';
+  signedIn = false;
+  error = '';
+  /** A generated password, shown until it is dismissed. */
+  issued: { email: string; password: string } | null = null;
+  status: SystemStatus | null = null;
+  users: AdminUser[] = [];
+
+  ngOnInit() {
+    if (this.auth.isAuthenticated()) {
+      this.load();
+    }
+  }
+
+  signIn() {
+    this.error = '';
+    this.auth.login(this.email, this.password).subscribe({
+      next: () => {
+        this.password = '';
+        this.load();
+      },
+      error: (error: HttpErrorResponse) =>
+        this.error = error.status === 401 ? 'Invalid email or password' : 'Error happened during login'
+    });
+  }
+
+  signOut() {
+    this.auth.removeToken();
+    this.signedIn = false;
+    this.issued = null;
+    this.users = [];
+    this.status = null;
+  }
+
+  toggle(user: AdminUser) {
+    if (user.enabled && !confirm(`Disable ${user.email}? They are signed out at once.`)) {
+      return;
+    }
+    this.run(this.api.setEnabled(user.id, !user.enabled));
+  }
+
+  resetPassword(user: AdminUser) {
+    if (!confirm(`Replace the password of ${user.email}? The old one stops working.`)) {
+      return;
+    }
+    this.run(this.api.resetPassword(user.id), ({password}) => this.issued = {email: user.email, password});
+  }
+
+  remove(user: AdminUser) {
+    if (confirm(`Delete ${user.email} with all their portfolio data? This cannot be undone.`)) {
+      this.run(this.api.delete(user.id));
+    }
+  }
+
+  private run<T>(action: Observable<T>, done?: (result: T) => void) {
+    this.error = '';
+    action.subscribe({
+      next: result => {
+        done?.(result);
+        this.load();
+      },
+      error: (error: HttpErrorResponse) => this.fail(error)
+    });
+  }
+
+  private load() {
+    forkJoin({status: this.api.status(), users: this.api.users()}).subscribe({
+      next: ({status, users}) => {
+        this.status = status;
+        this.users = users;
+        this.signedIn = true;
+      },
+      error: (error: HttpErrorResponse) => this.fail(error)
+    });
+  }
+
+  private fail(error: HttpErrorResponse) {
+    if (error.status === 401 || error.status === 403) {
+      this.signOut();
+      this.error = error.status === 403 ? 'This account is not an administrator' : 'Please sign in again';
+    } else {
+      this.error = error.error?.error ?? 'The request failed';
+    }
+  }
+}
