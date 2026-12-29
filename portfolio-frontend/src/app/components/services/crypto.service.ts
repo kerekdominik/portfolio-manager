@@ -58,7 +58,7 @@ export class CryptoService {
     return this.http.put<ApiMessage>(`${this.baseUrl}/crypto/${id}`, crypto);
   }
 
-  deleteCrypto(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/crypto/${id}`);
+  deleteCrypto(id: number): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/crypto/${id}`);
   }
 }

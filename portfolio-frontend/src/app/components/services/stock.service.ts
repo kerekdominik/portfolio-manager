@@ -59,7 +59,7 @@ export class StockService {
     return this.http.put<ApiMessage>(`${this.baseUrl}/stock/${id}`, stock);
   }
 
-  deleteStock(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/stock/${id}`);
+  deleteStock(id: number): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/stock/${id}`);
   }
 }
