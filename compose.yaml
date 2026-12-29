@@ -2,7 +2,7 @@
 #
 #   cp .env.example .env     # then fill in the values
 #   docker compose up -d --build     # build the images here
-#   docker compose pull && docker compose up -d     # or use images published by hand (ghcr.io)
+#   docker compose pull && docker compose up -d     # or use the images of a release (ghcr.io)
 #
 # Only the frontend port is published. The backend and the database are reachable inside the compose network only.
 name: portfolio-manager
