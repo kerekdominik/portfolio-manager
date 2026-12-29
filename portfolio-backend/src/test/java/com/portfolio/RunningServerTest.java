@@ -1,9 +1,12 @@
 package com.portfolio;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.entity.enums.Role;
+import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import com.portfolio.service.ExternalStockService;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -27,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
         "spring.security.oauth2.client.registration.google.client-secret=test"
 })
 @ActiveProfiles("test")
-class ErrorStatusTest {
+class RunningServerTest {
 
     @LocalServerPort
     private int port;
@@ -37,6 +40,9 @@ class ErrorStatusTest {
     private ExternalCryptoService cryptos;
     @MockitoBean
     private ExternalStockService stocks;
+
+    @Autowired
+    private UserRepository users;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -60,6 +66,16 @@ class ErrorStatusTest {
         assertEquals(404, send("DELETE", "/api/watchlist/999", "", token).statusCode());
         assertEquals(400, send("POST", "/api/watchlist",
                 "{\"type\":\"CRYPTOCURRENCY\",\"externalId\":\"nope\"}", token).statusCode());
+    }
+
+    @Test
+    void registeringCannotChooseARole() throws Exception {
+        int status = send("POST", "/api/auth/register", """
+                {"username":"sneaky","email":"sneaky@example.com","password":"Secret123!",
+                 "firstName":"A","lastName":"B","role":"ADMIN"}""", null).statusCode();
+
+        assertEquals(200, status);
+        assertEquals(Role.USER, users.findByEmail("sneaky@example.com").orElseThrow().getRole());
     }
 
     @Test

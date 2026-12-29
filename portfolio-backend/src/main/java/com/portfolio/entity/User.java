@@ -28,7 +28,8 @@ public class User implements UserDetails {
     private String lastName;
 
     @Enumerated(EnumType.STRING)
-    private Role role;
+    @Builder.Default
+    private Role role = Role.USER; // a caller must never be able to choose this
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private transient Portfolio portfolio; // for now, one user has one portfolio
@@ -38,7 +39,8 @@ public class User implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority(Role.USER.name()));
+        Role granted = role == null ? Role.USER : role;
+        return List.of(new SimpleGrantedAuthority(granted.name()));
     }
 
     @Override
