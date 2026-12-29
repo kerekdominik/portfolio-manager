@@ -1,13 +1,14 @@
 .portfolio-container {
-  width: 90%;
-  margin: 100px auto 0;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 16px;
 }
 
 mat-card {
-  height: 100%;
-  width: 98%;
   display: flex;
   flex-direction: column;
+  padding: 16px;
+  margin-bottom: 16px;
 }
 
 mat-card-title {
@@ -16,20 +17,14 @@ mat-card-title {
   flex-shrink: 0;
 }
 
-.groups-card {
-  width: 100%;
-  padding: 16px;
-  margin: 0 auto 16px;
+/* wide tables scroll inside their card instead of squeezing their columns */
+app-crypto-table,
+app-stock-table {
+  display: block;
+  overflow-x: auto;
 }
 
-.stock-card {
-  width: 100%;
-  padding: 16px;
-  margin: 0 auto 16px;
-}
-
-.crypto-card {
-  width: 100%;
-  padding: 16px;
-  margin: 0 auto 16px;
+app-crypto-table ::ng-deep mat-table,
+app-stock-table ::ng-deep mat-table {
+  min-width: 1000px;
 }

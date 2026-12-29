@@ -1,31 +1,49 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-
-import { MenuComponent } from './menu.component';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 
-describe('MenuComponent', () => {
-  let component: MenuComponent;
-  let fixture: ComponentFixture<MenuComponent>;
+import { MenuComponent } from './menu.component';
+import { AuthService } from '../../../core/services/auth.service';
 
-  beforeEach(async () => {
+describe('MenuComponent', () => {
+  let fixture: ComponentFixture<MenuComponent>;
+  let auth: jasmine.SpyObj<AuthService>;
+
+  async function render(authenticated: boolean): Promise<HTMLElement> {
+    auth = jasmine.createSpyObj<AuthService>('AuthService', ['isAuthenticated', 'logout']);
+    auth.isAuthenticated.and.returnValue(authenticated);
     await TestBed.configureTestingModule({
       imports: [MenuComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([])
-      ]
-    })
-    .compileComponents();
-
+      providers: [{ provide: AuthService, useValue: auth }, provideRouter([])]
+    }).compileComponents();
     fixture = TestBed.createComponent(MenuComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const links = (root: HTMLElement, selector: string) =>
+    Array.from(root.querySelectorAll<HTMLAnchorElement>(`${selector} a`))
+      .map(a => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
+
+  const pages = ['Overview /dashboard', 'Holdings /portfolio', 'Profile /profile'];
+
+  it('offers every page in the top bar and in the bottom tabs', async () => {
+    const root = await render(true);
+
+    expect(links(root, '.top-nav')).toEqual(pages);
+    expect(links(root, '.bottom-nav')).toEqual(pages);
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('logs out from the top bar', async () => {
+    const root = await render(true);
+
+    root.querySelector<HTMLButtonElement>('.top-nav button')!.click();
+
+    expect(auth.logout).toHaveBeenCalled();
+  });
+
+  it('shows no navigation to a signed-out visitor', async () => {
+    const root = await render(false);
+
+    expect(root.querySelector('nav')).toBeNull();
   });
 });

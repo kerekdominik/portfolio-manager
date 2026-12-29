@@ -1,4 +1,15 @@
 /* You can add global styles to this file, and also import other style files */
 
 html, body { height: 100%; }
-body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }
+body {
+  margin: 0;
+  background: var(--app-ground);
+  color: var(--app-ink);
+  font-family: Inter, sans-serif;
+}
+
+/* keep the end of the page clear of the bottom tabs */
+@media (max-width: 599.98px) {
+  body { padding-bottom: 64px; }
+  html { height: auto; }
+}

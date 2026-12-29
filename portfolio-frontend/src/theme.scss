@@ -1,0 +1,36 @@
+@use '@angular/material' as mat;
+
+@include mat.core();
+
+$theme: mat.define-theme((
+  color: (theme-type: light, primary: mat.$red-palette),
+  typography: (plain-family: 'Inter, sans-serif', brand-family: 'Space Grotesk, Inter, sans-serif'),
+  density: (scale: 0),
+));
+
+html {
+  @include mat.all-component-themes($theme);
+
+  --app-ink: #1c1b1f;
+  --app-muted: #5f5b62;
+  --app-line: #e6e2e0;
+  --app-ground: #f7f5f4;
+  --app-surface: #ffffff;
+  --app-accent: #a14c38;
+  --app-heading-font: 'Space Grotesk', Inter, sans-serif;
+
+  // Material 3 has no palette for this accent, so set the tokens the app uses
+  --mdc-protected-button-label-text-color: var(--app-accent);
+  --mdc-filled-button-container-color: var(--app-accent);
+  --mdc-text-button-label-text-color: var(--app-accent);
+  --mdc-outlined-button-label-text-color: var(--app-accent);
+  --mat-icon-button-icon-color: var(--app-accent);
+  --mdc-filled-text-field-container-color: var(--app-ground);
+  --mdc-filled-text-field-caret-color: var(--app-accent);
+  --mdc-filled-text-field-focus-active-indicator-color: var(--app-accent);
+  --mdc-filled-text-field-focus-label-text-color: var(--app-accent);
+  --mdc-elevated-card-container-color: var(--app-surface);
+  --mdc-protected-button-container-color: var(--app-surface);
+  --mat-table-background-color: var(--app-surface);
+  --mdc-dialog-container-color: var(--app-surface);
+}

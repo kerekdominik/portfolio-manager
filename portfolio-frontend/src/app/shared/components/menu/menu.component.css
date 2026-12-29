@@ -1,10 +1,106 @@
-.spacer {
-  flex: 1 1 auto;
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  height: 64px;
+  padding: 0 24px;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-line);
 }
 
-.fixed-toolbar {
-  position: fixed;
-  top: 0;
-  width: 100%;
-  z-index: 1000;
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-accent);
+  text-decoration: none;
+}
+
+.brand span {
+  color: var(--app-ink);
+  font: 700 18px var(--app-heading-font);
+}
+
+.top-nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+}
+
+.top-nav a,
+.top-nav button {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--app-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.top-nav a:first-child {
+  margin-left: 0;
+}
+
+/* Profile and Log out sit on the right */
+.top-nav a:nth-last-child(2) {
+  margin-left: auto;
+}
+
+.top-nav a.active {
+  color: var(--app-accent);
+  font-weight: 700;
+}
+
+.bottom-nav {
+  display: none;
+}
+
+@media (max-width: 599.98px) {
+  .top-bar {
+    height: 56px;
+    padding: 0 16px;
+  }
+
+  .top-nav {
+    display: none;
+  }
+
+  .bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--app-surface);
+    border-top: 1px solid var(--app-line);
+  }
+
+  .bottom-nav a {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    height: 56px;
+    border-top: 3px solid transparent;
+    color: var(--app-muted);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .bottom-nav a.active {
+    border-top-color: var(--app-accent);
+    color: var(--app-accent);
+    font-weight: 700;
+  }
 }
