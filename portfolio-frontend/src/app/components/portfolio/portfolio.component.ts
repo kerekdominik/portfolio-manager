@@ -1,25 +1,129 @@
-import { Component } from '@angular/core';
-import {MatGridList, MatGridTile} from '@angular/material/grid-list';
-import {MatCard, MatCardTitle} from '@angular/material/card';
-import {CryptoTableComponent} from './crypto-table/crypto-table.component';
-import {StockTableComponent} from './stock-table/stock-table.component';
-import {GroupsTableComponent} from './groups-table/groups-table.component';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
+import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
+import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { filter } from 'rxjs';
+import { GroupsTableComponent } from './groups-table/groups-table.component';
+import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
+import { CryptoDialogComponent } from './crypto-table/crypto-dialog/crypto-dialog.component';
+import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { HoldingsService } from '../services/holdings.service';
+import { Stock, StockService } from '../services/stock.service';
+import { Crypto, CryptoService } from '../services/crypto.service';
+import { byAsset, Holding, Lot } from '../services/holdings';
+import { SignedPipe } from '../services/signed.pipe';
+
+type Filter = 'all' | Lot['kind'];
+
+/** The forms fill the screen on phones; see styles.css. */
+const FORM_DIALOG: MatDialogConfig = {width: '400px', maxWidth: '100vw', panelClass: 'form-dialog'};
 
 @Component({
   selector: 'app-portfolio',
   standalone: true,
-  imports: [
-    MatGridList,
-    MatGridTile,
-    MatCard,
-    MatCardTitle,
-    CryptoTableComponent,
-    StockTableComponent,
-    GroupsTableComponent
-  ],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner,
+    GroupsTableComponent, SignedPipe],
   templateUrl: './portfolio.component.html',
   styleUrl: './portfolio.component.css'
 })
-export class PortfolioComponent {
+export class PortfolioComponent implements OnInit {
+  readonly filters: { value: Filter; label: string }[] = [
+    {value: 'all', label: 'All'}, {value: 'stock', label: 'Stocks'}, {value: 'crypto', label: 'Crypto'}
+  ];
+  state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
+  filter: Filter = 'all';
+  holdings: Holding[] = [];
+  opened = new Set<string>();
+  showGroups = false;
+  errorMessage = '';
 
+  private stockList: { symbol: string; name: string; exchange: string }[] = [];
+  private cryptoList: { id: string; name: string; symbol: string }[] = [];
+
+  private readonly dialog = inject(MatDialog);
+  private readonly holdingsService = inject(HoldingsService);
+  private readonly stockService = inject(StockService);
+  private readonly cryptoService = inject(CryptoService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  get visible(): Holding[] {
+    return this.holdings.filter(holding => this.filter === 'all' || holding.kind === this.filter);
+  }
+
+  ngOnInit(): void {
+    this.load();
+    // names offered by the add and edit forms
+    this.stockService.getAllStockNames().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => this.stockList = list,
+      error: err => console.error('Failed to load the stock list', err)
+    });
+    this.cryptoService.getAllCryptoNames().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: list => this.cryptoList = list,
+      error: err => console.error('Failed to load the crypto list', err)
+    });
+  }
+
+  /** @param quietly keep the current rows on screen while they are fetched again */
+  load(quietly = false): void {
+    if (!quietly) {
+      this.state = 'loading';
+    }
+    this.holdingsService.getLots().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: lots => {
+        this.holdings = byAsset(lots);
+        this.state = lots.length ? 'ready' : 'empty';
+      },
+      error: err => {
+        console.error('Failed to load the holdings', err);
+        this.state = 'error';
+      }
+    });
+  }
+
+  key(holding: Holding): string {
+    return `${holding.kind}:${holding.lots[0].key}`;
+  }
+
+  toggle(holding: Holding): void {
+    const key = this.key(holding);
+    if (!this.opened.delete(key)) {
+      this.opened.add(key);
+    }
+  }
+
+  add(kind: Lot['kind']): void {
+    this.openForm(kind);
+  }
+
+  edit(lot: Lot): void {
+    // a lot is the record from the API plus its kind and key, which is what the form edits
+    this.openForm(lot.kind, lot as unknown as Stock & Crypto);
+  }
+
+  delete(holding: Holding, lot: Lot): void {
+    this.errorMessage = '';
+    const message = `Delete the purchase of ${lot.quantity} ${holding.symbol}?`;
+    this.dialog.open(ConfirmDialogComponent, {data: {message}})
+      .afterClosed()
+      .pipe(filter(Boolean))
+      .subscribe(() => {
+        const request = lot.kind === 'stock' ? this.stockService.deleteStock(lot.id!) : this.cryptoService.deleteCrypto(lot.id!);
+        request.subscribe({
+          next: () => this.load(true),
+          error: err => {
+            console.error('Failed to delete', err);
+            this.errorMessage = `The ${holding.name} purchase could not be deleted.`;
+          }
+        });
+      });
+  }
+
+  private openForm(kind: Lot['kind'], element?: Stock & Crypto): void {
+    const ref = kind === 'stock'
+      ? this.dialog.open(StockDialogComponent, {...FORM_DIALOG, data: {element, stockList: this.stockList}})
+      : this.dialog.open(CryptoDialogComponent, {...FORM_DIALOG, data: {element, cryptoList: this.cryptoList}});
+    ref.afterClosed().pipe(filter(Boolean)).subscribe(() => this.load(true));
+  }
 }
