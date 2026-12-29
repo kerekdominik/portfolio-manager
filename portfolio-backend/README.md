@@ -386,6 +386,20 @@ Keep `JWT_SECRET_KEY` stable as well, otherwise every issued token is invalid af
 
 Google sign-in on PROD: add `https://<machine>.<tailnet>.ts.net:8443/login/oauth2/code/google` as an authorised redirect URI of the Google OAuth client, put `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `~/portfolio-manager-prod/.env`, and run `scripts/prod.sh <version>` again. nginx keeps the proxy's `X-Forwarded-Proto` so the redirect URI is `https`, and it drops `Strict-Transport-Security`, which would otherwise force HTTPS on every port of the host name.
 
+### Nightly PROD backup
+
+`scripts/backup.sh` dumps the PROD database, copies the dump to another machine over SSH, compares checksums and removes nightly dumps older than 30 days on both sides. Set it up once:
+
+```bash
+echo 'BACKUP_TARGET=<ssh host>:backups/portfolio-manager' > ~/portfolio-manager-prod/backup.env
+cp scripts/backup.sh ~/portfolio-manager-prod/
+cp scripts/systemd/portfolio-backup.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now portfolio-backup.timer
+loginctl enable-linger   # so the timer also runs while you are logged out
+```
+
+The SSH key must work without a passphrase prompt. Check the runs with `journalctl --user -u portfolio-backup`. To restore into an empty database: `gunzip -c <dump> | docker exec -i portfolio-postgres-prod sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`.
+
 ### Plain compose
 The repository root has a `compose.yaml` that runs the whole app: **nginx** (serves the Angular app and forwards `/api` to the backend, the only published port), the **backend** and **PostgreSQL** with a named volume for the data. The backend and the database are reachable inside the compose network only.
 
