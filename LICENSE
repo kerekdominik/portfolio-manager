@@ -1,46 +1,30 @@
-Portfolio Manager - Proprietary Licence
+Portfolio Manager - Licence Notice
 
 Copyright (c) 2024-2026 Dominik Kerek. All rights reserved.
 
-This is not open-source software. The source code is public so that it can be
-read, for example to see how the project is built. Publishing it does not give
-up any rights.
+Thank you for your interest in this project. The source code is published for
+reference only and is not open-source software.
 
-1. What you may do
-   - Read the source code on GitHub.
-   - Use the features that GitHub's Terms of Service give every user of a
-     public repository, such as viewing and forking it within GitHub.
-   - Anything the law allows without the copyright holder's permission.
+1. Permitted use. You are welcome to read the source code and to use the
+   functions that GitHub's Terms of Service provide for public repositories,
+   including forking within GitHub.
 
-2. What you need written permission for
-   Anything else, whether or not you charge for it, including to:
-   - run, host or offer the software or a modified version of it, to yourself
-     or to others;
-   - copy, modify, translate or distribute the code, or use parts of it in
-     another project;
-   - sell, rent, sublicense or otherwise make money from it;
-   - use the code to train, fine-tune or evaluate machine learning models;
-   - remove or change this notice or any copyright notice.
+2. Use requiring permission. Any other use, including running, hosting,
+   copying, modifying, distributing or selling the software or any part of it,
+   or using it to train machine learning models, requires the prior written
+   permission of the copyright holder. Requests are welcome at
+   https://github.com/kerekdominik.
 
-3. Asking for permission
-   Contact the copyright holder through https://github.com/kerekdominik.
-   Permission is only valid in writing, and only for the use it describes.
-   No answer means no permission.
+3. Contributions. Outside contributions are kindly declined. Submitting an
+   issue or a pull request does not grant any rights in this project.
 
-4. Contributions
-   Outside contributions are not accepted. Opening an issue or a pull request
-   gives nobody any rights to this project.
+4. Third-party material. Third-party libraries, trademarks and market data
+   remain the property of their respective owners and are subject to their own
+   terms.
 
-5. Parts that belong to others
-   Third-party libraries, trademarks and market data remain the property of
-   their owners and are subject to their own terms. This notice claims no
-   rights to them.
+5. Disclaimer. The software is provided "as is", without warranty of any kind.
+   Nothing in it constitutes investment, tax or legal advice. To the extent
+   permitted by law, the copyright holder accepts no liability for any damage
+   arising from the software or its use.
 
-6. No warranty and no financial advice
-   The software is provided "as is", without warranty of any kind. Prices and
-   calculations may be wrong, late or missing, and nothing in it is investment,
-   tax or legal advice. To the extent the law allows, the copyright holder is
-   not liable for any damage arising from the software or its use.
-
-If you break these terms, any permission you were given ends at once.
-If a court finds part of this notice invalid, the rest still applies.
+Nothing in this notice limits rights that cannot be excluded by law.
