@@ -1,26 +1,115 @@
-<div class="dashboard-container">
-  <mat-card class="half-width" style="background: transparent;">
-    <app-daily-prices></app-daily-prices>
-  </mat-card>
+<main class="overview">
+  <h1>Overview</h1>
 
-  <mat-card class="half-width" style="background: transparent;">
-    <app-pnl-display></app-pnl-display>
-  </mat-card>
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" aria-label="Loading your portfolio"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>Your portfolio could not be loaded.</p>
+        <button type="button" (click)="load()">Try again</button>
+      </section>
+    }
+    @case ('empty') {
+      <section class="card status empty">
+        <p>You have no assets yet.</p>
+        <a routerLink="/portfolio">Add your first one</a>
+      </section>
+    }
+  }
 
+  @if (state === 'ready' && overview) {
+    <div class="figures">
+      <section class="card total">
+        <h2>Total value</h2>
+        <p class="value">{{ overview.total.value | currency:'USD':'symbol':'1.0-0' }}</p>
+        <p class="gain" [class.down]="overview.total.gain < 0">
+          {{ overview.total.gain | signed }} ({{ overview.total.percent | signed:'percent' }})
+        </p>
+      </section>
+      @for (part of [{name: 'Stocks', css: 'stocks', sum: overview.stocks}, {name: 'Crypto', css: 'crypto', sum: overview.crypto}]; track part.name) {
+        <section class="card" [class]="part.css">
+          <h2>{{ part.name }}</h2>
+          <p class="value">{{ part.sum.value | currency:'USD':'symbol':'1.0-0' }}</p>
+          <p class="gain" [class.down]="part.sum.gain < 0">
+            {{ part.sum.gain | signed }} ({{ part.sum.percent | signed:'percent' }})
+          </p>
+        </section>
+      }
+    </div>
+  }
 
-  <mat-card class="half-width">
-    <app-portfolio-value-barchart></app-portfolio-value-barchart>
-  </mat-card>
+  <div class="columns">
+    <app-daily-prices class="prices"></app-daily-prices>
 
-  <mat-card class="half-width">
-    <app-pnl-assets-chart></app-pnl-assets-chart>
-  </mat-card>
+    @if (state === 'ready' && overview) {
+      <section class="card gains">
+        <h2>Gains and losses</h2>
+        @for (asset of overview.gains; track asset.kind + asset.name) {
+          <div class="bar-row">
+            <span class="symbol">{{ asset.symbol }}</span>
+            <span class="loss-side">@if (asset.gain < 0) {<i [style.width.%]="asset.bar"></i>}</span>
+            <span class="gain-side">@if (asset.gain >= 0) {<i [style.width.%]="asset.bar"></i>}</span>
+            <span class="gain" [class.down]="asset.gain < 0">{{ asset.gain | signed }}</span>
+          </div>
+        }
+      </section>
 
-  <mat-card class="half-width">
-    <app-portfolio-composition></app-portfolio-composition>
-  </mat-card>
+      <section class="card split">
+        <h2>Stocks and crypto, by value</h2>
+        <div class="split-bar" aria-hidden="true"><i [style.width.%]="overview.stockShare"></i></div>
+        <p>
+          <span>Stocks {{ overview.stockShare }}%</span>
+          <span>Crypto {{ 100 - overview.stockShare }}%</span>
+        </p>
+      </section>
 
-  <mat-card class="half-width">
-    <app-group-pnl-barchart></app-group-pnl-barchart>
-  </mat-card>
-</div>
+      <section class="card groups">
+        <h2>Groups</h2>
+        @for (group of overview.groups; track group.name) {
+          <div class="group-row">
+            <span><b>{{ group.name }}</b><small>{{ group.symbols.join(', ') }}</small></span>
+            <span class="amount">
+              {{ group.value | currency:'USD':'symbol':'1.0-0' }}
+              <small class="gain" [class.down]="group.gain < 0">{{ group.gain | signed }} ({{ group.percent | signed:'percent' }})</small>
+            </span>
+          </div>
+        }
+      </section>
+
+      <section class="card holdings">
+        <div class="title-row">
+          <h2>Holdings</h2>
+          <a routerLink="/portfolio">Manage</a>
+        </div>
+        <table>
+          <thead>
+          <tr>
+            <th scope="col">Asset</th>
+            <th scope="col" class="wide">Quantity</th>
+            <th scope="col" class="wide">Avg. price</th>
+            <th scope="col" class="wide">Price now</th>
+            <th scope="col">Value</th>
+            <th scope="col">Gain / loss</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (asset of overview.holdings; track asset.kind + asset.name) {
+              <tr>
+                <th scope="row">{{ asset.name }} <small>{{ asset.symbol }}@if (asset.purchases > 1) { · {{ asset.purchases }} purchases}</small></th>
+                <td class="wide">{{ asset.quantity | number:'1.0-8' }}</td>
+                <td class="wide">{{ asset.averagePrice | currency }}</td>
+                <td class="wide">{{ asset.currentPrice | currency }}</td>
+                <td>{{ asset.value | currency:'USD':'symbol':'1.0-0' }}</td>
+                <td class="gain" [class.down]="asset.gain < 0">
+                  {{ asset.gain | signed }}<small>{{ asset.percent | signed:'percent' }}</small>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+  </div>
+</main>

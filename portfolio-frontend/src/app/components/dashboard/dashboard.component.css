@@ -1,12 +1,308 @@
-.dashboard-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
-  gap: 16px;
+.overview {
   max-width: 1400px;
   margin: 0 auto;
   padding: 16px;
 }
 
-.half-width {
+h1 {
+  margin: 0 0 12px;
+  font: 700 22px var(--app-heading-font);
+}
+
+h2 {
+  margin: 0 0 12px;
+  font: 700 16px var(--app-heading-font);
+}
+
+.card {
   min-width: 0;
+  padding: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.status button,
+.status a,
+.title-row a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 22px;
+  background: var(--app-surface);
+  color: var(--app-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* total, stocks, crypto */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.figures h2 {
+  margin: 0;
+  color: var(--app-muted);
+  font: 400 14px Inter, sans-serif;
+}
+
+.figures p {
+  margin: 0;
+}
+
+.figures .value {
+  font: 700 22px var(--app-heading-font);
+}
+
+.figures .gain {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.figures .total {
+  grid-column: 1 / -1;
+}
+
+.figures .total .value {
+  font-size: 36px;
+}
+
+.figures .total .gain {
+  font-size: 18px;
+}
+
+.gain {
+  color: #1b6e3f;
+}
+
+.gain.down {
+  color: #b3261e;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 3fr) minmax(0, 2fr) 68px;
+  align-items: center;
+  height: 28px;
+  font-size: 13px;
+}
+
+.bar-row .symbol {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.bar-row .gain {
+  text-align: right;
+}
+
+.loss-side,
+.gain-side {
+  display: flex;
+  height: 100%;
+  align-items: center;
+}
+
+.loss-side {
+  justify-content: flex-end;
+  border-right: 1px solid var(--app-muted);
+}
+
+.bar-row i {
+  height: 12px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: #1b6e3f;
+}
+
+.bar-row .loss-side i {
+  background: #b3261e;
+}
+
+.split-bar {
+  height: 14px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #d9902f;
+}
+
+.split-bar i {
+  display: block;
+  height: 100%;
+  background: #2f5d8a;
+  border-right: 2px solid var(--app-surface);
+}
+
+.split p {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.split p span:first-child::before,
+.split p span:last-child::after {
+  content: '■';
+  margin-right: 4px;
+  color: #2f5d8a;
+}
+
+.split p span:last-child::after {
+  margin: 0 0 0 4px;
+  color: #d9902f;
+}
+
+.group-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--app-line);
+  font-size: 14px;
+}
+
+small {
+  display: block;
+  color: var(--app-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.amount {
+  text-align: right;
+}
+
+.amount small.gain {
+  color: #1b6e3f;
+  font-size: 14px;
+}
+
+.amount small.gain.down {
+  color: #b3261e;
+}
+
+/* phones use the Holdings page instead of a table here */
+.holdings {
+  display: none;
+}
+
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+thead th {
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+th,
+td {
+  padding: 8px 0 8px 8px;
+  text-align: right;
+}
+
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+tbody tr {
+  border-top: 1px solid var(--app-line);
+}
+
+tbody th small {
+  display: inline;
+}
+
+td small {
+  color: inherit;
+}
+
+.wide {
+  display: none;
+}
+
+/* tablet: two columns, holdings across both */
+@media (min-width: 600px) {
+  .figures {
+    grid-template-columns: 1.4fr 1fr 1fr;
+  }
+
+  .figures .total {
+    grid-column: auto;
+  }
+
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .prices {
+    grid-column: 1 / -1;
+  }
+
+  .holdings {
+    display: block;
+    grid-column: 1 / -1;
+  }
+}
+
+/* desktop: the full table with everything else beside it */
+@media (min-width: 1200px) {
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+  }
+
+  .columns > :not(.holdings) {
+    grid-column: 2;
+  }
+
+  .holdings {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .wide {
+    display: table-cell;
+  }
+}
+
+/* on tablets the split and the groups stack beside the taller gains chart */
+@media (min-width: 600px) and (max-width: 1199.98px) {
+  .gains {
+    grid-row: span 2;
+  }
 }

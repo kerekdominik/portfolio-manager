@@ -5,6 +5,7 @@ import { environment } from '../../../environments/envrionment.dev';
 
 export interface Crypto {
   id: string;
+  coinId?: string;
   name: string;
   symbol: string;
   quantity: number;

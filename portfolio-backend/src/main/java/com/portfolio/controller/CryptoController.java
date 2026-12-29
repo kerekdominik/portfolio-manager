@@ -174,6 +174,7 @@ public class CryptoController {
     private static CryptoResponseDto getCryptoResponseDto(PortfolioAsset crypto) {
         CryptoResponseDto dto = new CryptoResponseDto();
         dto.setId(crypto.getId());
+        dto.setCoinId(((Crypto) crypto.getAsset()).getExternalId());
         dto.setName(crypto.getAsset().getName());
         dto.setSymbol(crypto.getAsset().getSymbol());
         dto.setQuantity(crypto.getQuantity());

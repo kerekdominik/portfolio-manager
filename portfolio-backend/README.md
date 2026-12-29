@@ -170,7 +170,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/crypto/current/price?id=` | Current price in USD |
 | | `GET /api/crypto/historical/price?id=&date=` | Price on a given date |
 | | `POST /api/crypto` | Add a coin to your portfolio |
-| | `GET /api/crypto` | Your coins |
+| | `GET /api/crypto` | Your coins, each with its CoinGecko `coinId` |
 | | `PUT /api/crypto/{id}` | Update a holding |
 | | `DELETE /api/crypto/{id}` | Remove a holding |
 | **Groups** | `POST /api/groups` | Create a group |

@@ -13,7 +13,7 @@
         <span class="current-price" [ngClass]="{ 'positive': btcCurrentPrice > btcOneYearAgoPrice, 'negative': btcCurrentPrice <= btcOneYearAgoPrice }">
           {{ btcCurrentPrice | currency:'USD':'symbol':'1.2-2' }}
         </span>
-        <span class="label">YTD: </span>
+        <span class="label">A year ago: </span>
         <span>{{ btcOneYearAgoPrice | currency:'USD':'symbol':'1.2-2' }}</span>
       </div>
     </mat-card-content>
@@ -33,7 +33,7 @@
         <span class="current-price" [ngClass]="{ 'positive': ethCurrentPrice > ethOneYearAgoPrice, 'negative': ethCurrentPrice <= ethOneYearAgoPrice }">
           {{ ethCurrentPrice | currency:'USD':'symbol':'1.2-2' }}
         </span>
-        <span class="label">YTD: </span>
+        <span class="label">A year ago: </span>
         <span>{{ ethOneYearAgoPrice | currency:'USD':'symbol':'1.2-2' }}</span>
       </div>
     </mat-card-content>
