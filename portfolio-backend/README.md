@@ -76,7 +76,7 @@ export ALPHAVANTAGE_API_KEY=...      # optional, free key from alphavantage.co; 
 # 2. start the API on http://localhost:8080
 ./gradlew bootRun
 ```
-On Windows use `gradlew.bat bootRun`.
+On Windows use `gradlew.bat bootRun`. For SQL output and `DEBUG` logs, start it with `SPRING_PROFILES_ACTIVE=dev`.
 
 Then open:
 - Swagger UI: <http://localhost:8080/swagger-ui.html>
@@ -87,7 +87,7 @@ Open `portfolio-backend` as the project. The folder `.run/` holds these shared r
 
 | Configuration | What it does |
 |---|---|
-| `Backend (dev)` | Spring Boot on port 8090 |
+| `Backend (dev)` | Spring Boot on port 8090 with the `dev` profile |
 | `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first). The browser tab title ends in `- DEV` |
 | `Full stack (dev)` | both |
 
@@ -150,7 +150,16 @@ Fixed settings:
 | Health endpoint | `GET /actuator/health` (public, status only; nothing else of actuator is exposed) |
 | JWT lifetime | 24 hours |
 | Cache | Caffeine, entries expire 3 minutes after write, max 100 entries |
-| Log level | `DEBUG` for `org.springframework.security` and `org.springframework.web` |
+| Logging | Spring Boot defaults (`INFO`), SQL is not printed. The `dev` profile changes both, see [Profiles](#profiles) |
+
+### Profiles
+
+| Profile | Settings | Adds |
+|---|---|---|
+| none (default, used by the containers) | `application.properties` | nothing |
+| `dev` | [`application-dev.properties`](src/main/resources/application-dev.properties) | prints SQL; `DEBUG` for `org.springframework.security` and `org.springframework.web` |
+
+`Backend (dev)` activates `dev`; elsewhere set `SPRING_PROFILES_ACTIVE=dev`. The verbose output can show request details, so keep it off outside development.
 
 Generate a suitable JWT secret with:
 ```bash
@@ -320,7 +329,7 @@ class CryptoListItemTest {
 - Failures of external market data APIs are reported as `ExternalApiException`; do not throw or declare plain `Exception`/`RuntimeException`.
 - Get the current date and time from the injected `Clock` bean (`LocalDate.now(clock)`), never from the system default.
 - Where to look: caching in `CacheConfig`, OpenAPI in `OpenApiConfig`, security in `SecurityConfig`, `JwtAuthFilter` and `OAuth2SuccessHandler`.
-- Debugging: `DEBUG` logging for Spring Security and Web is on by default, tune it in `application.properties`.
+- Debugging: the `dev` profile turns on `DEBUG` logging for Spring Security and Web and prints SQL, tune it in `application-dev.properties`.
 
 ## Project structure
 
@@ -399,4 +408,3 @@ Then open <http://localhost:8082> (`FRONTEND_PORT` in `.env`). Notes:
 These are open points worth fixing, not intended behaviour:
 
 - **Old Alpha Vantage API key is still in the git history.** The key is now read from `ALPHAVANTAGE_API_KEY`, but the previous hard-coded key can be found in old commits, so it must stay revoked at Alpha Vantage.
-- **Verbose logging.** `DEBUG` logging for Spring Security and Web, and `show-sql=true`, should be turned down outside development.

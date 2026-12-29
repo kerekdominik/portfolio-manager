@@ -47,7 +47,7 @@ services:
       APP_FRONTEND_URL: ${APP_FRONTEND_URL:-http://localhost:8082}
       # needed when an HTTPS proxy sits in front of nginx: the browser origin then differs from what the backend sees
       APP_CORS_ALLOWED_ORIGINS: ${APP_FRONTEND_URL:-http://localhost:8082}
-      # quieter logs than the development defaults
+      # keeps images of older releases quiet too, they log verbosely by default
       SPRING_JPA_SHOW_SQL: "false"
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: INFO
       LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB: INFO
