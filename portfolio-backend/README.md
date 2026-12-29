@@ -88,7 +88,7 @@ Open `portfolio-backend` as the project. The folder `.run/` holds these shared r
 | Configuration | What it does |
 |---|---|
 | `Backend (dev)` | Spring Boot on port 8090 |
-| `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first) |
+| `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first). The browser tab title ends in `- DEV` |
 | `Full stack (dev)` | both |
 
 `Backend (dev)` reads its settings from `~/.config/portfolio-manager/dev.properties`, outside the repository because it holds secrets. Create it once:
