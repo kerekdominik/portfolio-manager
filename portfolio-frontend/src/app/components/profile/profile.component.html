@@ -7,4 +7,13 @@
     }
     <button mat-stroked-button class="logout" type="button" (click)="logout()">Log out</button>
   </section>
+  <section class="card appearance">
+    <h2>Appearance</h2>
+    <div role="group" aria-label="Appearance">
+      @for (appearance of appearances; track appearance.mode) {
+        <button type="button" [attr.aria-pressed]="themes.mode === appearance.mode"
+                (click)="themes.set(appearance.mode)">{{ appearance.label }}</button>
+      }
+    </div>
+  </section>
 </main>

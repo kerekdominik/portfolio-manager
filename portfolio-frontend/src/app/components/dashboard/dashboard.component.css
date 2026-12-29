@@ -87,11 +87,11 @@ h2 {
 }
 
 .gain {
-  color: #1b6e3f;
+  color: var(--app-gain);
 }
 
 .gain.down {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 .columns {
@@ -135,24 +135,24 @@ h2 {
   height: 12px;
   min-width: 2px;
   border-radius: 4px;
-  background: #1b6e3f;
+  background: var(--app-gain);
 }
 
 .bar-row .loss-side i {
-  background: #b3261e;
+  background: var(--app-loss);
 }
 
 .split-bar {
   height: 14px;
   overflow: hidden;
   border-radius: 7px;
-  background: #d9902f;
+  background: var(--app-warn);
 }
 
 .split-bar i {
   display: block;
   height: 100%;
-  background: #2f5d8a;
+  background: var(--app-info);
   border-right: 2px solid var(--app-surface);
 }
 
@@ -168,12 +168,12 @@ h2 {
 .split p span:last-child::after {
   content: '■';
   margin-right: 4px;
-  color: #2f5d8a;
+  color: var(--app-info);
 }
 
 .split p span:last-child::after {
   margin: 0 0 0 4px;
-  color: #d9902f;
+  color: var(--app-warn);
 }
 
 .group-row {
@@ -197,12 +197,12 @@ small {
 }
 
 .amount small.gain {
-  color: #1b6e3f;
+  color: var(--app-gain);
   font-size: 14px;
 }
 
 .amount small.gain.down {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 /* phones use the Holdings page instead of a table here */

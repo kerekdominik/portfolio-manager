@@ -5,7 +5,7 @@ import { Component, Input } from '@angular/core';
   selector: 'app-form-error',
   standalone: true,
   template: `@if (message) {<p role="alert">{{ message }}</p>}`,
-  styles: `p { margin: 0 0 8px; color: #b3261e; }`
+  styles: `p { margin: 0 0 8px; color: var(--app-loss); }`
 })
 export class FormErrorComponent {
   @Input() message = '';

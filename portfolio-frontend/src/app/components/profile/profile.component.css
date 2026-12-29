@@ -33,6 +33,33 @@ p {
   margin-top: 16px;
 }
 
+h2 {
+  margin: 0 0 8px;
+  font: 700 16px var(--app-heading-font);
+}
+
+.appearance {
+  margin-top: 12px;
+}
+
+.appearance button {
+  min-height: 44px;
+  padding: 0 16px;
+  margin-right: 8px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+  background: none;
+  color: var(--app-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.appearance button[aria-pressed='true'] {
+  border-color: var(--app-accent);
+  background: var(--app-accent);
+  color: var(--app-on-accent);
+}
+
 /* wider screens log out from the top bar */
 @media (min-width: 600px) {
   .logout {

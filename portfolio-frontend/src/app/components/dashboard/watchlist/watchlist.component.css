@@ -67,12 +67,12 @@ small {
 }
 
 small.change {
-  color: #1b6e3f;
+  color: var(--app-gain);
 }
 
 small.change.down,
 .down {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 .remove {

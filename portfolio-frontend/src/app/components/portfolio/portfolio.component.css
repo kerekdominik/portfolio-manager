@@ -40,13 +40,13 @@ button {
 .filters button[aria-pressed='true'] {
   border-color: var(--app-accent);
   background: var(--app-accent);
-  color: #fff;
+  color: var(--app-on-accent);
 }
 
 .toolbar .add {
   border-color: var(--app-ink);
   background: var(--app-ink);
-  color: #fff;
+  color: var(--app-surface);
 }
 
 .card {
@@ -66,7 +66,7 @@ button {
 }
 
 .failure {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 .hint {
@@ -108,11 +108,11 @@ small {
 }
 
 small.gain {
-  color: #1b6e3f;
+  color: var(--app-gain);
 }
 
 small.gain.down {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 .wide {
@@ -135,7 +135,7 @@ small.gain.down {
 }
 
 .purchase .delete {
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 @media (min-width: 600px) {

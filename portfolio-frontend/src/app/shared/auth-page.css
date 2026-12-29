@@ -38,7 +38,7 @@ button.full-width {
 
 .failure {
   margin: 0 0 8px;
-  color: #b3261e;
+  color: var(--app-loss);
 }
 
 .google {

@@ -8,18 +8,12 @@ $theme: mat.define-theme((
   density: (scale: 0),
 ));
 
-html {
-  @include mat.all-component-themes($theme);
+$dark-theme: mat.define-theme((
+  color: (theme-type: dark, primary: mat.$red-palette),
+));
 
-  --app-ink: #1c1b1f;
-  --app-muted: #5f5b62;
-  --app-line: #e6e2e0;
-  --app-ground: #f7f5f4;
-  --app-surface: #ffffff;
-  --app-accent: #a14c38;
-  --app-heading-font: 'Space Grotesk', Inter, sans-serif;
-
-  // Material 3 has no palette for this accent, so set the tokens the app uses
+// Material 3 has no palette for this accent, so set the tokens the app uses
+@mixin accent-tokens {
   --mdc-protected-button-label-text-color: var(--app-accent);
   --mdc-filled-button-container-color: var(--app-accent);
   --mdc-text-button-label-text-color: var(--app-accent);
@@ -36,4 +30,56 @@ html {
   --mat-autocomplete-background-color: var(--app-surface);
   --mat-select-panel-background-color: var(--app-surface);
   --mat-menu-container-color: var(--app-surface);
+  --mdc-filled-button-label-text-color: var(--app-on-accent);
+}
+
+@mixin dark {
+  color-scheme: dark;
+  @include mat.all-component-colors($dark-theme);
+
+  --app-ink: #ece8e6;
+  --app-muted: #b3aca8;
+  --app-line: #3a3533;
+  --app-ground: #141211;
+  --app-surface: #201d1c;
+  --app-accent: #e8907a;
+  --app-on-accent: #2b0f08;
+  --app-gain: #6fcf97;
+  --app-loss: #f2877d;
+  --app-info: #7fb0e0;
+  --app-warn: #e6a85a;
+
+  @include accent-tokens;
+}
+
+html {
+  @include mat.all-component-themes($theme);
+
+  color-scheme: light;
+  --app-ink: #1c1b1f;
+  --app-muted: #5f5b62;
+  --app-line: #e6e2e0;
+  --app-ground: #f7f5f4;
+  --app-surface: #ffffff;
+  --app-accent: #a14c38;
+  --app-heading-font: 'Space Grotesk', Inter, sans-serif;
+  --app-on-accent: #ffffff;
+  --app-gain: #1b6e3f;
+  --app-loss: #b3261e;
+  --app-info: #2f5d8a;
+  --app-warn: #d9902f;
+
+  @include accent-tokens;
+}
+
+// chosen on the Profile page
+html[data-theme='dark'] {
+  @include dark;
+}
+
+// nothing chosen: follow the device
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    @include dark;
+  }
 }
