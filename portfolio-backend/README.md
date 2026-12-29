@@ -166,6 +166,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Auth** | `POST /api/auth/register` | Create an account, returns a JWT |
 | | `POST /api/auth/login` | Log in with e-mail and password, returns a JWT |
 | | `GET /api/auth/oauth2/authorize` | Start Google sign-in (redirect) |
+| | `POST /api/auth/oauth2/token` | Swap the one-time code of a Google sign-in for the token (the code works once, for one minute) |
 | **User** | `GET /api/user/me` | Current user |
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |
@@ -221,7 +222,9 @@ sequenceDiagram
     B->>A: GET /api/auth/oauth2/authorize
     A->>G: redirect to Google
     G-->>A: callback (/login/oauth2/...)
-    A-->>B: redirect to {app.frontend-url}/oauth2/redirect?token=JWT
+    A-->>B: redirect to {app.frontend-url}/oauth2/redirect?code=one-time code
+    B->>A: POST /api/auth/oauth2/token {code}
+    A-->>B: {token: JWT}
 ```
 
 - Sessions are stateless (`SessionCreationPolicy.STATELESS`), CSRF protection is disabled because there are no cookies, and `JwtAuthFilter` validates the token on each request.
@@ -391,5 +394,4 @@ Then open <http://localhost:8082> (`FRONTEND_PORT` in `.env`). Notes:
 These are open points worth fixing, not intended behaviour:
 
 - **Old Alpha Vantage API key is still in the git history.** The key is now read from `ALPHAVANTAGE_API_KEY`, but the previous hard-coded key can be found in old commits, so it must stay revoked at Alpha Vantage.
-- **JWT in a URL.** After Google sign-in the token is passed as a query parameter, which can end up in browser history and logs.
 - **Verbose logging.** `DEBUG` logging for Spring Security and Web, and `show-sql=true`, should be turned down outside development.

@@ -2,6 +2,7 @@ package com.portfolio.configuration.security;
 
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.dto.auth.AuthenticationResponseDto;
+import com.portfolio.service.impl.OAuth2CodeService;
 import com.portfolio.service.impl.OAuth2Service;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,6 +24,9 @@ class OAuth2SuccessHandlerTest {
     @Mock
     private OAuth2Service oAuth2AuthService;
 
+    @Mock
+    private OAuth2CodeService codeService;
+
     private OAuth2SuccessHandler oAuth2SuccessHandler;
 
     @Mock
@@ -39,7 +43,7 @@ class OAuth2SuccessHandlerTest {
 
     @BeforeEach
     void setUp() {
-        oAuth2SuccessHandler = new OAuth2SuccessHandler(oAuth2AuthService, new AppProperties(null, null));
+        oAuth2SuccessHandler = new OAuth2SuccessHandler(oAuth2AuthService, codeService, new AppProperties(null, null));
     }
 
     @Test
@@ -56,11 +60,13 @@ class OAuth2SuccessHandlerTest {
 
         when(oAuth2AuthService.authenticateWithOAuth2("john.doe@example.com", "John", "Doe")).thenReturn(authResponse);
 
+        when(codeService.issue("mocked-jwt-token")).thenReturn("one-time");
+
         // Act
         oAuth2SuccessHandler.onAuthenticationSuccess(request, response, authentication);
 
         // Assert
-        String expectedRedirectUrl = "http://localhost:4200/oauth2/redirect?token=mocked-jwt-token";
+        String expectedRedirectUrl = "http://localhost:4200/oauth2/redirect?code=one-time";
         verify(response).sendRedirect(expectedRedirectUrl);
 
         verify(oAuth2AuthService).authenticateWithOAuth2("john.doe@example.com", "John", "Doe");
@@ -68,15 +74,17 @@ class OAuth2SuccessHandlerTest {
 
     @Test
     void testRedirectUsesConfiguredFrontendUrl() throws IOException {
-        oAuth2SuccessHandler = new OAuth2SuccessHandler(oAuth2AuthService,
+        oAuth2SuccessHandler = new OAuth2SuccessHandler(oAuth2AuthService, codeService,
                 new AppProperties("https://portfolio.example.com/", null));
         when(authentication.getPrincipal()).thenReturn(oAuth2User);
         when(oAuth2User.getAttribute("email")).thenReturn("john.doe@example.com");
         when(oAuth2AuthService.authenticateWithOAuth2("john.doe@example.com", null, null))
                 .thenReturn(AuthenticationResponseDto.builder().token("t").build());
 
+        when(codeService.issue("t")).thenReturn("c");
+
         oAuth2SuccessHandler.onAuthenticationSuccess(request, response, authentication);
 
-        verify(response).sendRedirect("https://portfolio.example.com/oauth2/redirect?token=t");
+        verify(response).sendRedirect("https://portfolio.example.com/oauth2/redirect?code=c");
     }
 }
