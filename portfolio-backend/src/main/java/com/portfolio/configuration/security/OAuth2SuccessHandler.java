@@ -2,6 +2,7 @@ package com.portfolio.configuration.security;
 
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.dto.auth.AuthenticationResponseDto;
+import com.portfolio.service.impl.OAuth2CodeService;
 import com.portfolio.service.impl.OAuth2Service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
@@ -18,6 +19,7 @@ import java.io.IOException;
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private final OAuth2Service oAuth2AuthService;
+    private final OAuth2CodeService codeService;
     private final AppProperties appProperties;
 
     @Override
@@ -29,7 +31,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         AuthenticationResponseDto authResponse = oAuth2AuthService.authenticateWithOAuth2(email, firstName, lastName);
 
-        String redirectUrl = appProperties.frontendUrl() + "/oauth2/redirect?token=" + authResponse.getToken();
+        String redirectUrl = appProperties.frontendUrl() + "/oauth2/redirect?code=" + codeService.issue(authResponse.getToken());
         response.sendRedirect(redirectUrl);
     }
 }

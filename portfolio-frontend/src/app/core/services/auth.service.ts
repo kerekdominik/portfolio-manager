@@ -32,6 +32,14 @@ export class AuthService {
     window.location.href = `${this.baseUrl}/auth/oauth2/authorize`;
   }
 
+  /** Finishes a Google sign-in: swaps the one-time code from the redirect for the token. */
+  exchangeOAuth2Code(code: string) {
+    return this.http.post<{ token: string }>(`${this.baseUrl}/auth/oauth2/token`, {code})
+      .pipe(
+        tap(response => this.setToken(response.token))
+      );
+  }
+
   logout() {
     this.removeToken();
     void this.router.navigate(['']);

@@ -166,6 +166,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Auth** | `POST /api/auth/register` | Create an account, returns a JWT |
 | | `POST /api/auth/login` | Log in with e-mail and password, returns a JWT |
 | | `GET /api/auth/oauth2/authorize` | Start Google sign-in (redirect) |
+| | `POST /api/auth/oauth2/token` | Swap the one-time code of a Google sign-in for the token (the code works once, for one minute) |
 | **User** | `GET /api/user/me` | Current user |
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |
@@ -221,7 +222,9 @@ sequenceDiagram
     B->>A: GET /api/auth/oauth2/authorize
     A->>G: redirect to Google
     G-->>A: callback (/login/oauth2/...)
-    A-->>B: redirect to {app.frontend-url}/oauth2/redirect?token=JWT
+    A-->>B: redirect to {app.frontend-url}/oauth2/redirect?code=one-time code
+    B->>A: POST /api/auth/oauth2/token {code}
+    A-->>B: {token: JWT}
 ```
 
 - Sessions are stateless (`SessionCreationPolicy.STATELESS`), CSRF protection is disabled because there are no cookies, and `JwtAuthFilter` validates the token on each request.

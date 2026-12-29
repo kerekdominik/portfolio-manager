@@ -8,6 +8,7 @@ import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import com.portfolio.service.ExternalStockService;
+import com.portfolio.service.impl.OAuth2CodeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -39,6 +40,9 @@ import static org.mockito.Mockito.when;
 })
 @ActiveProfiles("test")
 class RunningServerTest {
+
+    @Autowired
+    private OAuth2CodeService codes;
 
     @LocalServerPort
     private int port;
@@ -165,5 +169,17 @@ class RunningServerTest {
     @Test
     void anUnauthenticatedRequestIsStillRefused() throws Exception {
         assertEquals(401, send("GET", "/api/watchlist", "", null).statusCode());
+    }
+
+    @Test
+    void aOneTimeSignInCodeIsSwappedForItsTokenOnce() throws Exception {
+        String body = "{\"code\":\"" + codes.issue("the-token") + "\"}";
+
+        HttpResponse<String> first = send("POST", "/api/auth/oauth2/token", body, null);
+        assertEquals(200, first.statusCode());
+        assertEquals("the-token", new ObjectMapper().readTree(first.body()).path("token").asText());
+
+        assertEquals(401, send("POST", "/api/auth/oauth2/token", body, null).statusCode());
+        assertEquals(400, send("POST", "/api/auth/oauth2/token", "{}", null).statusCode());
     }
 }
