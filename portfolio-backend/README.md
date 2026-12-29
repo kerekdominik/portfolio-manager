@@ -88,7 +88,7 @@ Open `portfolio-backend` as the project. The folder `.run/` holds these shared r
 | Configuration | What it does |
 |---|---|
 | `Backend (dev)` | Spring Boot on port 8090 |
-| `Frontend (dev)` | `npm start` in `portfolio-frontend`, proxying to port 8090 (run `npm install` there once first) |
+| `Frontend (dev)` | `npm run start:tailscale` in `portfolio-frontend`: serves on this machine's [Tailscale](https://tailscale.com) address, port 4200, proxying to port 8090 (run `npm install` there once first) |
 | `Full stack (dev)` | both |
 
 `Backend (dev)` reads its settings from `~/.config/portfolio-manager/dev.properties`, outside the repository because it holds secrets. Create it once:
@@ -106,7 +106,7 @@ docker run -d --name portfolio-postgres-dev --restart unless-stopped -p 127.0.0.
   -e POSTGRES_USER=portfolio -e POSTGRES_PASSWORD=... -e POSTGRES_DB=portfolio-manager \
   -v portfolio-postgres-dev:/var/lib/postgresql/data postgres:17-alpine
 ```
-To use the UI from another computer, forward port 4200 over SSH (`ssh -N -L 4200:localhost:4200 user@host`) and open <http://localhost:4200>.
+`Frontend (dev)` needs Tailscale on the machine; open `http://<tailscale-name-or-ip>:4200` from any device on your tailnet (not `localhost`). Without Tailscale, run `npm start` and forward the port over SSH (`ssh -N -L 4200:localhost:4200 user@host`). Google sign-in redirects to `APP_FRONTEND_URL`, so set it to the address you use.
 
 ### Build and test
 ```bash
