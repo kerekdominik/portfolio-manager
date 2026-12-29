@@ -73,7 +73,7 @@ export GOOGLE_CLIENT_ID=...
 export GOOGLE_CLIENT_SECRET=...
 export ALPHAVANTAGE_API_KEY=...      # optional, free key from alphavantage.co; without it stock data is skipped
 
-# 2. start the API on http://localhost:8080
+# 2. start the API on http://localhost:8080 (add SPRING_PROFILES_ACTIVE=dev for debug logs and SQL)
 ./gradlew bootRun
 ```
 On Windows use `gradlew.bat bootRun`.
@@ -126,7 +126,7 @@ Google sign-in from the tailnet address also needs:
 
 ## Configuration
 
-Settings live in [`application.properties`](src/main/resources/application.properties). Secrets are read from environment variables, so nothing sensitive is stored in the repository.
+Settings live in [`application.properties`](src/main/resources/application.properties). Secrets are read from environment variables, so nothing sensitive is stored in the repository. The default profile logs at `INFO` and does not print SQL; for local debugging, activate the `dev` profile (`SPRING_PROFILES_ACTIVE=dev` or `--spring.profiles.active=dev`, see [`application-dev.properties`](src/main/resources/application-dev.properties)).
 
 | Environment variable | Used for | Notes |
 |---|---|---|
@@ -150,7 +150,7 @@ Fixed settings:
 | Health endpoint | `GET /actuator/health` (public, status only; nothing else of actuator is exposed) |
 | JWT lifetime | 24 hours |
 | Cache | Caffeine, entries expire 3 minutes after write, max 100 entries |
-| Log level | `DEBUG` for `org.springframework.security` and `org.springframework.web` |
+| Log level | `INFO` by default; the `dev` profile turns on `DEBUG` for `org.springframework.security` and `org.springframework.web` and sets `show-sql=true` |
 
 Generate a suitable JWT secret with:
 ```bash
@@ -316,7 +316,7 @@ class CryptoListItemTest {
 - Failures of external market data APIs are reported as `ExternalApiException`; do not throw or declare plain `Exception`/`RuntimeException`.
 - Get the current date and time from the injected `Clock` bean (`LocalDate.now(clock)`), never from the system default.
 - Where to look: caching in `CacheConfig`, OpenAPI in `OpenApiConfig`, security in `SecurityConfig`, `JwtAuthFilter` and `OAuth2SuccessHandler`.
-- Debugging: `DEBUG` logging for Spring Security and Web is on by default, tune it in `application.properties`.
+- Debugging: run with the `dev` profile (`SPRING_PROFILES_ACTIVE=dev`) for `DEBUG` logging of Spring Security and Web and printed SQL; the default `application.properties` stays at `INFO` without SQL.
 
 ## Project structure
 
@@ -379,4 +379,3 @@ These are open points worth fixing, not intended behaviour:
 
 - **Old Alpha Vantage API key is still in the git history.** The key is now read from `ALPHAVANTAGE_API_KEY`, but the previous hard-coded key can be found in old commits, so it must stay revoked at Alpha Vantage.
 - **JWT in a URL.** After Google sign-in the token is passed as a query parameter, which can end up in browser history and logs.
-- **Verbose logging.** `DEBUG` logging for Spring Security and Web, and `show-sql=true`, should be turned down outside development.
