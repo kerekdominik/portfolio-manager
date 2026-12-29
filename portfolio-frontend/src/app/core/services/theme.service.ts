@@ -31,9 +31,9 @@ export class ThemeService {
 
   private apply(): void {
     if (this.current === 'auto') {
-      this.root.removeAttribute('data-theme');
+      delete this.root.dataset['theme'];
     } else {
-      this.root.setAttribute('data-theme', this.current);
+      this.root.dataset['theme'] = this.current;
     }
   }
 }
