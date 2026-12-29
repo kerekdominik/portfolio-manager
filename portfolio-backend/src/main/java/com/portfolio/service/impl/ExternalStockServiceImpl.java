@@ -30,6 +30,8 @@ public class ExternalStockServiceImpl implements ExternalStockService {
 
     private static final String ALPHA_VANTAGE_QUERY_URL = "https://www.alphavantage.co/query";
 
+    private static final int MAX_COLUMN_LENGTH = 255;
+
     private final StockListItemRepository stockListItemRepository;
     private final HttpClient client;
     private final String apiKey;
@@ -64,9 +66,9 @@ public class ExternalStockServiceImpl implements ExternalStockService {
 
         List<StockListItem> stockList = new ArrayList<>();
         for (int i = 1; i < lines.length; i++) { // index 0 is the header row
-            String[] data = lines[i].split(",");
-            if (data.length >= 7) {
-                stockList.add(new StockListItem(data[0], data[1], data[2], data[3], data[6]));
+            List<String> data = splitCsvLine(lines[i]);
+            if (data.size() >= 7) {
+                stockList.add(new StockListItem(data.get(0), fitColumn(data.get(1)), data.get(2), data.get(3), data.get(6)));
             }
         }
 
@@ -107,6 +109,39 @@ public class ExternalStockServiceImpl implements ExternalStockService {
                 .filter(month -> month.getKey().startsWith(december))
                 .map(month -> Double.parseDouble(month.getValue().path("4. close").asText()))
                 .findFirst();
+    }
+
+    private static String fitColumn(String value) {
+        return value.length() <= MAX_COLUMN_LENGTH ? value : value.substring(0, MAX_COLUMN_LENGTH);
+    }
+
+    // a quoted field may contain commas, and a doubled quote stands for one quote
+    private static List<String> splitCsvLine(String line) {
+        List<String> fields = new ArrayList<>();
+        StringBuilder field = new StringBuilder();
+        boolean quoted = false;
+        int i = 0;
+        while (i < line.length()) {
+            char c = line.charAt(i);
+            if (quoted && line.startsWith("\"\"", i)) {
+                field.append('"');
+                i++;
+            } else if (c == '"' && (quoted || field.isEmpty())) {
+                quoted = !quoted;
+            } else if (c == ',' && !quoted) {
+                fields.add(field.toString());
+                field.setLength(0);
+            } else {
+                field.append(c);
+            }
+            i++;
+        }
+        if (quoted) {
+            // the quote never closes, so take it as part of the text rather than lose the row
+            return List.of(line.split(",", -1));
+        }
+        fields.add(field.toString());
+        return fields;
     }
 
     private JsonNode query(String function, String symbol) throws IOException, InterruptedException {

@@ -267,7 +267,7 @@ erDiagram
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.
 - Coverage is measured with JaCoCo. Reports are written to `build/reports/jacoco/test/html/index.html` and as XML for Sonar. Line coverage is close to 100%; keep it there by adding tests with every change.
-- The coin and stock lists are downloaded in the background (`AssetListRefreshJob`), right after startup and then every 12 hours (`app.list-refresh.interval`; `app.list-refresh.enabled=false` turns it off). A failed download keeps the stored list. On a new database the lists are empty until the first download ends.
+- The coin and stock lists are downloaded in the background (`AssetListRefreshJob`), right after startup and then every 12 hours (`app.list-refresh.interval`; `app.list-refresh.enabled=false` turns it off). A failed download keeps the stored list. On a new database the lists are empty until the first download ends. The stock list CSV may quote a name that contains commas; rows with fewer than 7 columns are skipped.
 - External APIs are never called in tests: the CoinGecko and Alpha Vantage clients take an injectable `HttpClient`, so tests pass a Mockito mock.
 - CI ([`.github/workflows`](../.github/workflows)) runs `./gradlew build jacocoTestReport sonar` for backend changes on every push to `main` and on pull requests (the frontend has its own workflow and SonarCloud project, `portfolio-manager-frontend`), publishing results to [SonarCloud](https://sonarcloud.io) (project `portfolio-manager-backend`). It needs the repository secrets `SONAR_TOKEN` and `JWT_SECRET_KEY`.
 

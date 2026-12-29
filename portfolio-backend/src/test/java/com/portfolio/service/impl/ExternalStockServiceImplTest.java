@@ -75,6 +75,39 @@ class ExternalStockServiceImplTest {
     }
 
     @Test
+    void fetchAllStocks_keepsCommasAndQuotesInsideQuotedFields() throws Exception {
+        givenResponse(200, """
+                symbol,name,exchange,assetType,ipoDate,delistingDate,status
+                ACME,"Acme Holdings, Inc.",NYSE,Stock,2001-01-02,null,Active
+                NICK,"The ""Best"" Fund, Class A",NYSE ARCA,ETF,2002-03-04,null,Active
+                NONE,"",NASDAQ,Stock,2003-05-06,,Active
+                PIPE,5" Pipe Co,NYSE,Stock,2004-07-08,null,Active
+                """);
+        List<StockListItem> expected = List.of(
+                new StockListItem("ACME", "Acme Holdings, Inc.", "NYSE", "Stock", "Active"),
+                new StockListItem("NICK", "The \"Best\" Fund, Class A", "NYSE ARCA", "ETF", "Active"),
+                new StockListItem("NONE", "", "NASDAQ", "Stock", "Active"),
+                new StockListItem("PIPE", "5\" Pipe Co", "NYSE", "Stock", "Active"));
+        when(stockListItemRepository.saveAll(expected)).thenReturn(expected);
+
+        assertEquals(expected, service.fetchAllStocks());
+    }
+
+    @Test
+    void fetchAllStocks_keepsARowWithAnUnmatchedQuoteAndCutsAnOverlongName() throws Exception {
+        String longName = "n".repeat(300);
+        givenResponse(200, "symbol,name,exchange,assetType,ipoDate,delistingDate,status\n"
+                + "ODD,\"Odd Co,NYSE,Stock,2001-01-02,null,Active\n"
+                + "LONG," + longName + ",NYSE,Stock,2001-01-02,null,Active\n");
+        List<StockListItem> expected = List.of(
+                new StockListItem("ODD", "\"Odd Co", "NYSE", "Stock", "Active"),
+                new StockListItem("LONG", longName.substring(0, 255), "NYSE", "Stock", "Active"));
+        when(stockListItemRepository.saveAll(expected)).thenReturn(expected);
+
+        assertEquals(expected, service.fetchAllStocks());
+    }
+
+    @Test
     void fetchAllStocks_errorStatus_throwsWithoutLeakingKey() throws Exception {
         givenResponse(503, null);
 
