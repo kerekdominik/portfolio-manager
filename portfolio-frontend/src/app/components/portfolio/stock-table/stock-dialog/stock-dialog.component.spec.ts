@@ -34,6 +34,19 @@ describe('StockDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('shows why saving was refused', () => {
+    spyOn(console, 'error');
+    component.data.stockList = [];
+    component.stockForm.patchValue({name: 'X', quantity: -1, price: 1});
+
+    component.onSave();
+    TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/stock'})
+      .flush({error: 'Quantity must be more than 0'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent).toContain('Quantity must be more than 0');
+  });
+
   // noon would hide the bug: the date picker gives midnight, in summer two hours ahead of UTC in Budapest
   it('saves the day that was picked, also in summer time', () => {
     const http = TestBed.inject(HttpTestingController);

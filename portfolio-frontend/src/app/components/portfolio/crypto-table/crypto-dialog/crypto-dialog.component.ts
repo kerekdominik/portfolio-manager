@@ -26,6 +26,8 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { CryptoService, Crypto } from '../../../services/crypto.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
+import { reason } from '../../../services/reason';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-crypto-dialog',
@@ -59,6 +61,7 @@ export class CryptoDialogComponent implements OnInit {
   cryptoForm: FormGroup;
   filteredCryptoList: Observable<{ id: string; name: string; symbol: string }[]>;
   isEditMode: boolean;
+  errorMessage = '';
   cryptoId?: string;
 
   constructor(
@@ -139,12 +142,18 @@ export class CryptoDialogComponent implements OnInit {
     return name ?? '';
   }
 
+  private showFailure(error: HttpErrorResponse): void {
+    console.error('Saving failed:', error);
+    this.errorMessage = reason(error, 'It could not be saved. Please try again.');
+  }
+
   onCancel(): void {
     this.dialogRef.close();
   }
 
   onSave(): void {
     if (this.cryptoForm.valid) {
+      this.errorMessage = '';
       const formData = this.cryptoForm.getRawValue();
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
@@ -163,12 +172,12 @@ export class CryptoDialogComponent implements OnInit {
       if (this.isEditMode && this.cryptoId) {
         this.cryptoService.updateCrypto(this.cryptoId, cryptoData).subscribe({
           next: () => this.dialogRef.close(true),
-          error: (error) => console.error('Error updating crypto:', error)
+          error: (error) => this.showFailure(error)
         });
       } else {
         this.cryptoService.createCrypto(cryptoData).subscribe({
           next: () => this.dialogRef.close(true),
-          error: (error) => console.error('Error creating crypto:', error)
+          error: (error) => this.showFailure(error)
         });
       }
     }
