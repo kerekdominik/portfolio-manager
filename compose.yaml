@@ -38,7 +38,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       # at least 64 bytes, base64 (openssl rand -base64 64); keep it stable or issued tokens stop working
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
-      # Google sign-in is not enabled; the app only needs these values to start
+      # for Google sign-in; without them the app still starts and only that button does not work
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-not-configured}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-not-configured}
       # optional: without a key the stock list import is skipped
