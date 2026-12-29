@@ -394,5 +394,4 @@ Then open <http://localhost:8082> (`FRONTEND_PORT` in `.env`). Notes:
 These are open points worth fixing, not intended behaviour:
 
 - **Old Alpha Vantage API key is still in the git history.** The key is now read from `ALPHAVANTAGE_API_KEY`, but the previous hard-coded key can be found in old commits, so it must stay revoked at Alpha Vantage.
-- **JWT in a URL.** After Google sign-in the token is passed as a query parameter, which can end up in browser history and logs.
 - **Verbose logging.** `DEBUG` logging for Spring Security and Web, and `show-sql=true`, should be turned down outside development.
