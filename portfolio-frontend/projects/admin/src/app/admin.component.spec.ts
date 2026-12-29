@@ -60,7 +60,7 @@ describe('AdminComponent', () => {
     signIn();
     answer([account(1, {role: 'ADMIN'}), account(2, {signIn: 'GOOGLE'})]);
 
-    expect(rows().length).toBe(2);
+    expect(rows()).toHaveSize(2);
     expect(rows()[0].querySelector('button')).toBeNull();
     expect(rows()[1].querySelector('button.toggle')).not.toBeNull();
     expect(rows()[1].querySelector('button.reset')).toBeNull();
@@ -89,6 +89,6 @@ describe('AdminComponent', () => {
     backend.expectOne('/api/admin/users/2/password').flush({password: 'fresh-password'});
     answer([account(2)]);
 
-    expect(page().querySelector('[role="status"]')!.textContent).toContain('fresh-password');
+    expect(page().querySelector('output')!.textContent).toContain('fresh-password');
   });
 });

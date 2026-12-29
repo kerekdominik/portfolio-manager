@@ -26,10 +26,10 @@
   </header>
 
   <p class="notice failure" role="alert" *ngIf="error">{{ error }}</p>
-  <div class="notice" role="status" *ngIf="issued">
+  <output class="notice" *ngIf="issued">
     <span>New password for {{ issued.email }}: <code>{{ issued.password }}</code> (shown only once)</span>
     <button mat-button type="button" (click)="issued = null">Done</button>
-  </div>
+  </output>
 
   <dl class="status" *ngIf="status">
     <div><dt>Accounts</dt><dd>{{ status.users }}</dd></div>
