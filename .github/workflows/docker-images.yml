@@ -1,7 +1,7 @@
 name: Docker images
 
 # Builds the backend and frontend images as a check that both Dockerfiles still work.
-# Nothing is pushed here and no secrets are used. To publish images, start publish-images.yml by hand.
+# Nothing is pushed here and no secrets are used. Images are published by release.yml for version tags.
 
 on:
   push:
