@@ -1,0 +1,5 @@
+export const environment = {
+  production: true,
+  // Relative, so the app works on any host: nginx (container) and `ng serve` (proxy.conf.js) forward /api to the backend
+  apiBaseUrl: '/api'
+};

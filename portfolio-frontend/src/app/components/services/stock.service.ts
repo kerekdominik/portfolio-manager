@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiMessage } from './api-message';
-import { environment } from '../../../environments/envrionment.dev';
+import { environment } from '../../../environments/environment';
 
 /** A purchase as the server returns it. */
 export interface Stock {

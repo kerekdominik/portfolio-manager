@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiMessage } from './api-message';
-import { environment } from '../../../environments/envrionment.dev';
+import { environment } from '../../../environments/environment';
 
 export interface Group {
   id: number;
