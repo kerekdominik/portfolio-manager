@@ -2,6 +2,7 @@ package com.portfolio;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
+import com.portfolio.entity.User;
 import com.portfolio.entity.asset.external.CryptoListItem;
 import com.portfolio.entity.enums.Role;
 import com.portfolio.repository.CryptoListRepository;
@@ -181,5 +182,16 @@ class RunningServerTest {
 
         assertEquals(401, send("POST", "/api/auth/oauth2/token", body, null).statusCode());
         assertEquals(400, send("POST", "/api/auth/oauth2/token", "{}", null).statusCode());
+    }
+
+    @Test
+    void aGoogleOnlyAccountCannotBeOpenedWithAPassword() throws Exception {
+        User user = new User();
+        user.setEmail("google-only@example.com");
+        user.setUsername("google-only");
+        users.save(user);
+
+        assertEquals(401, send("POST", "/api/auth/login",
+                "{\"email\":\"google-only@example.com\",\"password\":\"anything\"}", null).statusCode());
     }
 }

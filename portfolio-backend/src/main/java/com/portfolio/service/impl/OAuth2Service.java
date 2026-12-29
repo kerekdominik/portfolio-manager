@@ -3,12 +3,12 @@ package com.portfolio.service.impl;
 import com.portfolio.dto.auth.AuthenticationResponseDto;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
+import com.portfolio.exception.PasswordAccountException;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +19,10 @@ public class OAuth2Service {
 
     public AuthenticationResponseDto authenticateWithOAuth2(String email, String firstName, String lastName) {
         User user = userRepository.findByEmail(email).orElse(null);
+
+        if (user != null && user.getPassword() != null) {
+            throw new PasswordAccountException();
+        }
 
         if (user == null) {
             user = new User();

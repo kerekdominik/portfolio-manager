@@ -237,6 +237,7 @@ sequenceDiagram
 ```
 
 - Sessions are stateless (`SessionCreationPolicy.STATELESS`), CSRF protection is disabled because there are no cookies, and `JwtAuthFilter` validates the token on each request.
+- A Google sign-in is refused for an account that has a password (the browser returns to the login page with the reason). Registration does not verify email addresses, so the person who set the password need not own the address.
 - Public paths: `/api/auth/**`, `/swagger-ui/**`, `/v3/api-docs/**`, `/login/oauth2/**`, `/oauth2/**`.
 - Roles: `USER` and `ADMIN` (`Role` enum). Every new account is a `USER`; a role sent with the registration is ignored.
 - Relevant classes: `SecurityConfig`, `JwtAuthFilter`, `JwtService`, `OAuth2SuccessHandler`, `OAuth2Service`, `AuthService`.

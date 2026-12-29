@@ -2,6 +2,7 @@ package com.portfolio.configuration.security;
 
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.dto.auth.AuthenticationResponseDto;
+import com.portfolio.exception.PasswordAccountException;
 import com.portfolio.service.impl.OAuth2CodeService;
 import com.portfolio.service.impl.OAuth2Service;
 import jakarta.servlet.http.HttpServletRequest;
@@ -86,5 +87,18 @@ class OAuth2SuccessHandlerTest {
         oAuth2SuccessHandler.onAuthenticationSuccess(request, response, authentication);
 
         verify(response).sendRedirect("https://portfolio.example.com/oauth2/redirect?code=c");
+    }
+
+    @Test
+    void aPasswordAccountIsSentBackWithTheReason() throws IOException {
+        when(authentication.getPrincipal()).thenReturn(oAuth2User);
+        when(oAuth2User.getAttribute("email")).thenReturn("john.doe@example.com");
+        when(oAuth2AuthService.authenticateWithOAuth2("john.doe@example.com", null, null))
+                .thenThrow(new PasswordAccountException());
+
+        oAuth2SuccessHandler.onAuthenticationSuccess(request, response, authentication);
+
+        verify(response).sendRedirect("http://localhost:4200/oauth2/redirect?error=password-account");
+        verifyNoInteractions(codeService);
     }
 }

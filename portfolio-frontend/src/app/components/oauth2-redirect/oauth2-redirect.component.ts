@@ -15,6 +15,10 @@ export class Oauth2RedirectComponent implements OnInit {
 
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
+      if (params['error'] === 'password-account') {
+        this.explain('This email has a password account. Log in with your password.');
+        return;
+      }
       const code = params['code'];
       if (!code) {
         this.leaveFor('/');
@@ -22,12 +26,15 @@ export class Oauth2RedirectComponent implements OnInit {
       }
       this.authService.exchangeOAuth2Code(code).subscribe({
         next: () => this.leaveFor('/dashboard'),
-        error: () => {
-          this.snackBar.open('Google sign-in failed, please try again.', 'Close', {duration: 6000});
-          this.leaveFor('/');
-        }
+        error: () => this.explain('Google sign-in failed, please try again.')
       });
     });
+  }
+
+  /** Says why the sign-in did not happen and goes back to the login page. */
+  private explain(message: string) {
+    this.snackBar.open(message, 'Close', {duration: 6000});
+    this.leaveFor('/');
   }
 
   /** Replaces this history entry, so the used code does not stay in the browser history. */
