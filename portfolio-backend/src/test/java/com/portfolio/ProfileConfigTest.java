@@ -18,7 +18,8 @@ class ProfileConfigTest {
 
     @Test
     void testDefaultConfigIsQuiet() {
-        runner.run(context -> {
+        // pinned, so a SPRING_PROFILES_ACTIVE set in the developer's shell does not apply
+        runner.withPropertyValues("spring.profiles.active=default").run(context -> {
             assertNull(context.getEnvironment().getProperty(SHOW_SQL));
             assertNull(context.getEnvironment().getProperty(SECURITY_LOG_LEVEL));
             assertNull(context.getEnvironment().getProperty(WEB_LOG_LEVEL));
