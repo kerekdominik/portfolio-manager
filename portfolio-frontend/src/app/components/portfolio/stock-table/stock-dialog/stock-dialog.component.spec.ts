@@ -67,4 +67,36 @@ describe('StockDialogComponent', () => {
     expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/stock'}).request.body).toEqual(
       {symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: ''});
   });
+
+  it('saves the stock that was picked when two share a name', () => {
+    const list = [
+      {id: 'AAA', symbol: 'AAA', name: 'Twin', exchange: 'NYSE'},
+      {id: 'BBB', symbol: 'BBB', name: 'Twin', exchange: 'NASDAQ'}
+    ];
+    component.data.stockList = list;
+    component.stockForm.patchValue({quantity: 1, price: 1});
+    component.stockForm.get('name')!.setValue(list[1]);
+
+    component.onSave();
+
+    const body = TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/stock'}).request.body;
+    expect([body.symbol, body.name, body.exchange]).toEqual(['BBB', 'Twin', 'NASDAQ']);
+  });
+
+  it('does not let the stock of a purchase be changed', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [StockDialogComponent],
+      providers: [
+        provideNoopAnimations(), provideHttpClient(), provideHttpClientTesting(),
+        {provide: MatDialogRef, useValue: {}},
+        {provide: MAT_DIALOG_DATA, useValue: {stockList: [], element: {id: 1, symbol: 'AAA', name: 'Twin', exchange: 'NYSE'}}}
+      ]
+    });
+
+    const edit = TestBed.createComponent(StockDialogComponent);
+    edit.detectChanges();
+
+    expect(edit.componentInstance.stockForm.get('name')!.disabled).toBeTrue();
+  });
 });

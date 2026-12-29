@@ -75,7 +75,8 @@ export class CryptoDialogComponent implements OnInit {
     this.isEditMode = !!data.element;
 
     this.cryptoForm = new FormGroup({
-      name: new FormControl('', Validators.required),
+      // the server does not change which asset a purchase is of
+      name: new FormControl({ value: '', disabled: this.isEditMode }, Validators.required),
       id: new FormControl(''),
       symbol: new FormControl({ value: '', disabled: true }),
       quantity: new FormControl('', Validators.required),
@@ -116,15 +117,19 @@ export class CryptoDialogComponent implements OnInit {
 
     this.filteredCryptoList = this.cryptoForm.get('name')!.valueChanges.pipe(
       startWith(''),
-      map(value => this._filter(value || ''))
+      map(value => this._filter(this.displayFn(value)))
     );
 
-    this.cryptoForm.get('name')!.valueChanges.subscribe(name => {
-      const selectedCrypto = this.data.cryptoList.find(crypto => crypto.name === name);
-      if (selectedCrypto) {
+    this.cryptoForm.get('name')!.valueChanges.subscribe(value => {
+      // an existing purchase keeps its asset, so nothing is looked up while editing
+      if (this.isEditMode) {
+        return;
+      }
+      const selected = this.chosen(value);
+      if (selected) {
         this.cryptoForm.patchValue({
-          id: selectedCrypto.id,
-          symbol: selectedCrypto.symbol
+          id: selected.id,
+          symbol: selected.symbol
         }, {emitEvent: false});
       } else {
         this.cryptoForm.patchValue({
@@ -135,13 +140,22 @@ export class CryptoDialogComponent implements OnInit {
     });
   }
 
+  /** The picked list entry; a typed name counts only if exactly one entry has it. */
+  private chosen(value: string | CryptoListItem): CryptoListItem | undefined {
+    if (typeof value !== 'string') {
+      return value;
+    }
+    const matches = this.data.cryptoList.filter(crypto => crypto.name === value);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
   private _filter(value: string): CryptoListItem[] {
     const filterValue = value.toLowerCase();
     return this.data.cryptoList.filter(crypto => crypto.name.toLowerCase().includes(filterValue)).slice(0, 20);
   }
 
-  displayFn(name?: string): string {
-    return name ?? '';
+  displayFn(value?: string | CryptoListItem): string {
+    return typeof value === 'string' ? value : value?.name ?? '';
   }
 
   private showFailure(error: HttpErrorResponse): void {

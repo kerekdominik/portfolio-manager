@@ -67,4 +67,32 @@ describe('CryptoDialogComponent', () => {
     expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/crypto'}).request.body).toEqual(
       {id: 'bitcoin', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: ''});
   });
+
+  it('saves the coin that was picked when two share a name', () => {
+    const list = [{id: 'first', name: 'Twin', symbol: 'aaa'}, {id: 'second', name: 'Twin', symbol: 'bbb'}];
+    component.data.cryptoList = list;
+    component.cryptoForm.patchValue({quantity: 1, price: 1});
+    component.cryptoForm.get('name')!.setValue(list[1]);
+
+    component.onSave();
+
+    expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/crypto'}).request.body.id).toBe('second');
+  });
+
+  it('does not let the coin of a purchase be changed', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [CryptoDialogComponent],
+      providers: [
+        provideNoopAnimations(), provideHttpClient(), provideHttpClientTesting(),
+        {provide: MatDialogRef, useValue: {}},
+        {provide: MAT_DIALOG_DATA, useValue: {cryptoList: [], element: {id: 1, coinId: 'bitcoin', name: 'Bitcoin', symbol: 'btc'}}}
+      ]
+    });
+
+    const edit = TestBed.createComponent(CryptoDialogComponent);
+    edit.detectChanges();
+
+    expect(edit.componentInstance.cryptoForm.get('name')!.disabled).toBeTrue();
+  });
 });

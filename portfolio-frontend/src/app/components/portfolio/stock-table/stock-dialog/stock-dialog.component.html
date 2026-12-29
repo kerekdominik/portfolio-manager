@@ -11,8 +11,8 @@
         required
       />
       <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayFn">
-        <mat-option *ngFor="let stock of filteredStockList | async" [value]="stock.name">
-          {{ stock.name }}
+        <mat-option *ngFor="let stock of filteredStockList | async" [value]="stock">
+          {{ stock.name }} ({{ stock.symbol }})
         </mat-option>
       </mat-autocomplete>
     </mat-form-field>
