@@ -5,6 +5,7 @@ Full-stack portfolio tracker: `portfolio-backend` (Java 17, Spring Boot, Gradle)
 ## Project rules
 
 - **Keep the GitHub project board up to date.** Board: https://github.com/users/kerekdominik/projects/4 ("Portfolio management", owner `kerekdominik`, project number 4). Whenever something is asked or being worked on, use the board and adjust its items: create an item if none exists, move it as the work progresses, close it when done. Use the `gh project` commands (for example `gh project item-list 4 --owner kerekdominik`).
+- Estimate every new issue like the older ones (#69–#90): Priority (P0–P2), Size and Estimate (XS=1, S=2, M=3, L=5, XL=8) and labels.
 - Link every commit and PR to a board issue (`Refs #N`). Create the issue first if none exists.
 - Work on a feature branch and open a PR into `main`. Never commit directly to `main`.
 - Run `./gradlew test` before committing backend changes and `npm test` before committing frontend changes.
@@ -31,3 +32,17 @@ Full-stack portfolio tracker: `portfolio-backend` (Java 17, Spring Boot, Gradle)
 
 - Backend details (setup, API, tests, conventions): `portfolio-backend/README.md`
 - Obsidian project note: `LifeOS/Own projects/portfolio-manager/Portfolio Manager.md` in the vault
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues, tracked on project board 4. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
