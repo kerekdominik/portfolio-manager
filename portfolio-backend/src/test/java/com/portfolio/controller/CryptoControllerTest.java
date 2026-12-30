@@ -178,7 +178,7 @@ class CryptoControllerTest {
     }
 
     @Test
-    void getAllCryptos_returnsOnlyCryptosWithFreshPrices() throws Exception {
+    void getAllCryptos_returnsOnlyCryptosWithFreshPrices() {
         PortfolioAsset bitcoin = new PortfolioAsset(1L, portfolio, new Crypto("bitcoin", "Bitcoin", "btc"),
                 new Group("Long term", user), 2.0, LocalDate.of(2025, 1, 1), 100.0, 0.0);
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),

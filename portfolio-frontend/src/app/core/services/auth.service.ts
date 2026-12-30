@@ -61,7 +61,7 @@ export class AuthService {
   /** The expiry in milliseconds, or 0 if the token cannot be read. The server still checks the signature. */
   private expiresAt(token: string): number {
     try {
-      const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const payload = token.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
       return (JSON.parse(atob(payload)).exp ?? 0) * 1000;
     } catch {
       return 0;

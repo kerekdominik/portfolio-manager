@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashMap;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,7 +30,7 @@ public class WatchlistService {
 
     public List<WatchlistItemResponseDto> list(User user) {
         List<WatchlistItem> watched = items.findByUserOrderById(user);
-        Map<AssetCategory, Map<String, AssetPrice>> byCategory = new HashMap<>();
+        Map<AssetCategory, Map<String, AssetPrice>> byCategory = new EnumMap<>(AssetCategory.class);
         for (AssetCategory category : AssetCategory.values()) {
             byCategory.put(category, prices.pricesWithYearStart(category, watched.stream()
                     .filter(item -> item.getAssetCategory() == category)

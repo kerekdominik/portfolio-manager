@@ -57,10 +57,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(Exception e, Object body, HttpHeaders headers,
                                                              HttpStatusCode status, WebRequest request) {
-        ProblemDetail problem = body instanceof ProblemDetail detail ? detail
-                : e instanceof ErrorResponse response ? response.getBody() : null;
+        ProblemDetail problem = problemOf(e, body);
         String reason = problem == null || problem.getDetail() == null ? "Request failed" : problem.getDetail();
         return ResponseEntity.status(status).headers(headers).body(Map.of("error", reason));
+    }
+
+    private static ProblemDetail problemOf(Exception e, Object body) {
+        if (body instanceof ProblemDetail detail) {
+            return detail;
+        }
+        return e instanceof ErrorResponse response ? response.getBody() : null;
     }
 
     private static ResponseEntity<Object> error(HttpStatusCode status, String reason) {
