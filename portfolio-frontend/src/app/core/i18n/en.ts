@@ -24,7 +24,7 @@ export const en = {
   'rate.day': 'Converted at the ECB rate of {date}',
   'rate.old': 'Converted at the ECB rate of {date}, which is {days} days old. No newer one could be fetched.',
   'rate.none': 'Amounts are in US dollars, because no exchange rate could be fetched yet.',
-  'rate.purchaseMissing': 'Some purchases have no exchange rate for the day they were made. Until it arrives, their cost is converted at the current rate.',
+  'rate.purchaseMissing': 'Some purchases have no exchange rate for the day they were made, so their cost is converted at the current rate.',
 
   'nav.main': 'Main',
   'nav.overview': 'Overview',

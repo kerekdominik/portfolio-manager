@@ -13,7 +13,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 import { HoldingsService } from '../services/holdings.service';
 import { Stock, StockListItem, StockService } from '../services/stock.service';
 import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
-import { byAsset, Holding, Lot, paidPrice } from '../services/holdings';
+import { byAsset, Holding, Lot, costPrice } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
 import { RateNoteComponent } from '../../shared/components/rate-note/rate-note.component';
 
@@ -37,7 +37,7 @@ export class PortfolioComponent implements OnInit {
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   filter: Filter = 'all';
   readonly showsDollars = showsDollars;
-  readonly paidPrice = paidPrice;
+  readonly costPrice = costPrice;
   opened = new Set<string>();
   showGroups = false;
   errorMessage = '';

@@ -28,7 +28,7 @@ export interface Totals {
 }
 
 export interface Holding extends Totals {
-  /** The gain without exchange rate changes. */
+  /** The same totals without exchange rate changes. */
   inDollars: Totals;
   kind: Lot['kind'];
   symbol: string;
@@ -49,13 +49,16 @@ export interface GroupTotals extends Totals {
 /** Stands for the missing group; shown translated. */
 export const NO_GROUP = 'No group';
 
-/** The price that was paid, converted at the rate of the purchase day. */
-export function paidPrice(lot: Lot): number {
+/**
+ * The price that was paid, in US dollars of today: the money pipe turns it into what it cost in the main currency
+ * at the rate of the purchase day.
+ */
+export function costPrice(lot: Lot): number {
   return lot.price * dollarOn(lot.purchaseDate);
 }
 
 /** Follows the main currency: called in a computed signal, it is worked out again when the rates change. */
-export function totals(lots: Lot[], priceOf: (lot: Lot) => number = paidPrice): Totals {
+export function totals(lots: Lot[], priceOf: (lot: Lot) => number = costPrice): Totals {
   const value = lots.reduce((sum, lot) => sum + lot.quantity * lot.currentPrice, 0);
   const cost = lots.reduce((sum, lot) => sum + lot.quantity * priceOf(lot), 0);
   return {value, cost, gain: value - cost, percent: cost ? (value - cost) / cost * 100 : 0};

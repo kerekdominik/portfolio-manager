@@ -26,7 +26,7 @@ export const hu: Record<Key, string> = {
   'rate.day': 'Átváltva az EKB árfolyamán, dátuma: {date}',
   'rate.old': 'Átváltva az EKB árfolyamán, dátuma: {date} ({days} napos). Frissebbet nem sikerült lekérni.',
   'rate.none': 'Az összegek amerikai dollárban vannak, mert még nem sikerült árfolyamot lekérni.',
-  'rate.purchaseMissing': 'Néhány vásárlás napjára nincs árfolyam. Amíg meg nem érkezik, a költségük a mostani árfolyamon van átváltva.',
+  'rate.purchaseMissing': 'Néhány vásárlás napjára nincs árfolyam, ezért a költségük a mostani árfolyamon van átváltva.',
 
   'nav.main': 'Fő navigáció',
   'nav.overview': 'Áttekintés',

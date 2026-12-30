@@ -70,7 +70,7 @@
               <div class="purchase">
                 <span class="who">
                   {{ lot.purchaseDate | day }}
-                  <small>{{ 'holdings.lot' | t:{quantity: (lot.quantity | num:'1.0-8'), price: (paidPrice(lot) | money)} }}@if (lot.groupName) { · {{ lot.groupName }}}</small>
+                  <small>{{ 'holdings.lot' | t:{quantity: (lot.quantity | num:'1.0-8'), price: (costPrice(lot) | money)} }}@if (lot.groupName) { · {{ lot.groupName }}}</small>
                 </span>
                 <button type="button" class="edit" (click)="edit(lot)">{{ 'common.edit' | t }}</button>
                 <button type="button" class="delete" (click)="delete(asset, lot)">{{ 'common.delete' | t }}</button>
