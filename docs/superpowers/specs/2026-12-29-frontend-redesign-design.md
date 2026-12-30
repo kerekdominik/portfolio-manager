@@ -1,6 +1,6 @@
 # Frontend redesign with a watchlist (#122)
 
-Screens: https://claude.ai/artifact/CAME7EjPWsPhXYKNrDSTs9 (approved 2026-12-29).
+Screens: drawn on a private canvas, approved 2026-12-29.
 
 ## Intent
 
