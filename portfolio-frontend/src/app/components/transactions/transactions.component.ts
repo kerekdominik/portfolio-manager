@@ -102,11 +102,15 @@ export class TransactionsComponent implements OnInit {
     this.correctionError = '';
     this.statements.correct(transaction.id, name, this.madeByOther).pipe(
       // the list of pockets can have changed with it
-      switchMap(() => this.statements.accounts().pipe(catchError(() => of(this.accounts)))),
+      switchMap(() => this.statements.accounts().pipe(catchError(err => {
+        // the correction is saved, only the suggested names stay as they were
+        console.error('Failed to load the pockets again', err);
+        return of(this.accounts);
+      }))),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: accounts => {
-        const corrected = {...transaction, pocket: name, madeByOther: this.madeByOther};
+        const corrected = {...transaction, pocket: name, madeByOther: this.madeByOther, confirmed: true};
         this.transactions = this.transactions.map(listed => listed.id === transaction.id ? corrected : listed);
         this.accounts = accounts;
         this.correcting = false;

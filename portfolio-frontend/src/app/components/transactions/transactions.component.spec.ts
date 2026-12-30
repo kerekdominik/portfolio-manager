@@ -11,8 +11,8 @@ describe('TransactionsComponent', () => {
 
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 100, inPockets: null, pockets: [{id: 5, name: 'Holiday', shared: false}]};
   const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: 1, inPockets: null, pockets: []};
-  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false};
-  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false};
+  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false};
+  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false};
 
   const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
   const added = {...withdrawal, id: 13, move: null, inPockets: true, pocket: 'Holiday', madeByOther: true};
@@ -112,16 +112,17 @@ describe('TransactionsComponent', () => {
   };
 
   it('tells moves to and from pockets, and what someone else did, from other transfers', () => {
-    respond([withdrawal, {...withdrawal, id: 14, move: 'TO_POCKET', pocket: 'Holiday'}, added, rent]);
+    respond([withdrawal, {...withdrawal, id: 14, move: 'TO_POCKET', pocket: 'Holiday'}, added, rent, {...added, id: 15, confirmed: true}]);
 
     expect(rows()[0]).toContain('Moved from a pocket');
     expect(rows()[0]).toContain('Pocket not named');
     expect(rows()[1]).toContain('Moved to a pocket');
     expect(rows()[1]).toContain('Pocket: Holiday');
     expect(rows()[1]).not.toContain('someone else');
-    expect(rows()[2]).toContain('Made by someone else');
+    expect(rows()[2]).toContain('Probably made by someone else');
+    expect(rows()[4]).toContain('Made by someone else');
     expect(rows()[3]).not.toContain('ocket');
-    expect(page.querySelectorAll('.edit')).toHaveSize(3);
+    expect(page.querySelectorAll('.edit')).toHaveSize(4);
   });
 
   it('gives a pocket a name', () => {
@@ -159,5 +160,19 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
 
     expect(rows()[0]).not.toContain('someone else');
+  });
+
+  it('keeps a saved correction when the pockets cannot be loaded again', () => {
+    const logged = spyOn(console, 'error');
+    respond([withdrawal]);
+    click('.edit');
+    page.querySelector<HTMLInputElement>('.pocket-name')!.value = 'Car';
+    click('.correction .primary');
+    http.expectOne('/api/transactions/12/pocket').flush(null);
+    http.expectOne('/api/bank-accounts').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Pocket: Car');
+    expect(logged).toHaveBeenCalled();
   });
 });

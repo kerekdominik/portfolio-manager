@@ -52,12 +52,14 @@ public class PocketService {
         if (clean.length() > LONGEST_NAME) {
             throw new InvalidStatementException("Name is too long");
         }
+        Pocket previous = transaction.getPocket();
         Pocket pocket = clean.isEmpty() ? null : named(account, clean);
         transaction.setPocket(pocket);
         transaction.setMadeByOther(madeByOther && otherSides.isEmpty());
-        // two pockets have a row each when money goes from one to the other
-        otherSides.stream().filter(other -> other.isInPockets() != transaction.isInPockets())
-                .forEach(other -> other.setPocket(pocket));
+        transaction.setConfirmed(true);
+        // Between two pockets each side has its own. Of identical moves, the side with the same pocket belongs to this one.
+        otherSides.stream().filter(other -> other.isInPockets() != transaction.isInPockets() && other.getPocket() == previous)
+                .findFirst().ifPresent(other -> other.setPocket(pocket));
         pockets.deleteUnused(account);
     }
 
@@ -65,12 +67,10 @@ public class PocketService {
         return pockets.findByAccountAndName(account, name).orElseGet(() -> pockets.save(new Pocket(account, name)));
     }
 
-    /** Only a shared pocket gets money from others, so with a single one it is clear which. */
+    /** Only a shared pocket gets money from others, so with a single one it is clear which. Otherwise it is not known. */
     void giveOthersRowsToTheSharedPocket(BankAccount account) {
         List<Pocket> shared = pockets.findByAccountAndSharedTrue(account);
-        if (shared.size() == 1) {
-            transactions.giveOthersRowsTo(shared.get(0), account);
-        }
+        transactions.giveOthersRowsTo(shared.size() == 1 ? shared.get(0) : null, account);
     }
 
     static String clean(String text) {

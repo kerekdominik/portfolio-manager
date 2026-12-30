@@ -63,6 +63,9 @@ public class BankTransaction {
     /** Someone else moved the money, in a shared pocket. */
     @Column(nullable = false)
     private boolean madeByOther;
+    /** The user said which pocket it is and who made it, so neither is worked out again. */
+    @Column(nullable = false)
+    private boolean confirmed;
 
     /** Recognises the row when it is uploaded again. */
     @Column(nullable = false, length = 64)

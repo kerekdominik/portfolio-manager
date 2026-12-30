@@ -48,7 +48,7 @@
                 </small>
               }
               @if (transaction.madeByOther) {
-                <small class="other">{{ 'transactions.madeByOther' | t }}</small>
+                <small class="other">{{ (transaction.confirmed ? 'transactions.madeByOther' : 'transactions.probablyMadeByOther') | t }}</small>
               }
             </span>
             <span class="numbers">

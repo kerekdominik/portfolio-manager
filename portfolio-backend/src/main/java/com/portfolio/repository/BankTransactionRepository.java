@@ -44,8 +44,10 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     List<BankTransaction> findFirst10ByAccountAndInPocketsOrderByCompletedAtDescIdDesc(BankAccount account, boolean inPockets);
 
+    /** Leaves out what the user has confirmed. Null takes back the pocket they were given. */
     @Modifying
-    @Query("update BankTransaction t set t.pocket = :pocket where t.account = :account and t.madeByOther = true and t.pocket is null")
+    @Query("update BankTransaction t set t.pocket = :pocket where t.account = :account and t.madeByOther = true "
+            + "and t.confirmed = false")
     void giveOthersRowsTo(Pocket pocket, BankAccount account);
 
     @Query("select t.fingerprint from BankTransaction t where t.account = :account")

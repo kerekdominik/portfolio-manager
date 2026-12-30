@@ -55,7 +55,7 @@ public class StatementController {
     }
 
     @PostMapping(path = "/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Save a statement", description = "Needs an account for each part. Rows saved before are left out. "
+    @Operation(summary = "Save a statement", description = "Needs an account for the currency. Rows saved before are left out. "
             + "Balances that do not add up have to be confirmed.")
     public SavedStatementDto save(@RequestPart MultipartFile file, @RequestPart List<AccountChoiceDto> choices,
                                   @RequestParam(defaultValue = "false") boolean confirmed,

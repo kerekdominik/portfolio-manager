@@ -308,6 +308,60 @@ class StatementApiTest {
     }
 
     @Test
+    void aCorrectionSurvivesTheNextUpload() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long pocket = get("/api/bank-accounts", token).get(0).path("pockets").get(0).path("id").asLong();
+        put("/api/pockets/" + pocket, "{\"shared\":true}", token);
+        JsonNode added = get("/api/transactions", token).path("transactions").get(0);
+        assertFalse(added.path("confirmed").asBoolean());
+
+        put("/api/transactions/" + added.path("id").asLong() + "/pocket", "{\"name\":null,\"madeByOther\":true}", token);
+        save(WITH_POCKETS, into(onlyAccount(token)), token);
+
+        JsonNode corrected = get("/api/transactions", token).path("transactions").get(0);
+        assertTrue(corrected.path("pocket").isNull());
+        assertTrue(corrected.path("madeByOther").asBoolean());
+        assertTrue(corrected.path("confirmed").asBoolean());
+    }
+
+    @Test
+    void unsharingAPocketTakesBackWhatOthersAdded() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long withdrawal = get("/api/transactions", token).path("transactions").get(1).path("id").asLong();
+        put("/api/transactions/" + withdrawal + "/pocket", "{\"name\":\"Car\"}", token);
+        JsonNode pockets = get("/api/bank-accounts", token).get(0).path("pockets");
+        String car = "/api/pockets/" + pockets.get(0).path("id").asLong();
+        String holiday = "/api/pockets/" + pockets.get(1).path("id").asLong();
+
+        put(car, "{\"shared\":true}", token);
+        assertEquals("Car", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
+        put(car, "{\"shared\":false}", token);
+        assertTrue(get("/api/transactions", token).path("transactions").get(0).path("pocket").isNull());
+        put(holiday, "{\"shared\":true}", token);
+        assertEquals("Holiday", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
+    }
+
+    @Test
+    void identicalMovesAreNamedOneByOne() throws Exception {
+        String token = signUp();
+        String car = "Holiday from";
+        String file = HEADER + COFFEE + RENT + TO_HOLIDAY + TO_HOLIDAY.replace(car, "Car from").replace("2075.00", "75.00")
+                + SAVED_UP + SAVED_UP.replace(car, "Car from").replace(",2000.00\n", ",4000.00\n");
+        save(file, NEW_CURRENT, token);
+        long account = onlyAccount(token);
+        for (JsonNode row : get("/api/transactions", token).path("transactions")) {
+            if ("Holiday".equals(row.path("pocket").asText())) {
+                put("/api/transactions/" + row.path("id").asLong() + "/pocket", "{\"name\":\"Trip\"}", token);
+            }
+        }
+
+        assertEquals(List.of("Car", "Trip"), jdbc.queryForList("select p.name from bank_transaction t join pocket p on p.id = t.pocket_id "
+                + "where t.in_pockets = true and t.account_id = " + account + " order by p.name", String.class));
+    }
+
+    @Test
     void theOnlySharedPocketGetsWhatOthersAdd() throws Exception {
         String token = signUp();
         save(WITH_POCKETS, NEW_CURRENT, token);

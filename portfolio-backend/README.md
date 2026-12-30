@@ -214,7 +214,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `DELETE /api/bank-accounts/{id}` | Delete one with all its transactions |
 | | `PUT /api/pockets/{id}` | `{"shared": true}` if others use the pocket too. The only shared pocket of an account gets the money added by others |
 | | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time. A move to or from a pocket is listed once, with `move` |
-| | `PUT /api/transactions/{id}/pocket` | `{"name": "Holiday", "madeByOther": false}`: which pocket it belongs to, by a new or existing name or `null`, and whether someone else made it |
+| | `PUT /api/transactions/{id}/pocket` | `{"name": "Holiday", "madeByOther": false}`: which pocket it belongs to, by a new or existing name or `null`, and whether someone else made it. Kept when the statement is uploaded again |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |
 | | `GET /api/dashboard/group-pnl` | PnL per group |

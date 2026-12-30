@@ -41,6 +41,8 @@ export interface Transaction {
   /** null if the pocket is not known or there is none */
   pocket: string | null;
   madeByOther: boolean;
+  /** the user said so, otherwise the pocket and who made it are worked out from the statement */
+  confirmed: boolean;
 }
 
 export interface TransactionPage {

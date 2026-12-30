@@ -36,6 +36,12 @@ class LastBalanceTest {
     }
 
     @Test
+    void isTheNewestAfterAMissingStatement() {
+        assertEquals(new BigDecimal("900"), LastBalance.of(List.of(
+                row("-100", "0", "900"), row("100", "0", "1000"), row("500", "0", "500"))));
+    }
+
+    @Test
     void isUnknownWithoutBalances() {
         assertNull(LastBalance.of(List.of()));
         assertNull(LastBalance.of(List.of(row("1", "0", null))));
