@@ -128,25 +128,27 @@ final class ExcelReader {
         List<Row> rows = new ArrayList<>();
         XMLStreamReader xml = xml(part);
         while (xml.hasNext()) {
-            if (xml.next() == XMLStreamConstants.START_ELEMENT) {
-                if (xml.getLocalName().equals("row")) {
-                    if (rows.size() == MOST_ROWS) {
-                        throw new InvalidStatementException(TOO_LARGE);
-                    }
-                    rows.add(new Row(Integer.parseInt(xml.getAttributeValue(null, "r")), new ArrayList<>()));
-                } else if (xml.getLocalName().equals("c")) {
-                    List<String> cells = rows.get(rows.size() - 1).cells();
-                    String place = xml.getAttributeValue(null, "r");
-                    // a cell without a place comes right after the one before
-                    int column = place == null ? cells.size() : column(place);
-                    while (cells.size() < column) {
-                        cells.add("");
-                    }
-                    cells.add(value(xml, strings));
+            boolean starts = xml.next() == XMLStreamConstants.START_ELEMENT;
+            if (starts && xml.getLocalName().equals("row")) {
+                if (rows.size() == MOST_ROWS) {
+                    throw new InvalidStatementException(TOO_LARGE);
                 }
+                rows.add(new Row(Integer.parseInt(xml.getAttributeValue(null, "r")), new ArrayList<>()));
+            } else if (starts && xml.getLocalName().equals("c")) {
+                addCell(xml, strings, rows.get(rows.size() - 1).cells());
             }
         }
         return rows;
+    }
+
+    private static void addCell(XMLStreamReader xml, List<String> strings, List<String> cells) throws XMLStreamException {
+        String place = xml.getAttributeValue(null, "r");
+        // a cell without a place comes right after the one before
+        int column = place == null ? cells.size() : column(place);
+        while (cells.size() < column) {
+            cells.add("");
+        }
+        cells.add(value(xml, strings));
     }
 
     /** @param place such as B12 */

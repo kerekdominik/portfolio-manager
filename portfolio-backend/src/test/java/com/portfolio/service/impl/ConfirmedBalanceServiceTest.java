@@ -71,8 +71,8 @@ class ConfirmedBalanceServiceTest {
     @Test
     void testValidatesTheBalance() {
         assertDoesNotThrow(() -> ConfirmedBalanceService.validate(new BigDecimal("-1234567890123.450")));
-        for (String wrong : List.of("12345678901234", "0.001", "1E+2147483647")) {
-            assertThrows(InvalidStatementException.class, () -> ConfirmedBalanceService.validate(new BigDecimal(wrong)), wrong);
+        for (BigDecimal wrong : List.of(new BigDecimal("12345678901234"), new BigDecimal("0.001"), new BigDecimal("1E+2147483647"))) {
+            assertThrows(InvalidStatementException.class, () -> ConfirmedBalanceService.validate(wrong));
         }
         assertThrows(InvalidStatementException.class, () -> ConfirmedBalanceService.validate(null));
     }

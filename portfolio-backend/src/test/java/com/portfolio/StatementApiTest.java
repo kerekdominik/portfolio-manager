@@ -109,8 +109,12 @@ class StatementApiTest {
     }
 
     private HttpResponse<String> upload(String path, byte[] file, String choices, String token) throws Exception {
-        String start = "--limit\r\nContent-Disposition: form-data; name=\"file\"; filename=\"statement.csv\"\r\n"
-                + "Content-Type: application/octet-stream\r\n\r\n";
+        String start = """
+                --limit\r
+                Content-Disposition: form-data; name="file"; filename="statement"\r
+                Content-Type: application/octet-stream\r
+                \r
+                """;
         String body = "\r\n";
         if (choices != null) {
             body += "--limit\r\nContent-Disposition: form-data; name=\"choices\"; filename=\"blob\"\r\n"

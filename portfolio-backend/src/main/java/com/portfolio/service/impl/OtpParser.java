@@ -37,7 +37,7 @@ final class OtpParser {
     private static final String LAST_DAY = "Lekérdezés vége";
     private static final String EXPORTED = "Lekérdezés időpontja";
     private static final String FILTER = "Szűrési feltétel";
-    private static final Pattern DATE_FILTER = Pattern.compile("dátum(tól|ig):\\s*\\d{4}-\\d{2}-\\d{2}");
+    private static final Pattern DATE_FILTER = Pattern.compile("dátum(tól|ig):\\s*\\d{4}-\\d{2}-\\d{2}", Pattern.CANON_EQ);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     /** Excel files have numbers as doubles, such as -900.0 or 1.25E7. */
     private static final Pattern AMOUNT = Pattern.compile("-?\\d{1,13}(\\.\\d{1,17})?(E\\d{1,2})?");
@@ -110,8 +110,8 @@ final class OtpParser {
             String name = row.cell(PARTNER_NAME).strip();
             TransactionKind kind = kind(row.cell(TYPE).strip());
             String partnerAccount = accountNumber(row.cell(PARTNER_ACCOUNT));
-            String description = kind == TransactionKind.CARD ? CARD_NUMBER.matcher(name).replaceAll("").strip()
-                    : partnerAccount.isEmpty() ? name : partnerAccount;
+            String partner = partnerAccount.isEmpty() ? name : partnerAccount;
+            String description = kind == TransactionKind.CARD ? CARD_NUMBER.matcher(name).replaceAll("").strip() : partner;
             String shown = kind == TransactionKind.CARD ? name
                     : Stream.of(row.cell(TYPE), name, row.cell(MESSAGE)).map(String::strip).filter(text -> !text.isEmpty())
                     .collect(Collectors.joining(" · "));
