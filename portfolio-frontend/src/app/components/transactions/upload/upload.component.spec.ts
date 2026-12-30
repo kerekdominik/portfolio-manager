@@ -12,8 +12,8 @@ describe('UploadComponent', () => {
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false};
   const euros = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Euros', joint: false};
   const row = (text: string, status = 'NEW') => ({day: '2026-12-02', text, amount: -900, fee: 0, status});
-  const current = (accountId: number | null, ...rows: object[]) => ({product: 'Current', currency: 'HUF', accountId, rows});
-  const savings = {product: 'Savings', currency: 'HUF', accountId: null, rows: [row('To pocket')]};
+  const current = (accountId: number | null, ...rows: object[]) => ({product: 'Current', currency: 'HUF', accountId, brokenRow: null, continues: true, rows});
+  const savings = {product: 'Savings', currency: 'HUF', accountId: null, brokenRow: null, continues: true, rows: [row('To pocket')]};
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -223,5 +223,62 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
 
     expect(page.querySelector('input[type=file]')).not.toBeNull();
+  });
+
+  it('names the row where the balance breaks, and saves only after a confirmation', () => {
+    choose();
+    preview({...current(1, row('Bean Cafe'), row('Odd Shop')), brokenRow: 1});
+
+    expect(text('.broken')).toContain('Dec 2, 2026');
+    expect(text('.broken')).toContain('Odd Shop');
+    expect(page.querySelectorAll('tbody tr')[1].classList).toContain('broken-row');
+    expect(save().disabled).toBeTrue();
+
+    page.querySelector<HTMLInputElement>('.confirm-balances')!.click();
+    fixture.detectChanges();
+    save().click();
+
+    http.expectOne('/api/statements?confirmed=true').flush({saved: 2});
+  });
+
+  it('shows the broken row even when it is far down', () => {
+    choose();
+    preview({...current(1, ...Array.from({length: 250}, (_, i) => row(`Shop ${i}`))), brokenRow: 220});
+
+    expect(page.querySelector('.broken-row')!.textContent).toContain('Shop 220');
+  });
+
+  it('asks for the confirmation again for another file', () => {
+    choose();
+    preview({...current(1, row('Bean Cafe')), brokenRow: 0});
+    page.querySelector<HTMLInputElement>('.confirm-balances')!.click();
+
+    choose();
+    preview({...current(1, row('Odd Shop')), brokenRow: 0});
+
+    expect(save().disabled).toBeTrue();
+  });
+
+  it('forgets everything about a refused choice, also when it was made for another part', () => {
+    choose();
+    preview({...current(1, row('Bean Cafe')), continues: false}, savings);
+
+    pick('new', 0);
+    pick('1', 1);
+    const [cancelled, refused] = http.match('/api/statements/preview');
+    expect(cancelled.cancelled).toBeTrue();
+    refused.flush({error: 'Already saved to another account'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+
+    expect(Array.from(page.querySelectorAll('select'), select => select.value)).toEqual(['', '']);
+    expect(page.querySelector('.wrong-account')).toBeNull();
+  });
+
+  it('warns that it may be the wrong account, without forbidding it', () => {
+    choose();
+    preview({...current(1, row('Bean Cafe')), continues: false});
+
+    expect(text('.wrong-account')).toContain('Everyday');
+    expect(save().disabled).toBeFalse();
   });
 });

@@ -1,0 +1,51 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'accounts.title' | t }}</h1>
+    <a class="button" routerLink="/transactions">{{ 'upload.back' | t }}</a>
+  </div>
+
+  @if (errorMessage) {
+    <p class="card failure" role="alert">{{ errorMessage }}</p>
+  }
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'upload.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('empty') {
+      <section class="card status empty">
+        <p>{{ 'accounts.empty' | t }}</p>
+      </section>
+    }
+    @case ('ready') {
+      @for (entry of accounts; track entry.account.id) {
+        <section class="card account">
+          <div class="heading">
+            <h2>{{ entry.account.name }} ({{ entry.account.currency }}@if (entry.account.joint) {, {{ 'transactions.joint' | t }}})</h2>
+            <button type="button" class="delete" [disabled]="busy" (click)="delete(entry.account)">{{ 'accounts.delete' | t }}</button>
+          </div>
+          @for (import of entry.imports; track import.id) {
+            <div class="import">
+              <span class="who">
+                {{ import.firstDay | day }} – {{ import.lastDay | day }}
+                <small>
+                  {{ (import.rowCount === 1 ? 'accounts.addedOne' : 'accounts.addedMany') | t:{count: import.rowCount} }},
+                  {{ 'accounts.uploaded' | t:{time: (import.importedAt | day) + ', ' + (import.importedAt | day:'shortTime')} }}
+                </small>
+              </span>
+              <button type="button" class="undo" [disabled]="busy" (click)="undo(import)">{{ 'accounts.undo' | t }}</button>
+            </div>
+          } @empty {
+            <p class="hint">{{ 'accounts.noImports' | t }}</p>
+          }
+        </section>
+      }
+    }
+  }
+</main>

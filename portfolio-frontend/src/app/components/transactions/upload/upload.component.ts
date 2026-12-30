@@ -19,6 +19,8 @@ const ROWS_AT_FIRST = 200;
 interface Part extends StatementSection {
   /** the id of an account, 'new', or empty while nothing is chosen */
   choice: string;
+  /** the choice that the rows were last compared with */
+  compared: string;
   newName: string;
   joint: boolean;
   showAll: boolean;
@@ -39,6 +41,8 @@ export class UploadComponent implements OnInit {
   /** it is the one that saves, so nothing may be changed until it is answered */
   saving = false;
   errorMessage = '';
+  /** the user wants to save although the balances do not add up */
+  confirmed = false;
   saved = 0;
   readonly statusLabels: Record<StatementRow['status'], Key> = {
     NEW: 'upload.isNew', SAVED: 'upload.isSaved', SKIPPED: 'upload.isSkipped'
@@ -76,6 +80,7 @@ export class UploadComponent implements OnInit {
     this.request?.unsubscribe();
     this.busy = false;
     this.parts = [];
+    this.confirmed = false;
     this.errorMessage = '';
     this.file = file;
     if (file.size > MAX_BYTES) {
@@ -88,7 +93,7 @@ export class UploadComponent implements OnInit {
   choose(part: Part, choice: string): void {
     part.choice = choice;
     if (this.file) {
-      this.compare(this.file, part);
+      this.compare(this.file);
     }
   }
 
@@ -99,7 +104,7 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.saving = true;
     this.errorMessage = '';
-    this.request = this.statements.save(this.file, this.choices()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.save(this.file, this.choices(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
         this.saving = false;
@@ -115,7 +120,11 @@ export class UploadComponent implements OnInit {
   }
 
   rowsOf(part: Part): StatementRow[] {
-    return part.showAll ? part.rows : part.rows.slice(0, ROWS_AT_FIRST);
+    return part.showAll ? part.rows : part.rows.slice(0, Math.max(ROWS_AT_FIRST, (part.brokenRow ?? 0) + 1));
+  }
+
+  accountName(part: Part): string {
+    return this.accounts.find(account => account.id === part.accountId)?.name ?? '';
   }
 
   counts(part: Part): { new: number; saved: number; skipped: number } {
@@ -143,13 +152,16 @@ export class UploadComponent implements OnInit {
     return this.parts.some(part => part.rows.some(row => row.status === 'NEW'));
   }
 
+  get broken(): boolean {
+    return this.parts.some(part => part.brokenRow !== null);
+  }
+
   get canSave(): boolean {
-    return !this.busy && this.hasNew && !this.sameAccountTwice
+    return !this.busy && this.hasNew && (!this.broken || this.confirmed) && !this.sameAccountTwice
       && this.parts.every(part => part.choice === 'new' ? part.newName.trim() : part.choice);
   }
 
-  /** @param changed the part whose account was just chosen */
-  private compare(file: File, changed?: Part): void {
+  private compare(file: File): void {
     this.request?.unsubscribe();
     this.busy = true;
     this.errorMessage = '';
@@ -159,10 +171,7 @@ export class UploadComponent implements OnInit {
         this.parts = sections.map(section => this.toPart(section));
       },
       error: err => {
-        if (changed) {
-          // the rows were not compared with this account
-          changed.choice = '';
-        }
+        this.forgetUncompared();
         this.fail(err, 'upload.readFailed');
       }
     });
@@ -170,10 +179,18 @@ export class UploadComponent implements OnInit {
 
   private toPart(section: StatementSection): Part {
     const before = this.parts.find(part => part.product === section.product && part.currency === section.currency);
-    return {
-      newName: '', joint: false, showAll: false, ...before, ...section,
-      choice: before?.choice || String(section.accountId ?? '')
-    };
+    const choice = before?.choice || String(section.accountId ?? '');
+    return {newName: '', joint: false, showAll: false, ...before, ...section, choice, compared: choice};
+  }
+
+  /** After a refusal: a request that was replaced by a later one can have left more than one of these. */
+  private forgetUncompared(): void {
+    for (const part of this.parts.filter(({choice, compared}) => choice !== compared)) {
+      part.choice = '';
+      part.compared = '';
+      part.accountId = null;
+      part.continues = true;
+    }
   }
 
   private choices(): AccountChoice[] {

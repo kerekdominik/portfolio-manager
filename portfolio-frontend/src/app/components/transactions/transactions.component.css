@@ -23,6 +23,12 @@ h2 {
   font: 700 16px var(--app-heading-font);
 }
 
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 button,
 .button {
   display: inline-flex;

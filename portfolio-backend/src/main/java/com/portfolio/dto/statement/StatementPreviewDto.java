@@ -15,8 +15,13 @@ public record StatementPreviewDto(List<SectionDto> sections) {
         SKIPPED
     }
 
-    /** @param accountId the account the rows were compared with, null if none was chosen or recognised */
-    public record SectionDto(String product, String currency, Long accountId, List<RowDto> rows) {
+    /**
+     * @param accountId the account the rows were compared with, null if none was chosen or recognised
+     * @param brokenRow the index of the first row whose balance does not follow from the row before, null if all do
+     * @param continues false if the balances do not fit to those saved for the account, so it may be the wrong one
+     */
+    public record SectionDto(String product, String currency, Long accountId, Integer brokenRow, boolean continues,
+                             List<RowDto> rows) {
     }
 
     public record RowDto(LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status) {

@@ -32,7 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
-- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Names of people are never saved.
+- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. The balances in the file are checked, an import can be undone, and a bank account deleted with its transactions. Names of people are never saved.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
@@ -206,9 +206,12 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
-| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped. Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
-| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId` |
+| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up |
+| | `GET /api/statements` | Your imports: account, time, period and number of rows |
+| | `DELETE /api/statements/{id}` | Undo an import: removes exactly the rows it added |
 | | `GET /api/bank-accounts` | Your bank accounts |
+| | `DELETE /api/bank-accounts/{id}` | Delete one with all its transactions |
 | | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |

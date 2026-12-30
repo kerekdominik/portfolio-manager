@@ -62,6 +62,13 @@
           @if (counted.skipped) {
             <p class="hint">{{ 'upload.skippedHint' | t }}</p>
           }
+          @if (part.brokenRow !== null) {
+            @let row = part.rows[part.brokenRow];
+            <p class="failure broken">{{ 'upload.broken' | t:{date: (row.day | day), text: row.text} }}</p>
+          }
+          @if (!part.continues) {
+            <p class="failure wrong-account">{{ 'upload.wrongAccount' | t:{name: accountName(part)} }}</p>
+          }
           <table>
             <thead>
               <tr>
@@ -73,7 +80,7 @@
             </thead>
             <tbody>
               @for (row of rowsOf(part); track $index) {
-                <tr [class.unsaved]="row.status !== 'NEW'">
+                <tr [class.unsaved]="row.status !== 'NEW'" [class.broken-row]="$index === part.brokenRow">
                   <td class="date">{{ row.day | day }}</td>
                   <td class="text">{{ row.text }}</td>
                   <td class="numbers">
@@ -102,6 +109,13 @@
             <p class="failure">{{ 'upload.sameAccount' | t }}</p>
           } @else if (!hasNew) {
             <p>{{ 'upload.nothingNew' | t }}</p>
+          }
+          @if (broken && hasNew) {
+            <label class="check">
+              <input #confirm class="confirm-balances" type="checkbox" [disabled]="saving" [checked]="confirmed"
+                     (change)="confirmed = confirm.checked">
+              {{ 'upload.confirmBalances' | t }}
+            </label>
           }
           <button type="button" class="save primary" [disabled]="!canSave" (click)="save()">{{ 'upload.save' | t }}</button>
         </div>

@@ -2,6 +2,7 @@ package com.portfolio.repository;
 
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
@@ -10,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
@@ -19,6 +21,22 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     @Query("select t.fingerprint from BankTransaction t where t.account = :account")
     Set<String> findFingerprints(BankAccount account);
+
+    /** The last ones before or at that time. */
+    List<BankTransaction> findFirst10ByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
+            BankAccount account, LocalDateTime time);
+
+    /** The first ones after or at that time. */
+    List<BankTransaction> findFirst10ByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
+            BankAccount account, LocalDateTime time);
+
+    @Modifying
+    @Query("delete from BankTransaction t where t.statementImport = :statementImport")
+    void deleteByImport(StatementImport statementImport);
+
+    @Modifying
+    @Query("delete from BankTransaction t where t.account = :account")
+    void deleteByAccount(BankAccount account);
 
     @Modifying
     @Query("delete from BankTransaction t where t.account in (select a from BankAccount a where a.user = :user)")
