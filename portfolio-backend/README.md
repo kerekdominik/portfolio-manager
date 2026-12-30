@@ -206,9 +206,12 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
-| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped. Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
-| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId` |
+| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up |
+| | `GET /api/statements` | Your imports: account, time, period and number of rows |
+| | `DELETE /api/statements/{id}` | Undo an import: removes exactly the rows it added |
 | | `GET /api/bank-accounts` | Your bank accounts |
+| | `DELETE /api/bank-accounts/{id}` | Delete one with all its transactions |
 | | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |

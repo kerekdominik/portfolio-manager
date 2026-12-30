@@ -61,6 +61,11 @@ td {
   color: var(--app-muted);
 }
 
+.broken-row .numbers {
+  color: var(--app-loss);
+  font-weight: 700;
+}
+
 .actions {
   margin-top: 16px;
 }

@@ -42,7 +42,22 @@ export interface StatementSection {
   currency: string;
   /** the account the rows were compared with, null if none was chosen or recognised */
   accountId: number | null;
+  /** the index of the first row whose balance does not follow from the row before, null if all do */
+  brokenRow: number | null;
+  /** false if the balances do not fit to those saved for the account */
+  continues: boolean;
   rows: StatementRow[];
+}
+
+/** One upload into one account. */
+export interface StatementImport {
+  id: number;
+  accountId: number;
+  importedAt: string;
+  firstDay: string;
+  lastDay: string;
+  /** how many transactions it added */
+  rowCount: number;
 }
 
 /** Either an existing account or the name of a new one. */
@@ -82,9 +97,29 @@ export class StatementService {
     );
   }
 
-  /** @returns how many transactions were added */
-  save(file: File, choices: AccountChoice[]): Observable<number> {
-    return this.http.post<{ saved: number }>(`${this.url}/statements`, form(file, choices)).pipe(map(result => result.saved));
+  /**
+   * @param confirmed save it although its balances do not add up
+   * @returns how many transactions were added
+   */
+  save(file: File, choices: AccountChoice[], confirmed: boolean): Observable<number> {
+    const params = confirmed ? {confirmed} : undefined;
+    return this.http.post<{ saved: number }>(`${this.url}/statements`, form(file, choices), {params}).pipe(
+      map(result => result.saved)
+    );
+  }
+
+  /** The imports of all accounts, newest first. */
+  imports(): Observable<StatementImport[]> {
+    return this.http.get<StatementImport[]>(`${this.url}/statements`);
+  }
+
+  undo(importId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/statements/${importId}`);
+  }
+
+  /** Deletes its transactions as well. */
+  deleteAccount(accountId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/bank-accounts/${accountId}`);
   }
 }
 

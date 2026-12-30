@@ -76,15 +76,20 @@ public class StatementService {
                 refuseIfSavedElsewhere(rows, choice.accountId(), section, user);
             }
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
+            BalanceCheck check = check(rows);
             sections.add(new SectionDto(section.product(), section.currency(), account.map(BankAccount::getId).orElse(null),
+                    check.brokenAt(), account.map(found -> continues(check, rows, saved, found)).orElse(true),
                     rows.stream().map(row -> toDto(row, saved)).toList()));
         });
         return new StatementPreviewDto(sections);
     }
 
-    /** @return how many transactions were added */
+    /**
+     * @param confirmed the user wants to save it although its balances do not add up
+     * @return how many transactions were added
+     */
     @Transactional
-    public int save(User user, byte[] file, List<AccountChoiceDto> choices) {
+    public int save(User user, byte[] file, List<AccountChoiceDto> choices, boolean confirmed) {
         // two uploads at once would not see each other's rows
         users.lock(user.getId());
         Map<Section, List<MarkedRow>> sections = read(user, file);
@@ -97,6 +102,10 @@ public class StatementService {
         if (new HashSet<>(existing).size() < existing.size()) {
             throw new InvalidStatementException("Choose a different account for each part of the statement");
         }
+        if (!confirmed && sections.values().stream().anyMatch(rows -> check(rows).brokenAt() != null)) {
+            throw new InvalidStatementException(
+                    "The balances in the statement do not add up. Confirm that you want to save it");
+        }
         int added = 0;
         for (Map.Entry<Section, List<MarkedRow>> section : sections.entrySet()) {
             AccountChoiceDto choice = chosen.get(section.getKey());
@@ -105,6 +114,22 @@ public class StatementService {
             added += addNew(section.getValue(), account, user);
         }
         return added;
+    }
+
+    private static BalanceCheck check(List<MarkedRow> rows) {
+        return new BalanceCheck(rows.stream().map(MarkedRow::row).toList());
+    }
+
+    /** False if the rows look like those of another account. A row that is already saved there proves the account. */
+    private boolean continues(BalanceCheck check, List<MarkedRow> rows, Set<String> saved, BankAccount account) {
+        if (check.first() == null || rows.stream().anyMatch(row -> saved.contains(row.fingerprint()))) {
+            return true;
+        }
+        return check.continues(
+                transactions.findFirstByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
+                        account, check.first().completedAt()).orElse(null),
+                transactions.findFirstByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
+                        account, check.last().completedAt()).orElse(null));
     }
 
     private Map<Section, List<MarkedRow>> read(User user, byte[] file) {

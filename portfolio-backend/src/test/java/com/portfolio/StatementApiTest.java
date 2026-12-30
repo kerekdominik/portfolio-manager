@@ -116,6 +116,13 @@ class StatementApiTest {
         return json.readTree(response.body()).path("saved").asInt();
     }
 
+    /** For rows that are repeated in a test without working out their balances. */
+    private int saveConfirmed(String file, String choices, String token) throws Exception {
+        HttpResponse<String> response = upload("/api/statements?confirmed=true", file, choices, token);
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body()).path("saved").asInt();
+    }
+
     private String error(HttpResponse<String> response) throws Exception {
         assertEquals(400, response.statusCode());
         return json.readTree(response.body()).path("error").asText();
@@ -259,8 +266,8 @@ class StatementApiTest {
         // the pending twin must not change the numbering once it is gone from the next file
         String pendingTwin = COFFEE.replace("COMPLETED", "PENDING");
 
-        assertEquals(2, save(HEADER + pendingTwin + COFFEE + COFFEE, NEW_CURRENT, token));
-        assertEquals(0, save(HEADER + COFFEE + COFFEE, into(onlyAccount(token)), token));
+        assertEquals(2, saveConfirmed(HEADER + pendingTwin + COFFEE + COFFEE, NEW_CURRENT, token));
+        assertEquals(0, saveConfirmed(HEADER + COFFEE + COFFEE, into(onlyAccount(token)), token));
     }
 
     @Test
@@ -268,7 +275,7 @@ class StatementApiTest {
         String token = signUp();
         String file = HEADER + COFFEE + RENT + RENT.replace("09:00:00", "10:00:00");
         preview(file, null, token);
-        save(file, NEW_CURRENT, token);
+        saveConfirmed(file, NEW_CURRENT, token);
         get("/api/transactions", token);
         upload("/api/statements/preview", file + "Transfer,To Invented Person\n", null, token);
 
@@ -286,9 +293,9 @@ class StatementApiTest {
         String anna = signUp();
         String bela = signUp();
         String file = HEADER + RENT.replace("To Invented Person", "To Shared Friend") + RENT.replace("To Invented Person", "Payment from shared  friend");
-        save(file, NEW_CURRENT, anna);
+        saveConfirmed(file, NEW_CURRENT, anna);
         long last = transactions.findAll().stream().mapToLong(BankTransaction::getId).max().orElseThrow();
-        save(file, NEW_CURRENT, bela);
+        saveConfirmed(file, NEW_CURRENT, bela);
 
         List<String> hashes = transactions.findAll().stream().filter(row -> row.getId() > last - 2)
                 .map(BankTransaction::getPartnerHash).toList();
@@ -349,7 +356,7 @@ class StatementApiTest {
         for (int i = 0; i < 101; i++) {
             file.append(COFFEE.replace("08:00:00", "08:%02d:%02d".formatted(i / 60, i % 60)));
         }
-        save(file.toString(), NEW_CURRENT, token);
+        saveConfirmed(file.toString(), NEW_CURRENT, token);
 
         JsonNode first = get("/api/transactions", token);
         assertEquals(100, first.path("transactions").size());
@@ -357,5 +364,96 @@ class StatementApiTest {
         JsonNode second = get("/api/transactions?page=1", token);
         assertEquals(1, second.path("transactions").size());
         assertFalse(second.path("more").asBoolean());
+    }
+
+    private HttpResponse<String> delete(String path, String token) throws Exception {
+        return send(to(path).DELETE(), token);
+    }
+
+    @Test
+    void aBrokenBalanceHasToBeConfirmed() throws Exception {
+        String token = signUp();
+        String broken = HEADER + COFFEE + SAVED_UP + PENDING + RENT.replace("4075.00", "4000.00");
+
+        JsonNode sections = preview(broken, null, token);
+        assertEquals(2, sections.get(0).path("brokenRow").asInt());
+        assertTrue(sections.get(1).path("brokenRow").isNull());
+
+        String both = """
+                [{"product":"Current","currency":"HUF","newName":"Everyday"},
+                 {"product":"Savings","currency":"HUF","newName":"Pocket"}]""";
+        assertEquals("The balances in the statement do not add up. Confirm that you want to save it",
+                error(upload("/api/statements", broken, both, token)));
+        assertEquals(0, get("/api/bank-accounts", token).size());
+        HttpResponse<String> confirmed = upload("/api/statements?confirmed=true", broken, both, token);
+        assertEquals(200, confirmed.statusCode());
+        assertEquals(3, json.readTree(confirmed.body()).path("saved").asInt());
+    }
+
+    @Test
+    void warnsWhenTheBalancesDoNotContinueTheChosenAccount() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+        String into = into(onlyAccount(token));
+        String unrelated = RENT.replace("4075.00", "70000.00");
+
+        assertTrue(preview(HEADER + RENT, into, token).get(0).path("continues").asBoolean());
+        assertFalse(preview(HEADER + unrelated, into, token).get(0).path("continues").asBoolean());
+        // older than what is saved
+        String before = COFFEE.replace("2026-12-0", "2026-11-0");
+        assertTrue(preview(HEADER + before.replace("9100.00", "10000.00"), into, token).get(0).path("continues").asBoolean());
+        assertFalse(preview(HEADER + before, into, token).get(0).path("continues").asBoolean());
+        // a row that is saved already proves the account
+        assertTrue(preview(HEADER + COFFEE + unrelated, into, token).get(0).path("continues").asBoolean());
+        // no account to compare with
+        assertTrue(preview(HEADER + unrelated, null, token).get(0).path("continues").asBoolean());
+        // only a warning
+        assertEquals(1, save(HEADER + unrelated, into, token));
+    }
+
+    @Test
+    void undoingAnImportRemovesExactlyItsRows() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+        long account = onlyAccount(token);
+        save(HEADER + COFFEE + RENT, into(account), token);
+
+        JsonNode imports = get("/api/statements", token);
+        assertEquals(2, imports.size());
+        JsonNode newest = imports.get(0);
+        assertEquals(account, newest.path("accountId").asLong());
+        assertEquals("2026-12-02", newest.path("firstDay").asText());
+        assertEquals("2026-12-03", newest.path("lastDay").asText());
+        assertEquals(1, newest.path("rowCount").asInt());
+        assertFalse(newest.path("importedAt").asText().isEmpty());
+
+        String undo = "/api/statements/" + newest.path("id").asLong();
+        assertEquals(404, delete(undo, signUp()).statusCode());
+        assertEquals(204, delete(undo, token).statusCode());
+        assertEquals(404, delete(undo, token).statusCode());
+
+        JsonNode left = get("/api/transactions", token).path("transactions");
+        assertEquals(1, left.size());
+        assertEquals("Bean Cafe", left.get(0).path("shop").asText());
+        assertEquals(1, get("/api/statements", token).size());
+        // it can be uploaded again
+        assertEquals(1, save(HEADER + COFFEE + RENT, into(account), token));
+    }
+
+    @Test
+    void deletingAnAccountDeletesItsTransactionsOnly() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE + SAVED_UP, """
+                [{"product":"Current","currency":"HUF","newName":"Everyday"},
+                 {"product":"Savings","currency":"HUF","newName":"Pocket"}]""", token);
+        String everyday = "/api/bank-accounts/" + get("/api/bank-accounts", token).get(0).path("id").asLong();
+
+        assertEquals(404, delete(everyday, signUp()).statusCode());
+        assertEquals(204, delete(everyday, token).statusCode());
+
+        assertEquals("Pocket", get("/api/bank-accounts", token).get(0).path("name").asText());
+        assertEquals(1, get("/api/transactions", token).path("transactions").size());
+        assertEquals(1, get("/api/statements", token).size());
+        assertEquals(401, delete(everyday, null).statusCode());
     }
 }
