@@ -23,6 +23,17 @@ final class OtpParser {
     private static final List<String> HEADER = List.of("Számlaszám", "Ellenoldali számlaszám", "Ellenoldali név",
             "Forgalom típusa", "Közlemény", "Tranzakció kategória", "Banki azonosító", "Tranzakció időpontja",
             "Könyvelés dátuma", "Összeg", "Devizanem");
+    private static final int ACCOUNT = 0;
+    private static final int PARTNER_ACCOUNT = 1;
+    private static final int PARTNER_NAME = 2;
+    private static final int TYPE = 3;
+    private static final int MESSAGE = 4;
+    private static final int ID = 6;
+    private static final int MADE_AT = 7;
+    private static final int BOOKED_ON = 8;
+    private static final int AMOUNT_COLUMN = 9;
+    private static final int CURRENCY = 10;
+    private static final Pattern ACCOUNT_NUMBER = Pattern.compile("\\d{16}|\\d{24}");
     private static final String LAST_DAY = "Lekérdezés vége";
     private static final String EXPORTED = "Lekérdezés időpontja";
     private static final String FILTER = "Szűrési feltétel";
@@ -53,17 +64,23 @@ final class OtpParser {
         if (table.isEmpty()) {
             throw new InvalidStatementException("The statement has no transactions");
         }
-        if (table.stream().anyMatch(row -> !row.cell(10).strip().equals("HUF"))) {
+        if (table.stream().anyMatch(row -> !row.cell(CURRENCY).strip().equals("HUF"))) {
             throw new InvalidStatementException("Only HUF statements of OTP are supported");
         }
-        List<String> accounts = table.stream().map(row -> accountNumber(row.cell(0))).distinct().toList();
+        List<String> accounts = table.stream().map(row -> accountNumber(row.cell(ACCOUNT))).distinct().toList();
         if (accounts.size() > 1) {
             throw new InvalidStatementException("The statement has more than one account");
+        }
+        if (!ACCOUNT_NUMBER.matcher(accounts.get(0)).matches()) {
+            throw new InvalidStatementException(Statement.UNKNOWN);
         }
         List<StatementRow> rows = new ArrayList<>(table.stream().map(OtpParser::row).toList());
         // the file has the newest first
         Collections.reverse(rows);
-        return new Statement(Bank.OTP, accounts.get(0), lastDay(block), filtered(block), rows);
+        LocalDate lastDay = day(fromBlock(block, LAST_DAY));
+        LocalDate exportedOn = day(fromBlock(block, EXPORTED).split(" ")[0]);
+        boolean dayOver = exportedOn.isAfter(lastDay);
+        return new Statement(Bank.OTP, accounts.get(0), dayOver ? lastDay : exportedOn, dayOver, filtered(block), rows);
     }
 
     private static String fromBlock(List<ExcelReader.Row> block, String label) {
@@ -71,11 +88,9 @@ final class OtpParser {
                 .findFirst().orElse("");
     }
 
-    private static LocalDate lastDay(List<ExcelReader.Row> block) {
+    private static LocalDate day(String text) {
         try {
-            LocalDate lastDay = LocalDate.parse(fromBlock(block, LAST_DAY));
-            LocalDate exported = LocalDateTime.parse(fromBlock(block, EXPORTED), TIME).toLocalDate();
-            return lastDay.isAfter(exported) ? exported : lastDay;
+            return LocalDate.parse(text);
         } catch (DateTimeParseException e) {
             throw new InvalidStatementException(Statement.UNKNOWN);
         }
@@ -88,20 +103,20 @@ final class OtpParser {
 
     private static StatementRow row(ExcelReader.Row row) {
         try {
-            String id = row.cell(6).strip();
+            String id = row.cell(ID).strip();
             if (id.isEmpty()) {
                 throw new IllegalArgumentException();
             }
-            String name = row.cell(2).strip();
-            TransactionKind kind = kind(row.cell(3).strip());
-            String partnerAccount = accountNumber(row.cell(1));
+            String name = row.cell(PARTNER_NAME).strip();
+            TransactionKind kind = kind(row.cell(TYPE).strip());
+            String partnerAccount = accountNumber(row.cell(PARTNER_ACCOUNT));
             String description = kind == TransactionKind.CARD ? CARD_NUMBER.matcher(name).replaceAll("").strip()
                     : partnerAccount.isEmpty() ? name : partnerAccount;
             String shown = kind == TransactionKind.CARD ? name
-                    : Stream.of(row.cell(3), name, row.cell(4)).map(String::strip).filter(text -> !text.isEmpty())
+                    : Stream.of(row.cell(TYPE), name, row.cell(MESSAGE)).map(String::strip).filter(text -> !text.isEmpty())
                     .collect(Collectors.joining(" · "));
-            return new StatementRow(kind, StatementRow.CURRENT, LocalDateTime.parse(row.cell(7).strip(), TIME),
-                    LocalDate.parse(row.cell(8).strip()).atStartOfDay(), description, amount(row.cell(9).strip()),
+            return new StatementRow(kind, StatementRow.CURRENT, LocalDateTime.parse(row.cell(MADE_AT).strip(), TIME),
+                    LocalDate.parse(row.cell(BOOKED_ON).strip()).atStartOfDay(), description, amount(row.cell(AMOUNT_COLUMN).strip()),
                     BigDecimal.ZERO, "HUF", true, null, id, shown);
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // the cause quotes the file, so it is left out on purpose

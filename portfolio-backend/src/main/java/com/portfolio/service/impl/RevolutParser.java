@@ -41,7 +41,7 @@ final class RevolutParser {
         for (int i = 1; i < records.size(); i++) {
             rows.add(row(records.get(i), i + 1));
         }
-        return new Statement(Bank.REVOLUT, null, null, false, rows);
+        return new Statement(Bank.REVOLUT, null, null, false, false, rows);
     }
 
     private static String decode(byte[] file) {

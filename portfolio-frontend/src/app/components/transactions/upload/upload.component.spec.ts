@@ -14,10 +14,10 @@ describe('UploadComponent', () => {
   const row = (text: string, status = 'NEW') => ({day: '2026-12-02', text, amount: -900, fee: 0, status});
   const part = (...rows: object[]) => ({product: 'Current', brokenRow: null as number | null, continues: true, rows});
   const pockets = {...part(row('Pocket Withdrawal')), product: 'Savings'};
-  const current = (accountId: number | null, ...rows: object[]) => ({bank: 'REVOLUT', currency: 'HUF', accountId, balanceDay: null, expectedBalance: null, parts: [part(...rows)]});
+  const current = (accountId: number | null, ...rows: object[]) => ({bank: 'REVOLUT', currency: 'HUF', accountId, balanceDay: null, dayOver: false, expectedBalance: null, parts: [part(...rows)]});
   const salary = {id: 3, bank: 'OTP', currency: 'HUF', name: 'Salary', joint: false};
   const otp = (accountId: number | null, expectedBalance: number | null) =>
-    ({...current(accountId, row('Bean Cafe'), row('Old Shop', 'SAVED')), bank: 'OTP', balanceDay: '2026-12-10', expectedBalance});
+    ({...current(accountId, row('Bean Cafe'), row('Old Shop', 'SAVED')), bank: 'OTP', balanceDay: '2026-12-10', dayOver: true, expectedBalance});
   const inEuros = {...current(null, row('Paris Shop')), currency: 'EUR'};
 
   beforeEach(async () => {
@@ -307,6 +307,7 @@ describe('UploadComponent', () => {
     expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', 'new']);
     expect(page.querySelector('select')!.value).toBe('new');
     expect(text()).toContain('Balance at the end of Dec 10, 2026');
+    expect(text()).toContain('not of today');
     type('.name', 'Salary');
     expect(save().disabled).toBeTrue();
     expect(text('.actions')).toContain('Type in the balance');
@@ -337,6 +338,14 @@ describe('UploadComponent', () => {
     const request = http.expectOne('/api/statements');
     expect(await choices(request)).toEqual([{currency: 'HUF', accountId: 3, balance: 11200}]);
     request.flush({saved: 1});
+  });
+
+  it('asks for the balance at the export when the day was not over', () => {
+    choose();
+    preview({...otp(null, null), dayOver: false});
+
+    expect(text()).toContain('Balance on Dec 10, 2026, when you exported the file');
+    expect(text()).not.toContain('not of today');
   });
 
   it('offers no OTP account for a Revolut statement and asks for no balance', () => {

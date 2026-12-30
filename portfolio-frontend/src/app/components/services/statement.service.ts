@@ -71,6 +71,8 @@ export interface StatementSection {
   accountId: number | null;
   /** the day whose closing balance the user has to give, null if the statement has balances */
   balanceDay: string | null;
+  /** the statement was exported after that day, otherwise the balance at the export is meant */
+  dayOver: boolean;
   /** what that balance should be, null if it cannot be known */
   expectedBalance: number | null;
   parts: StatementPart[];

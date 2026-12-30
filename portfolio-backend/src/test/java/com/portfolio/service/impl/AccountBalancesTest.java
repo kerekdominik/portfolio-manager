@@ -19,7 +19,7 @@ class AccountBalancesTest {
     }
 
     private static Confirmed confirmed(int day, long importId, String balance) {
-        return new Confirmed(december(day), importId, new BigDecimal(balance));
+        return new Confirmed(december(day), false, importId, new BigDecimal(balance));
     }
 
     private static Movement movement(int day, long importId, String change) {
@@ -52,6 +52,21 @@ class AccountBalancesTest {
 
         assertEquals(new BigDecimal("4960"), balances.on(december(10)));
         assertEquals(new BigDecimal("4953"), balances.last());
+    }
+
+    @Test
+    void testABalanceOfADayThatWasOverIncludesAllItsRows() {
+        Confirmed over = new Confirmed(december(10), true, 1, new BigDecimal("4500"));
+        AccountBalances balances = new AccountBalances(List.of(over), List.of(movement(10, 2, "-500"), movement(11, 2, "-7")));
+
+        assertEquals(new BigDecimal("4500"), balances.on(december(10)));
+        assertEquals(new BigDecimal("4493"), balances.last());
+
+        // given first during the day, then again once it was over
+        AccountBalances both = new AccountBalances(List.of(new Confirmed(december(10), true, 2, new BigDecimal("4500")),
+                confirmed(10, 1, "5000")), List.of(movement(10, 2, "-500")));
+        assertEquals(List.of(), both.differences());
+        assertEquals(new BigDecimal("4500"), both.last());
     }
 
     @Test

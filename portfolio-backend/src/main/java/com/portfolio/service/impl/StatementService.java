@@ -65,9 +65,10 @@ public class StatementService {
     /**
      * @param numberHash null if the statement does not say which account it is of
      * @param balanceDay null if the statement has balances
+     * @param dayOver    it was exported after that day
      * @param sections   the rows by currency, because an account has only one
      */
-    private record MarkedStatement(Bank bank, String numberHash, LocalDate balanceDay, boolean rowsMayBeMissing,
+    private record MarkedStatement(Bank bank, String numberHash, LocalDate balanceDay, boolean dayOver, boolean rowsMayBeMissing,
                                    Map<String, List<MarkedRow>> sections) {
 
         boolean hasBalances() {
@@ -92,10 +93,18 @@ public class StatementService {
             List<PartDto> parts = byProduct(rows).entrySet().stream()
                     .map(part -> toPart(statement, part.getKey(), part.getValue(), saved, account)).toList();
             sections.add(new SectionDto(statement.bank(), currency, account.map(BankAccount::getId).orElse(null),
-                    statement.balanceDay(), statement.hasBalances() ? null
-                    : account.map(found -> balances.expected(found, statement.balanceDay(), unsaved(rows, saved))).orElse(null), parts));
+                    statement.balanceDay(), statement.dayOver(), expectedBalance(statement, rows, saved, account), parts));
         });
         return new StatementPreviewDto(statement.rowsMayBeMissing(), sections);
+    }
+
+    /** @return null if the statement has balances or the account is new */
+    private BigDecimal expectedBalance(MarkedStatement statement, List<MarkedRow> rows, Set<String> saved,
+                                       Optional<BankAccount> account) {
+        if (statement.hasBalances() || account.isEmpty()) {
+            return null;
+        }
+        return balances.expected(account.get(), statement.balanceDay(), unsaved(rows, saved));
     }
 
     private static List<StatementRow> unsaved(List<MarkedRow> rows, Set<String> saved) {
@@ -142,7 +151,7 @@ public class StatementService {
             BankAccount account = chosenAccount.orElseGet(() -> create(statement, choice, user));
             Optional<StatementImport> statementImport = addNew(section.getValue(), account, user);
             if (!statement.hasBalances()) {
-                statementImport.ifPresent(saved -> balances.save(saved, statement.balanceDay(), choice.balance()));
+                statementImport.ifPresent(saved -> balances.save(saved, statement.balanceDay(), statement.dayOver(), choice.balance()));
             }
             added += statementImport.map(StatementImport::getRowCount).orElse(0);
             pockets.giveOthersRowsToTheSharedPocket(account);
@@ -182,16 +191,21 @@ public class StatementService {
             String fingerprint = row.completed() ? fingerprint(row, numberHash, user, seen) : null;
             sections.computeIfAbsent(row.currency(), currency -> new ArrayList<>()).add(new MarkedRow(row, fingerprint));
         }
-        return new MarkedStatement(statement.bank(), numberHash, statement.lastDay(), statement.rowsMayBeMissing(), sections);
+        return new MarkedStatement(statement.bank(), numberHash, statement.lastDay(), statement.dayOver(), statement.rowsMayBeMissing(), sections);
     }
 
     /** Identical completed rows in one file are numbered, because they are separate payments. */
     private String fingerprint(StatementRow row, String numberHash, User user, Map<String, Integer> seen) {
-        // both sides of a transfer between two own accounts can have the same id, so the account is part of it
-        String content = row.bankId() != null ? hasher.hash("id", numberHash, row.bankId()) : hasher.hash("row", String.valueOf(user.getId()), row.kind().name(), row.product(),
-                row.startedAt().toString(), row.completedAt().toString(), row.description(), plain(row.amount()), plain(row.fee()), row.currency());
+        String content = row.bankId() == null ? contentHash(row, user)
+                // both sides of a transfer between two own accounts can have the same id
+                : hasher.hash("id", numberHash, row.bankId());
         int number = seen.merge(content, 1, Integer::sum);
         return hasher.hash(content, String.valueOf(number));
+    }
+
+    private String contentHash(StatementRow row, User user) {
+        return hasher.hash("row", String.valueOf(user.getId()), row.kind().name(), row.product(),
+                row.startedAt().toString(), row.completedAt().toString(), row.description(), plain(row.amount()), plain(row.fee()), row.currency());
     }
 
     private static String plain(BigDecimal amount) {

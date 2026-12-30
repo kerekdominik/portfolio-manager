@@ -47,6 +47,7 @@ class OtpParserTest {
         assertEquals(Bank.OTP, statement.bank());
         assertEquals("1177300011112222", statement.accountNumber());
         assertEquals(LocalDate.of(2026, 12, 10), statement.lastDay());
+        assertFalse(statement.dayOver());
         assertFalse(statement.rowsMayBeMissing());
         StatementRow card = statement.rows().get(0);
         assertEquals(TransactionKind.CARD, card.kind());
@@ -96,6 +97,11 @@ class OtpParserTest {
     }
 
     @Test
+    void testKnowsThatTheLastDayWasOver() {
+        assertTrue(OtpParser.parse(coffee().exported("2026-12-11").bytes()).dayOver());
+    }
+
+    @Test
     void testAPeriodInTheFutureEndsOnTheDayOfTheExport() {
         assertEquals(LocalDate.of(2026, 12, 7), OtpParser.parse(coffee().lastDay("2026-12-31").exported("2026-12-07").bytes()).lastDay());
     }
@@ -106,6 +112,7 @@ class OtpParserTest {
                 .row("2", "2026-12-02", OtpFile.CARD, "Shop", "-1.0").bytes()));
         assertEquals("The statement has more than one account", refusal(coffee().account("1177300033334444")
                 .row("2", "2026-12-02", OtpFile.CARD, "Shop", "-1.0").bytes()));
+        assertEquals(UNKNOWN, refusal(new OtpFile().account("").row("1", "2026-12-02", OtpFile.CARD, "Shop", "-1.0").bytes()));
         assertEquals("The statement has no transactions", refusal(new OtpFile().bytes()));
         assertEquals(UNKNOWN, refusal(coffee().header(List.of("Számlaszám", "Összeg")).bytes()));
         assertEquals(UNKNOWN, refusal(OtpFile.zip(Map.of("some.txt", "text"))));
@@ -121,6 +128,19 @@ class OtpParserTest {
     @Test
     void testStopsUnpackingAtTheLimit() {
         assertEquals("The Excel file is too large when unpacked", refusal(coffee().entry("xl/media/big", "0".repeat(21_000_000)).bytes()));
+    }
+
+    @Test
+    void testReadsCellsWithoutAPlaceInOrder() {
+        String sheet = "<worksheet><sheetData><row r=\"1\"><c><v>1</v></c><c r=\"C1\"><v>3</v></c><c><v>4</v></c></row></sheetData></worksheet>";
+        assertEquals(List.of(new ExcelReader.Row(1, List.of("1", "", "3", "4"))),
+                ExcelReader.read(OtpFile.zip(Map.of("xl/worksheets/sheet1.xml", sheet))));
+    }
+
+    @Test
+    void testRefusesTooManyRows() {
+        String sheet = "<worksheet><sheetData>" + "<row r=\"1\"/>".repeat(50_001) + "</sheetData></worksheet>";
+        assertEquals("The Excel file is too large when unpacked", refusal(OtpFile.zip(Map.of("xl/worksheets/sheet1.xml", sheet))));
     }
 
     @Test

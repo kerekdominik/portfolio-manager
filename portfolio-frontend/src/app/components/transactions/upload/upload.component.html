@@ -62,10 +62,14 @@
               </label>
             }
             @if (section.balanceDay && hasNew) {
-              <label class="field">{{ 'upload.balance' | t:{date: (section.balanceDay | day)} }}
+              <label class="field">{{ (section.dayOver ? 'upload.balance' : 'upload.balanceAtExport') | t:{date: (section.balanceDay | day)} }}
                 <input #balance class="balance" type="number" step="0.01" [disabled]="saving" [value]="section.balance" (input)="section.balance = balance.value">
               </label>
-              <p class="hint">{{ (section.expectedBalance === null ? 'upload.balanceHint' : 'upload.expectedHint') | t }}</p>
+              <p class="hint">{{ (section.expectedBalance === null ? 'upload.balanceHint' : 'upload.expectedHint') | t }}
+                @if (section.dayOver) {
+                  {{ 'upload.notToday' | t }}
+                }
+              </p>
               @let off = difference(section);
               @let start = startBalance(section);
               @if (off !== null) {

@@ -15,17 +15,21 @@ import java.util.function.Predicate;
  */
 final class AccountBalances {
 
-    /** The balance at the end of a day, as known when the import was made. */
-    record Confirmed(LocalDate day, long importId, BigDecimal balance) {
+    /**
+     * A balance given by the user.
+     *
+     * @param dayOver true if it is that of the end of the day, false if it was given with a statement exported during it
+     */
+    record Confirmed(LocalDate day, boolean dayOver, long importId, BigDecimal balance) {
     }
 
     /** What a row changed. */
     record Movement(LocalDate day, long importId, BigDecimal change) {
 
-        /** On the same day, only what a later import added: the bank had not booked it when the balance was given. */
+        /** On a day that was not over, what a later import added: the bank had not booked it at the first export. */
         boolean after(Confirmed confirmed) {
             int days = day.compareTo(confirmed.day());
-            return days > 0 || days == 0 && importId > confirmed.importId();
+            return days > 0 || days == 0 && !confirmed.dayOver() && importId > confirmed.importId();
         }
     }
 
@@ -34,7 +38,7 @@ final class AccountBalances {
 
     AccountBalances(List<Confirmed> confirmed, List<Movement> movements) {
         this.confirmed = confirmed.stream()
-                .sorted(Comparator.comparing(Confirmed::day).thenComparing(Confirmed::importId)).toList();
+                .sorted(Comparator.comparing(Confirmed::day).thenComparing(Confirmed::dayOver).thenComparing(Confirmed::importId)).toList();
         this.movements = movements;
     }
 

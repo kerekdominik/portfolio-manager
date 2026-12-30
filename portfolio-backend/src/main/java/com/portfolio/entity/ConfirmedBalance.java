@@ -25,12 +25,17 @@ public class ConfirmedBalance {
     @Column(name = "balance_day", nullable = false)
     private LocalDate day;
 
+    /** The statement was exported after that day, so nothing booked on it can be missing from the balance. */
+    @Column(nullable = false)
+    private boolean dayOver;
+
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal balance;
 
-    public ConfirmedBalance(StatementImport statementImport, LocalDate day, BigDecimal balance) {
+    public ConfirmedBalance(StatementImport statementImport, LocalDate day, boolean dayOver, BigDecimal balance) {
         this.statementImport = statementImport;
         this.day = day;
+        this.dayOver = dayOver;
         this.balance = balance;
     }
 }

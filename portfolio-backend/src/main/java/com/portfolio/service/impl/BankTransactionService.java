@@ -39,7 +39,7 @@ public class BankTransactionService {
     private final StatementImportRepository imports;
     private final BankTransactionRepository transactions;
     private final PocketRepository pockets;
-    private final ConfirmedBalanceRepository givenBalances;
+    private final ConfirmedBalanceRepository confirmedBalanceRepository;
     private final ConfirmedBalanceService confirmedBalances;
     private final BankMapper mapper;
 
@@ -88,7 +88,7 @@ public class BankTransactionService {
         StatementImport statementImport = imports.findByIdAndUser(importId, user)
                 .orElseThrow(() -> new NotFoundException("Import not found"));
         transactions.deleteByImport(statementImport);
-        givenBalances.deleteByImport(statementImport);
+        confirmedBalanceRepository.deleteByImport(statementImport);
         imports.delete(statementImport);
         pockets.deleteUnused(statementImport.getAccount());
     }
@@ -99,7 +99,7 @@ public class BankTransactionService {
         BankAccount account = account(user, accountId);
         transactions.deleteByAccount(account);
         pockets.deleteByAccount(account);
-        givenBalances.deleteByAccount(account);
+        confirmedBalanceRepository.deleteByAccount(account);
         imports.deleteByAccount(account);
         accounts.delete(account);
     }

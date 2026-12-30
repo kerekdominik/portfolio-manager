@@ -711,6 +711,7 @@ class StatementApiTest {
         JsonNode section = preview.path("sections").get(0);
         assertEquals("OTP", section.path("bank").asText());
         assertEquals("2026-12-10", section.path("balanceDay").asText());
+        assertFalse(section.path("dayOver").asBoolean());
         assertTrue(section.path("expectedBalance").isNull());
         assertTrue(section.path("parts").get(0).path("brokenRow").isNull());
         assertEquals("2026-12-02", section.path("parts").get(0).path("rows").get(0).path("day").asText());
@@ -718,6 +719,7 @@ class StatementApiTest {
         assertEquals("Type in the balance of the account", error(upload("/api/statements", december().bytes(), newOtp("null"), token)));
         assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1e15"), token)));
         assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1.005"), token)));
+        assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1e2147483647"), token)));
         assertEquals(3, saveOtp(december(), newOtp("12000.5"), token));
 
         JsonNode account = get("/api/bank-accounts", token).get(0);
@@ -776,6 +778,16 @@ class StatementApiTest {
 
         // another user can have the same account, for example a joint one
         assertTrue(previewOtp(december(), null, signUp()).path("sections").get(0).path("accountId").isNull());
+    }
+
+    @Test
+    void aRowBookedAfterTheExportIsNotCountedTwice() throws Exception {
+        String token = signUp();
+        // exported a day later, so the balance the user gives already has the late row
+        saveOtp(december().exported("2026-12-11"), newOtp("12000"), token);
+        OtpFile withLateRow = new OtpFile().lastDay("2026-12-20").row("9", "2026-12-10", OtpFile.CARD, "Late Shop", "-500.0");
+
+        assertEquals(12000, previewOtp(withLateRow, null, token).path("sections").get(0).path("expectedBalance").asDouble());
     }
 
     @Test

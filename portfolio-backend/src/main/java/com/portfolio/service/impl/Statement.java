@@ -10,10 +10,11 @@ import java.util.List;
  *
  * @param accountNumber    null if the file does not say which account it is of. It must not be saved
  * @param lastDay          the day the file goes up to, null if the rows have balances
+ * @param dayOver          it was exported after that day
  * @param rowsMayBeMissing the file was filtered by more than its dates
  * @param rows             oldest first
  */
-record Statement(Bank bank, String accountNumber, LocalDate lastDay, boolean rowsMayBeMissing, List<StatementRow> rows) {
+record Statement(Bank bank, String accountNumber, LocalDate lastDay, boolean dayOver, boolean rowsMayBeMissing, List<StatementRow> rows) {
 
     /** @param file a package (Excel) or text (CSV) */
     static Statement read(byte[] file) {

@@ -167,7 +167,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `exchange_rate` | day, currency, rate to the euro |
 | `users.main_currency` | default HUF |
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
-| `confirmed_balance` | import, day, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
+| `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
 | `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, OTP's own id or a fingerprint |
 | `category`, `category_rule` | per user; a rule is for a shop name or for a partner hash |

@@ -26,9 +26,10 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
      *
      * @param accountId       the account they were compared with, null if none was chosen or recognised
      * @param balanceDay      the day whose closing balance the user has to give, null if the statement has balances
+     * @param dayOver         the statement was exported after that day, otherwise the balance at the export is meant
      * @param expectedBalance what that balance should be after saving the rows, null if it cannot be known
      */
-    public record SectionDto(Bank bank, String currency, Long accountId, LocalDate balanceDay, BigDecimal expectedBalance,
+    public record SectionDto(Bank bank, String currency, Long accountId, LocalDate balanceDay, boolean dayOver, BigDecimal expectedBalance,
                              List<PartDto> parts) {
     }
 

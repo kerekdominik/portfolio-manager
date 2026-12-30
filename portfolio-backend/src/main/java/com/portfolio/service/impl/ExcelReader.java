@@ -27,6 +27,8 @@ final class ExcelReader {
     /** A file under the upload limit can unpack to a thousand times its size. */
     private static final int MOST_UNPACKED_BYTES = 20_000_000;
     private static final int MOST_COLUMNS = 100;
+    private static final int MOST_ROWS = 50_000;
+    private static final String TOO_LARGE = "The Excel file is too large when unpacked";
 
     /**
      * @param number as Excel shows it
@@ -78,7 +80,7 @@ final class ExcelReader {
                 for (int read = zip.read(buffer); read >= 0; read = zip.read(buffer)) {
                     unpacked += read;
                     if (unpacked > MOST_UNPACKED_BYTES) {
-                        throw new InvalidStatementException("The Excel file is too large when unpacked");
+                        throw new InvalidStatementException(TOO_LARGE);
                     }
                     if (wanted) {
                         content.write(buffer, 0, read);
@@ -128,10 +130,15 @@ final class ExcelReader {
         while (xml.hasNext()) {
             if (xml.next() == XMLStreamConstants.START_ELEMENT) {
                 if (xml.getLocalName().equals("row")) {
+                    if (rows.size() == MOST_ROWS) {
+                        throw new InvalidStatementException(TOO_LARGE);
+                    }
                     rows.add(new Row(Integer.parseInt(xml.getAttributeValue(null, "r")), new ArrayList<>()));
                 } else if (xml.getLocalName().equals("c")) {
                     List<String> cells = rows.get(rows.size() - 1).cells();
-                    int column = column(xml.getAttributeValue(null, "r"));
+                    String place = xml.getAttributeValue(null, "r");
+                    // a cell without a place comes right after the one before
+                    int column = place == null ? cells.size() : column(place);
                     while (cells.size() < column) {
                         cells.add("");
                     }

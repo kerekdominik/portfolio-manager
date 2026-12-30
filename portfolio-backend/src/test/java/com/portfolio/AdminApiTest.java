@@ -125,7 +125,7 @@ class AdminApiTest {
                 new BankAccount(users.findById(account.id()).orElseThrow(), Bank.REVOLUT, "HUF", "Everyday", false));
         LocalDateTime time = LocalDateTime.of(2026, 12, 1, 8, 0);
         StatementImport statement = imports.save(new StatementImport(bankAccount, Instant.EPOCH, time.toLocalDate(), time.toLocalDate(), 1));
-        confirmedBalances.save(new ConfirmedBalance(statement, time.toLocalDate(), BigDecimal.TEN));
+        confirmedBalances.save(new ConfirmedBalance(statement, time.toLocalDate(), true, BigDecimal.TEN));
         BankTransaction transaction = new BankTransaction(statement, "fingerprint");
         transaction.setKind(TransactionKind.TRANSFER);
         transaction.setStartedAt(time);

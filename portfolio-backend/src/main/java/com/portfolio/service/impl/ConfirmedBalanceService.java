@@ -26,34 +26,35 @@ class ConfirmedBalanceService {
     /** Rows that are not saved yet come after all others. */
     private static final long NEXT_IMPORT = Long.MAX_VALUE;
 
-    private final ConfirmedBalanceRepository balances;
+    private final ConfirmedBalanceRepository confirmedBalanceRepository;
     private final BankTransactionRepository transactions;
 
     AccountBalances of(BankAccount account) {
-        return with(account, List.of());
+        return including(List.of(), account);
     }
 
     /** @return the balance after the rows are added, null if none was confirmed yet */
     BigDecimal expected(BankAccount account, LocalDate day, List<StatementRow> added) {
-        return with(account, added).on(day);
+        return including(added, account).on(day);
     }
 
-    void save(StatementImport statementImport, LocalDate day, BigDecimal balance) {
-        balances.save(new ConfirmedBalance(statementImport, day, balance));
+    void save(StatementImport statementImport, LocalDate day, boolean dayOver, BigDecimal balance) {
+        confirmedBalanceRepository.save(new ConfirmedBalance(statementImport, day, dayOver, balance));
     }
 
     static void validate(BigDecimal balance) {
         if (balance == null) {
             throw new InvalidStatementException("Type in the balance of the account");
         }
-        if (balance.precision() - balance.scale() > MOST_DIGITS || balance.stripTrailingZeros().scale() > MOST_DECIMALS) {
+        // as long, because the exponent of a number can be close to the limit of an int
+        if ((long) balance.precision() - balance.scale() > MOST_DIGITS || balance.stripTrailingZeros().scale() > MOST_DECIMALS) {
             throw new InvalidStatementException("The balance is not valid");
         }
     }
 
-    private AccountBalances with(BankAccount account, List<StatementRow> added) {
-        List<Confirmed> confirmed = balances.findByAccount(account).stream()
-                .map(given -> new Confirmed(given.getDay(), given.getStatementImport().getId(), given.getBalance())).toList();
+    private AccountBalances including(List<StatementRow> added, BankAccount account) {
+        List<Confirmed> confirmed = confirmedBalanceRepository.findByAccount(account).stream()
+                .map(given -> new Confirmed(given.getDay(), given.isDayOver(), given.getStatementImport().getId(), given.getBalance())).toList();
         Stream<Movement> saved = transactions.findByAccount(account).stream()
                 .map(row -> new Movement(row.getCompletedAt().toLocalDate(), row.getStatementImport().getId(),
                         row.getAmount().subtract(row.getFee())));
