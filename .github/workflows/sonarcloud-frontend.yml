@@ -44,7 +44,7 @@ jobs:
 
       # Project key, organization, sources and exclusions live in portfolio-frontend/sonar-project.properties
       - name: SonarCloud scan
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v9
         with:
           projectBaseDir: portfolio-frontend
         env:
