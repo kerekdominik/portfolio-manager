@@ -18,3 +18,6 @@ create table holding_snapshot (
 );
 
 create index ix_holding_snapshot_user_day on holding_snapshot (user_id, snapshot_day);
+
+-- A stock quote can be older than the day it was looked up (price_date): before the close, at weekends.
+alter table asset_price add column trading_day date;

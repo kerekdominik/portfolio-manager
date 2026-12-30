@@ -75,7 +75,7 @@ public class HoldingSnapshotJob {
         if (price.getPrice() != null) {
             snapshot.setPrice(BigDecimal.valueOf(price.getPrice()));
             snapshot.setPriceCurrency(PRICE_CURRENCY);
-            snapshot.setPriceDate(price.getPriceDate());
+            snapshot.setPriceDate(price.pricedOn());
         }
         snapshots.save(snapshot);
     }

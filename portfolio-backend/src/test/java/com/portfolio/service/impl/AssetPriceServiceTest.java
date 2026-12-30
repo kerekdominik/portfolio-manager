@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
+import com.portfolio.dto.external.api.stock.StockQuote;
 import com.portfolio.entity.AssetPrice;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.RateLimitException;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.io.IOException;
 import java.time.Clock;
@@ -30,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,13 +74,14 @@ class AssetPriceServiceTest {
     void quotesAStockAtMostOnceADay() throws Exception {
         stored("AAPL", 200.0, TODAY);
         stored("MSFT", 400.0, YESTERDAY);
-        when(stocks.getCurrentStockPriceInUSD("MSFT")).thenReturn(410.0);
+        when(stocks.getCurrentStockPriceInUSD("MSFT")).thenReturn(new StockQuote(410.0, YESTERDAY));
 
         Map<String, AssetPrice> prices = service.prices(STOCK, List.of("AAPL", "MSFT"));
 
         assertEquals(200.0, prices.get("AAPL").getPrice());
         assertEquals(410.0, prices.get("MSFT").getPrice());
         assertEquals(TODAY, prices.get("MSFT").getPriceDate());
+        assertEquals(YESTERDAY, prices.get("MSFT").pricedOn(), "before the close the quote is yesterday's");
         verify(stocks, never()).getCurrentStockPriceInUSD("AAPL");
     }
 
@@ -85,13 +89,25 @@ class AssetPriceServiceTest {
     void keepsTheLastPriceOfAStockThatFailsAndGoesOnWithTheRest() throws Exception {
         stored("AAPL", 200.0, YESTERDAY);
         when(stocks.getCurrentStockPriceInUSD("AAPL")).thenThrow(new IOException("boom"));
-        when(stocks.getCurrentStockPriceInUSD("MSFT")).thenReturn(410.0);
+        when(stocks.getCurrentStockPriceInUSD("MSFT")).thenReturn(new StockQuote(410.0, YESTERDAY));
 
         Map<String, AssetPrice> prices = service.prices(STOCK, List.of("AAPL", "MSFT"));
 
         assertEquals(200.0, prices.get("AAPL").getPrice());
         assertEquals(YESTERDAY, prices.get("AAPL").getPriceDate());
         assertEquals(TODAY, prices.get("AAPL").getCheckedOn(), "a failed symbol is not asked again today");
+        assertEquals(410.0, prices.get("MSFT").getPrice());
+    }
+
+    @Test
+    void aPriceThatCannotBeStoredDoesNotStopTheRest() throws Exception {
+        when(stocks.getCurrentStockPriceInUSD(anyString())).thenReturn(new StockQuote(410.0, YESTERDAY));
+        when(repository.save(argThat(row -> row != null && row.getExternalId().equals("AAPL"))))
+                .thenThrow(new DataIntegrityViolationException("boom"));
+
+        Map<String, AssetPrice> prices = service.prices(STOCK, List.of("AAPL", "MSFT"));
+
+        assertEquals(410.0, prices.get("AAPL").getPrice());
         assertEquals(410.0, prices.get("MSFT").getPrice());
     }
 

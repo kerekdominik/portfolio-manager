@@ -1,6 +1,7 @@
 package com.portfolio;
 
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
+import com.portfolio.dto.external.api.stock.StockQuote;
 import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.PortfolioAsset;
@@ -54,6 +55,7 @@ import static org.mockito.Mockito.when;
 @ActiveProfiles("test")
 class HoldingSnapshotJobTest {
 
+    private static final LocalDate FRIDAY = LocalDate.of(2027, 1, 8);
     private static final LocalDate MONDAY = LocalDate.of(2027, 1, 11);
     private static final LocalDate TUESDAY = MONDAY.plusDays(1);
 
@@ -127,7 +129,7 @@ class HoldingSnapshotJobTest {
 
     @Test
     void everyHoldingOfEveryUserIsSavedAndASharedStockIsAskedForOnce() throws Exception {
-        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(231.07);
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(new StockQuote(231.07, FRIDAY));
         User anna = user();
         User bela = user();
         PortfolioAsset annas = holding(anna, apple(), 0.1);
@@ -142,7 +144,7 @@ class HoldingSnapshotJobTest {
         assertAmount("0.1", saved.getQuantity());
         assertAmount("231.07", saved.getPrice());
         assertEquals("USD", saved.getPriceCurrency());
-        assertEquals(MONDAY, saved.getPriceDate());
+        assertEquals(FRIDAY, saved.getPriceDate(), "the day it was traded, not the day it was looked up");
         assertAmount("3", savedDays(belas).get(0).getQuantity());
         assertEquals(2, snapshots.count());
         verify(stocks, times(1)).getCurrentStockPriceInUSD("AAPL");
@@ -150,7 +152,7 @@ class HoldingSnapshotJobTest {
 
     @Test
     void runningTwiceOnOneDayLeavesOneRowWithTheLatestState() throws Exception {
-        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(231.07);
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(new StockQuote(231.07, FRIDAY));
         PortfolioAsset apples = holding(user(), apple(), 1);
 
         job.run();
@@ -169,7 +171,7 @@ class HoldingSnapshotJobTest {
 
     @Test
     void withoutANewPriceTheLastKnownOneIsSavedWithItsOwnDate() throws Exception {
-        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(231.07)
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(new StockQuote(231.07, FRIDAY))
                 .thenThrow(new RateLimitException("25 a day"));
         PortfolioAsset apples = holding(user(), apple(), 1);
         job.run();
@@ -179,7 +181,7 @@ class HoldingSnapshotJobTest {
 
         HoldingSnapshot tuesday = savedDays(apples).stream().filter(row -> row.getDay().equals(TUESDAY)).findFirst().orElseThrow();
         assertAmount("231.07", tuesday.getPrice());
-        assertEquals(MONDAY, tuesday.getPriceDate());
+        assertEquals(FRIDAY, tuesday.getPriceDate());
     }
 
     @Test
@@ -198,7 +200,7 @@ class HoldingSnapshotJobTest {
 
     @Test
     void aHoldingThatCannotBeSavedDoesNotStopTheRest() throws Exception {
-        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(231.07);
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(new StockQuote(231.07, FRIDAY));
         PortfolioAsset tooMany = holding(user(), apple(), 1e30);
         PortfolioAsset apples = holding(user(), apple(), 1);
 
@@ -221,11 +223,12 @@ class HoldingSnapshotJobTest {
         assertEquals(0, savedDays(broken).size(), "a price that may exist must not be saved as missing");
         assertAmount("0.12345678", savedDays(coins).get(0).getQuantity());
         assertAmount("0.00000823", savedDays(coins).get(0).getPrice());
+        assertEquals(MONDAY, savedDays(coins).get(0).getPriceDate());
     }
 
     @Test
     void deletingAHoldingKeepsItsSavedDays() throws Exception {
-        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(231.07);
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenReturn(new StockQuote(231.07, FRIDAY));
         PortfolioAsset apples = holding(user(), apple(), 1);
         job.run();
 

@@ -88,7 +88,8 @@ class AdminApiTest {
     }
 
     private HoldingSnapshot saveSnapshot(Account account) {
-        HoldingSnapshot snapshot = new HoldingSnapshot(account.id(), LocalDate.of(2027, 1, 11));
+        long deletedHolding = account.id(); // any number does, no such holding has to exist
+        HoldingSnapshot snapshot = new HoldingSnapshot(deletedHolding, LocalDate.of(2027, 1, 11));
         snapshot.setUser(users.findById(account.id()).orElseThrow());
         snapshot.setAsset(stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")));
         snapshot.setQuantity(BigDecimal.ONE);

@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.external.api.stock.StockQuote;
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.RateLimitException;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -137,9 +139,9 @@ class ExternalStockServiceImplTest {
 
     @Test
     void getCurrentStockPriceInUSD_parsesGlobalQuote() throws Exception {
-        givenResponse(200, "{\"Global Quote\":{\"01. symbol\":\"AAPL\",\"05. price\":\"189.9800\"}}");
+        givenResponse(200, "{\"Global Quote\":{\"01. symbol\":\"AAPL\",\"05. price\":\"189.9800\",\"07. latest trading day\":\"2026-03-09\"}}");
 
-        assertEquals(189.98, service.getCurrentStockPriceInUSD("AAPL"));
+        assertEquals(new StockQuote(189.98, LocalDate.of(2026, 3, 9)), service.getCurrentStockPriceInUSD("AAPL"));
         assertEquals("https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=AAPL&apikey=test-key", sentUrl());
     }
 
@@ -147,7 +149,7 @@ class ExternalStockServiceImplTest {
     void getCurrentStockPriceInUSD_encodesSymbol() throws Exception {
         givenResponse(200, "{\"Global Quote\":{\"05. price\":\"10.0\"}}");
 
-        service.getCurrentStockPriceInUSD("BRK.B&x=1");
+        assertNull(service.getCurrentStockPriceInUSD("BRK.B&x=1").tradingDay(), "the answer has no trading day");
 
         assertEquals("https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=BRK.B%26x%3D1&apikey=test-key", sentUrl());
     }
