@@ -13,7 +13,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - One screen answers for any period: how much came in, went out, was saved and was invested.
 - Tracked net worth, and how much it grew in the selected period, in a currency the user picks.
 - A month of statements is uploaded and categorised in a few minutes, and less each month, because corrections are remembered.
-- The figures can be trusted: every import is checked against the balances in the statement.
+- The figures can be trusted: every import is checked against the balances in the statement, or against the one the user confirms where the file has none.
 
 ## Not in scope
 
@@ -24,6 +24,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Budgets and savings goals | Separate feature, better designed once real data is in |
 | Banks other than OTP and Revolut | One more parser later |
 | Broker statements | #187 |
+| Sharing the joint view with a second user | Needs permissions between users; it belongs to the user who uploads it |
 | Loans, property, physical cash, accounts typed in by hand | The screen says they are not included |
 
 ## Approaches
@@ -36,7 +37,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 ## User stories
 
-1. As a user, I upload an OTP or Revolut CSV and see what will be saved before anything is saved.
+1. As a user, I upload an OTP Excel file or a Revolut CSV and see what will be saved before anything is saved.
 2. As a user, I upload overlapping files without counting anything twice.
 3. As a user, I correct a category once, and the same shop is right next time.
 4. As a user with several currencies, I pick one main currency and see everything in it.
@@ -44,6 +45,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 6. As a user, I see on a Sankey where this month's money went.
 7. As a user, I see my recurring payments and which of them got more expensive.
 8. As a user, I can undo an import, or delete an account with all its transactions.
+9. As a user with a joint account, I see its spending in a view of its own, and who paid in how much.
 
 ## Requirements
 
@@ -61,9 +63,14 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 **Import**
 
 - [ ] The bank is recognised from the header. An unknown file is refused with a reason and nothing is saved.
+- [ ] A Revolut file names neither its account nor its owner, and a joint one looks like a personal one. The user picks the account at upload; if the balances do not continue those already saved for it, the preview warns that it may be the wrong one.
+- [ ] Current and Savings in one Revolut file are two accounts, each with its own balance.
+- [ ] OTP gives the period and the filter above the table. If the filter holds more than the dates, the preview warns that rows may be missing.
+- [ ] An Excel file is read with a limit on its unpacked size, and formulas and links in it are ignored.
 - [ ] The preview shows each row as new, already saved, skipped, or needing a category.
 - [ ] Only completed Revolut rows are saved. Pending and reverted ones are counted as skipped.
 - [ ] Balance check: where the file has a running balance, each row must lead to the next. If not, the preview says where it breaks and saving needs a confirmation.
+- [ ] OTP has no balances. The user types in the current one at the first import, and the others are worked out from the rows. Later imports show the expected balance to confirm or correct; a correction is kept as a visible difference, not as income or spending.
 - [ ] Uploading the same file again saves nothing. Two real purchases with identical data in one file are both kept.
 - [ ] An import can be undone, which removes exactly the rows it added.
 - [ ] The file itself is never stored or logged.
@@ -74,7 +81,8 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Defaults, shown in both languages: salary, other income, housing and utilities, groceries, eating out, transport, shopping, subscriptions, health, other, investing, own transfer. Users can add their own.
 - [ ] Each category is income, spending, investing or transfer; spending is also fixed or flexible.
 - [ ] Correcting a row offers to apply it to all rows of the same shop or the same partner, past and future.
-- [ ] Currency exchanges are own transfers. So is a pair of equal and opposite amounts on two own accounts within three days; the preview shows the pair and lets the user undo it.
+- [ ] Currency exchanges are own transfers. So are two opposite rows on own accounts: at Revolut with the same start time, also when the currencies and so the amounts differ; between banks with equal amounts within three days. The preview shows the pair and lets the user undo it.
+- [ ] OTP shows a Revolut top-up as a card payment to Revolut. It is an own transfer, also when no matching row is found, unless it pairs with a row on a joint account.
 - [ ] An own transfer to an account that is not in the app is not spending. It is listed as moved out of tracking.
 - [ ] Incoming money can be given a spending category, for example when a friend pays back half of a dinner, and then reduces it.
 - [ ] For an investing transfer the user says which investment account it went to.
@@ -90,6 +98,13 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Period: month, quarter, year or custom. Filter by account.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
+
+**Joint account**
+
+- [ ] An account can be marked as joint. It then has its own Cash flow view and is left out of all personal figures, net worth and runway included.
+- [ ] In the personal view, money moved to it is spending in the category Joint account; money moved back reduces that category.
+- [ ] The joint view has the Cash flow screen without invested, runway and net worth, and adds how much the user and others paid in.
+- [ ] A payment in counts as the user's own when it pairs with a row on one of their accounts, or when it is a top-up they mark as theirs. All others are shown together as other contributions, without a name.
 
 **Net worth**
 
@@ -125,7 +140,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Saved | Money in − money out |
 | Savings rate | Saved ÷ money in; not shown without income |
 | Invested | Investing categories, money taken back deducted. Part of what was saved, not of spending |
-| Cash runway | Cash, so bank accounts only, ÷ average money out of the last six full months, or fewer if there are fewer |
+| Cash runway | Cash, so personal bank accounts only, ÷ average money out of the last six full months, or fewer if there are fewer |
 | Tracked net worth | Cash + broker cash + money on the way + portfolio, less what is not in the bank statement yet |
 | Net worth gained | Tracked net worth at the end − at the start of the period − newly tracked + moved out of tracking |
 
@@ -148,14 +163,15 @@ Flyway migrations, amounts as `numeric`, not floating point.
 |---|---|
 | `exchange_rate` | day, currency, rate to the euro |
 | `users.main_currency` | default HUF |
-| `bank_account` | user, bank, currency, a name given by the user, keyed hash of the account number |
+| `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
+| `balance_check` | account, day, balance given by the user, difference to the expected one |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, other), shop, keyed hash of the partner, balance after, category, fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, other), start time, shop, keyed hash of the partner, balance after (Revolut), category, OTP's own id or a fingerprint |
 | `category`, `category_rule` | per user; a rule is for a shop name or for a partner hash |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
 | `manual_sale` | holding, date, quantity, price |
 
-- **Fingerprint:** a keyed hash of the row's own data plus its number among identical rows in the file, unique per account. Revolut exports have no transaction id.
+- **Finding duplicates:** OTP gives every row a unique id. Revolut has none, so there it is a fingerprint: a keyed hash of the row's own data plus its number among identical rows in the file, unique per account.
 - **Deleting a user** in the admin app must delete all of this too; today it knows only the existing tables.
 
 ## API
@@ -191,14 +207,22 @@ Uploads stay under 1 MB, the current default of both nginx and Spring. A larger 
 - By the third month at least 90% of the rows get their category without help.
 - The Cash flow screen is what gets opened instead of a manual sum. If it is not used after two months, stop before P1.
 
-## Open questions
+## The files
 
-| Question | Who | Blocks |
+Checked on 2026-12-30 with real exports, which stay outside the repository.
+
+| | OTP | Revolut |
 |---|---|---|
-| Sample of each export. The Revolut columns are known only from third-party tools (`Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance`); for OTP there is no reliable description | owner | the parsers |
-| Is the Revolut fee included in the amount? | sample | the parsers |
-| Does OTP also offer XML? It would be more stable than its CSV | owner | no |
-| Do the exports tell card payments and transfers apart? Dropping personal data depends on it | sample | the parsers |
+| Format | Excel, one sheet, table below a block with account, period and filter | CSV, UTF-8, one file per currency |
+| Columns | `Számlaszám, Ellenoldali számlaszám, Ellenoldali név, Forgalom típusa, Közlemény, Tranzakció kategória, Banki azonosító, Tranzakció időpontja, Könyvelés dátuma, Összeg, Devizanem` | `Type, Product, Started Date, Completed Date, Description, Amount, Fee, Currency, State, Balance` |
+| Order | newest first | oldest first |
+| Row id | `Banki azonosító` | none |
+| Balance | none | after each completed row, per product |
+| Fee | a row of its own | not included in the amount: balance = previous + amount − fee |
+| Card payments | type `VÁSÁRLÁS KÁRTYÁVAL`, shop in `Ellenoldali név`, card number in `Közlemény` | type `Card Payment`, shop in `Description` |
+| Transfers | names, account numbers and free text | name in `Description` |
+
+Only HUF was seen from OTP. Its accounts in other currencies need another look before they are supported.
 
 ## Delivery
 
@@ -208,7 +232,7 @@ One PR each, each leaving the app working:
 2. Sales and corrections of manual holdings. Needs no sample files either.
 3. Accounts, Revolut and OTP parsers, preview, save, undo.
 4. Categories, rules, own transfers.
-5. Cash flow screen and the payments of a category.
+5. Cash flow screen and the payments of a category, then the same for a joint account.
 6. Net worth, with Manual cash.
 7. P1.
 
