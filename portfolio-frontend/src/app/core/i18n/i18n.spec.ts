@@ -2,8 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { en } from './en';
 import { hu } from './hu';
 import { LanguageDateAdapter } from './calendar';
-import { day, money, num, showCurrency } from './i18n.pipes';
-import { fromServer, preferredLanguage, setLanguage, t } from './i18n';
+import { amount, day, money, num, showCurrency } from './i18n.pipes';
+import { addTexts, fromServer, Key, preferredLanguage, setLanguage, t } from './i18n';
 
 // Angular separates thousands and currency signs with a no-break space in Hungarian
 const plain = (text: string) => text.replace(/\s/g, ' ');
@@ -97,5 +97,23 @@ describe('i18n', () => {
     expect(plain(adapter.format(new Date(2026, 11, 29), {year: 'numeric', month: 'numeric', day: 'numeric'})))
       .toBe('2026. 12. 29.');
     expect(adapter.getFirstDayOfWeek()).toBe(1);
+  });
+
+  it('shows an amount in its own currency, whatever the main currency is', () => {
+    showCurrency('EUR', 0.9);
+    expect(plain(amount(-1234.5, 'HUF'))).toBe('-Ft 1,234.50');
+    expect(plain(amount(5, 'GBP'))).toBe('£5.00');
+    setLanguage('hu');
+    expect(plain(amount(-1234.5, 'HUF'))).toBe('-1 234,50 Ft');
+  });
+
+  it('takes the texts of a screen that is loaded later', () => {
+    addTexts({en: {later: 'Later {n}'}, hu: {later: 'Később {n}'}}, {'Too late': 'Túl késő'}, [[/^Row (\d+) is late$/, 'A(z) $1. sor késik']]);
+
+    expect(t('later' as Key, {n: 1})).toBe('Later 1');
+    setLanguage('hu');
+    expect(t('later' as Key, {n: 1})).toBe('Később 1');
+    expect(fromServer('Too late')).toBe('Túl késő');
+    expect(fromServer('Row 3 is late')).toBe('A(z) 3. sor késik');
   });
 });

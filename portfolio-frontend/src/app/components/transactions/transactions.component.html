@@ -1,0 +1,60 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'transactions.title' | t }}</h1>
+    <a class="button primary" routerLink="/transactions/upload">{{ 'transactions.upload' | t }}</a>
+  </div>
+
+  @if (accounts.length) {
+    <label class="field">{{ 'transactions.account' | t }}
+      <select #chosen (change)="choose(chosen.value)">
+        <option value="" [selected]="account === null">{{ 'transactions.allAccounts' | t }}</option>
+        @for (option of accounts; track option.id) {
+          <option [value]="option.id" [selected]="account === option.id">
+            {{ option.name }} ({{ option.currency }}@if (option.joint) {, {{ 'transactions.joint' | t }}})
+          </option>
+        }
+      </select>
+    </label>
+  }
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'transactions.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'transactions.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('empty') {
+      <section class="card status empty">
+        <p>{{ (account === null ? 'transactions.empty' : 'transactions.emptyAccount') | t }}</p>
+      </section>
+    }
+    @case ('ready') {
+      <ul class="card list">
+        @for (transaction of transactions; track transaction.id) {
+          <li class="transaction">
+            <span class="who">
+              <b>{{ label(transaction) }}</b>
+              <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+            </span>
+            <span class="numbers">
+              <b>{{ transaction.amount | amount:transaction.currency }}</b>
+              @if (transaction.fee) {
+                <small>{{ 'transactions.fee' | t:{amount: (transaction.fee | amount:transaction.currency)} }}</small>
+              }
+            </span>
+          </li>
+        }
+      </ul>
+      @if (moreFailed) {
+        <p class="failure" role="alert">{{ 'transactions.moreFailed' | t }}</p>
+      }
+      @if (more) {
+        <button type="button" class="more" [disabled]="loadingMore" (click)="loadMore()">{{ 'transactions.more' | t }}</button>
+      }
+    }
+  }
+</main>

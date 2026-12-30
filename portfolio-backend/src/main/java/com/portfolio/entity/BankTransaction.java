@@ -1,0 +1,65 @@
+package com.portfolio.entity;
+
+import com.portfolio.entity.enums.TransactionKind;
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/** A completed row of a statement, without names of people, account numbers or messages. */
+@Entity
+@Getter
+@Setter
+@NoArgsConstructor
+@Table(name = "bank_transaction",
+        uniqueConstraints = @UniqueConstraint(name = "uk_bank_transaction", columnNames = {"account_id", "fingerprint"}))
+public class BankTransaction {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "account_id")
+    private BankAccount account;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "import_id")
+    private StatementImport statementImport;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private TransactionKind kind;
+
+    /** Bank time, as written in the statement. */
+    @Column(nullable = false)
+    private LocalDateTime startedAt;
+    @Column(nullable = false)
+    private LocalDateTime completedAt;
+
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal amount;
+    /** Comes on top of the amount: balance = previous balance + amount - fee. */
+    @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal fee;
+    @Column(precision = 19, scale = 4)
+    private BigDecimal balanceAfter;
+
+    /** Card payments only. */
+    private String shop;
+    /** Transfers only: a keyed hash, so that transfers of the same partner can be recognised without the name. */
+    @Column(length = 64)
+    private String partnerHash;
+
+    /** Recognises the row when it is uploaded again. */
+    @Column(nullable = false, length = 64)
+    private String fingerprint;
+
+    public BankTransaction(StatementImport statementImport, String fingerprint) {
+        this.account = statementImport.getAccount();
+        this.statementImport = statementImport;
+        this.fingerprint = fingerprint;
+    }
+}

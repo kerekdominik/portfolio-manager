@@ -10,10 +10,13 @@ import com.portfolio.exception.ConflictException;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.AdminUserMapper;
 import com.portfolio.repository.AssetPriceRepository;
+import com.portfolio.repository.BankAccountRepository;
+import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.repository.WatchlistItemRepository;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,9 @@ public class AdminService {
     private final WatchlistItemRepository watchlistItemRepository;
     private final AssetPriceRepository assetPriceRepository;
     private final HoldingSnapshotRepository holdingSnapshotRepository;
+    private final BankAccountRepository bankAccountRepository;
+    private final BankTransactionRepository bankTransactionRepository;
+    private final StatementImportRepository statementImportRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminUserMapper mapper;
 
@@ -87,6 +93,9 @@ public class AdminService {
     public void delete(long id) {
         User user = changeable(id);
         holdingSnapshotRepository.deleteByUser(user);
+        bankTransactionRepository.deleteByUser(user);
+        statementImportRepository.deleteByUser(user);
+        bankAccountRepository.deleteByUser(user);
         portfolioRepository.findByUser(user).ifPresent(portfolio -> {
             portfolioAssetRepository.deleteAll(portfolioAssetRepository.findByPortfolio(portfolio));
             portfolioRepository.delete(portfolio);

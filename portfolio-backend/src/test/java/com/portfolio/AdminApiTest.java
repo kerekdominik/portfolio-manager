@@ -2,11 +2,19 @@ package com.portfolio;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
+import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.Role;
+import com.portfolio.entity.enums.TransactionKind;
+import com.portfolio.repository.BankAccountRepository;
+import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.StockRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
@@ -23,7 +31,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,6 +59,12 @@ class AdminApiTest {
     private HoldingSnapshotRepository snapshots;
     @Autowired
     private StockRepository stockRepository;
+    @Autowired
+    private BankAccountRepository bankAccounts;
+    @Autowired
+    private StatementImportRepository imports;
+    @Autowired
+    private BankTransactionRepository transactions;
 
     @MockitoBean
     private ExternalCryptoService cryptos;
@@ -94,6 +110,20 @@ class AdminApiTest {
         snapshot.setAsset(stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")));
         snapshot.setQuantity(BigDecimal.ONE);
         return snapshots.save(snapshot);
+    }
+
+    private BankTransaction saveTransaction(Account account) {
+        BankAccount bankAccount = bankAccounts.save(
+                new BankAccount(users.findById(account.id()).orElseThrow(), Bank.REVOLUT, "HUF", "Everyday", false));
+        LocalDateTime time = LocalDateTime.of(2026, 12, 1, 8, 0);
+        StatementImport statement = imports.save(new StatementImport(bankAccount, Instant.EPOCH, time.toLocalDate(), time.toLocalDate(), 1));
+        BankTransaction transaction = new BankTransaction(statement, "fingerprint");
+        transaction.setKind(TransactionKind.TRANSFER);
+        transaction.setStartedAt(time);
+        transaction.setCompletedAt(time);
+        transaction.setAmount(BigDecimal.TEN);
+        transaction.setFee(BigDecimal.ZERO);
+        return transactions.save(transaction);
     }
 
     private int login(String email, String password) throws Exception {
@@ -179,12 +209,19 @@ class AdminApiTest {
         Account user = signUp();
         assertEquals(200, send("POST", "/api/groups", "{\"name\":\"Tech\"}", user.token()).statusCode());
         saveSnapshot(user);
-        HoldingSnapshot ofSomeoneElse = saveSnapshot(signUp());
+        saveTransaction(user);
+        Account someoneElse = signUp();
+        HoldingSnapshot ofSomeoneElse = saveSnapshot(someoneElse);
+        BankTransaction transactionOfSomeoneElse = saveTransaction(someoneElse);
 
         assertEquals(204, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
 
         assertTrue(users.findById(user.id()).isEmpty());
         assertEquals(List.of(ofSomeoneElse.getId()), snapshots.findAll().stream().map(HoldingSnapshot::getId).toList());
+        assertEquals(List.of(transactionOfSomeoneElse.getId()),
+                transactions.findAll().stream().map(BankTransaction::getId).toList());
+        assertEquals(1, bankAccounts.count());
+        assertEquals(1, imports.count());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
     }
 

@@ -2,6 +2,7 @@ package com.portfolio.controller;
 
 import com.portfolio.exception.ConflictException;
 import com.portfolio.exception.ExternalApiException;
+import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.exception.NotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.Map;
@@ -38,6 +40,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return error(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    @ExceptionHandler(InvalidStatementException.class)
+    public ResponseEntity<Object> invalidStatement(InvalidStatementException e) {
+        return error(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
     @ExceptionHandler(ExternalApiException.class)
     public ResponseEntity<Object> providerFailed(ExternalApiException e) {
         log.warn("A price provider failed", e);
@@ -51,6 +58,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(DefaultMessageSourceResolvable::getDefaultMessage)
                 .sorted()
                 .collect(Collectors.joining(". ")));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e, HttpHeaders headers,
+                                                                          HttpStatusCode status, WebRequest request) {
+        return error(status, "The file is larger than 1 MB");
     }
 
     /** Everything Spring itself refuses, such as unreadable JSON, and {@code ResponseStatusException}. */

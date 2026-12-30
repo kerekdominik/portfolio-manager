@@ -1,0 +1,197 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { UploadComponent } from './upload.component';
+
+describe('UploadComponent', () => {
+  let fixture: ComponentFixture<UploadComponent>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false};
+  const euros = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Euros', joint: false};
+  const row = (text: string, status = 'NEW') => ({day: '2026-12-02', text, amount: -900, fee: 0, status});
+  const current = (accountId: number | null, ...rows: object[]) => ({product: 'Current', currency: 'HUF', accountId, rows});
+  const savings = {product: 'Savings', currency: 'HUF', accountId: null, rows: [row('To pocket')]};
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [UploadComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+    }).compileComponents();
+    fixture = TestBed.createComponent(UploadComponent);
+    http = TestBed.inject(HttpTestingController);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+  });
+
+  afterEach(() => http.verify());
+
+  const text = (selector = 'main') => page.querySelector(selector)!.textContent!.replace(/\s+/g, ' ').trim();
+  const save = () => page.querySelector<HTMLButtonElement>('.save')!;
+
+  function choose(file = new File(['x'], 'statement.csv')) {
+    http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros]));
+    fixture.detectChanges();
+    const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
+    const files = new DataTransfer();
+    files.items.add(file);
+    input.files = files.files;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function preview(...sections: object[]): TestRequest {
+    const request = http.expectOne('/api/statements/preview');
+    request.flush({sections});
+    fixture.detectChanges();
+    return request;
+  }
+
+  function pick(value: string, section = 0) {
+    const select = page.querySelectorAll('select')[section];
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function type(selector: string, value: string) {
+    const input = page.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  const choices = async (request: TestRequest) => JSON.parse(await (request.request.body.get('choices') as Blob).text());
+
+  it('shows every row with what will happen to it', () => {
+    choose();
+    preview(current(1, row('Bean Cafe'), row('Old Shop', 'SAVED'), row('Slow Shop', 'SKIPPED')));
+
+    expect(text()).toContain('1 new · 1 already saved · 1 skipped');
+    const rows = Array.from(page.querySelectorAll('tbody tr'), r => r.textContent!.replace(/\s+/g, ' '));
+    expect(rows[0]).toContain('Bean Cafe');
+    expect(rows[0]).toContain('-Ft 900.00');
+    expect(rows[0]).toContain('New');
+    expect(rows[1]).toContain('Already saved');
+    expect(rows[2]).toContain('Skipped');
+  });
+
+  it('offers only accounts in the currency of the statement', () => {
+    choose();
+    preview(current(null, row('Bean Cafe')));
+
+    const options = Array.from(page.querySelectorAll('option'), option => option.textContent!.trim());
+    expect(options).toContain('Everyday');
+    expect(options).not.toContain('Euros');
+  });
+
+  it('compares the rows again with a chosen account', async () => {
+    choose();
+    preview(current(null, row('Bean Cafe')));
+    expect(save().disabled).toBeTrue();
+
+    pick('1');
+    const again = preview(current(1, row('Bean Cafe', 'SAVED')));
+
+    expect(await choices(again)).toEqual([{product: 'Current', currency: 'HUF', accountId: 1}]);
+    expect(text()).toContain('1 already saved');
+  });
+
+  it('saves to new accounts once each part has one', async () => {
+    choose();
+    preview(current(null, row('Bean Cafe')), savings);
+
+    pick('new', 0);
+    preview(current(null, row('Bean Cafe')), savings);
+    type('.name', 'Ours');
+    page.querySelector<HTMLInputElement>('.joint')!.click();
+    expect(save().disabled).toBeTrue();
+    pick('1', 1);
+    preview(current(null, row('Bean Cafe')), {...savings, accountId: 1});
+    expect(save().disabled).toBeFalse();
+
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await choices(request)).toEqual([
+      {product: 'Current', currency: 'HUF', newName: 'Ours', joint: true},
+      {product: 'Savings', currency: 'HUF', accountId: 1}
+    ]);
+    request.flush({saved: 2});
+    fixture.detectChanges();
+
+    expect(text('.done')).toContain('2 transactions were saved');
+    expect(page.querySelector('.done a')!.getAttribute('href')).toBe('/transactions');
+  });
+
+  it('does not take one account for two parts', () => {
+    choose();
+    preview(current(1, row('Bean Cafe')), {...savings, accountId: 1});
+
+    expect(save().disabled).toBeTrue();
+    expect(text()).toContain('different account');
+  });
+
+  it('shows why a file was refused, and takes another one', () => {
+    choose();
+    http.expectOne('/api/statements/preview').flush({error: 'The statement has no transactions'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+    expect(text('[role="alert"]')).toContain('has no transactions');
+
+    choose();
+    preview(current(1, row('Bean Cafe')));
+
+    expect(page.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('explains the size limit without sending the file', () => {
+    choose(new File([new Uint8Array(1_000_001)], 'large.csv'));
+
+    expect(text('[role="alert"]')).toContain('larger than 1 MB');
+  });
+
+  it('explains the size limit when a proxy refuses the file', () => {
+    choose();
+    http.expectOne('/api/statements/preview').flush('<html></html>', {status: 413, statusText: 'Too Large'});
+    fixture.detectChanges();
+
+    expect(text('[role="alert"]')).toContain('larger than 1 MB');
+  });
+
+  it('keeps the review when saving fails', () => {
+    spyOn(console, 'error');
+    choose();
+    preview(current(1, row('Bean Cafe')));
+
+    save().click();
+    http.expectOne('/api/statements').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    expect(text('[role="alert"]')).toContain('could not be saved');
+    expect(save().disabled).toBeFalse();
+  });
+
+  it('shows the first rows of a long statement and the rest on request', () => {
+    choose();
+    preview(current(1, ...Array.from({length: 250}, (_, i) => row(`Shop ${i}`))));
+    expect(page.querySelectorAll('tbody tr')).toHaveSize(200);
+
+    page.querySelector<HTMLButtonElement>('.all')!.click();
+    fixture.detectChanges();
+
+    expect(page.querySelectorAll('tbody tr')).toHaveSize(250);
+  });
+
+  it('offers a retry when the accounts cannot be loaded', () => {
+    spyOn(console, 'error');
+    http.expectOne('/api/bank-accounts').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    page.querySelector<HTMLButtonElement>('.error button')!.click();
+    http.expectOne('/api/bank-accounts').flush([]);
+    fixture.detectChanges();
+
+    expect(page.querySelector('input[type=file]')).not.toBeNull();
+  });
+});

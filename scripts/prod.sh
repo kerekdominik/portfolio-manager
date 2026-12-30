@@ -29,6 +29,12 @@ ENV
     echo "Created $dir/.env"
 fi
 
+# added after the first releases, so an existing .env may not have it
+if ! grep -q '^STATEMENT_HASH_KEY=.' "$dir/.env"; then
+    printf '\nSTATEMENT_HASH_KEY=%s\n' "$(openssl rand -hex 32)" >> "$dir/.env"
+    echo "Added STATEMENT_HASH_KEY to $dir/.env"
+fi
+
 compose() { docker compose --project-directory "$dir" -f "$dir/compose.yaml" "$@"; }
 
 # a new version may migrate the database, so keep a copy first

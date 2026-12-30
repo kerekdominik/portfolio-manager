@@ -29,6 +29,7 @@ export const en = {
   'nav.main': 'Main',
   'nav.overview': 'Overview',
   'nav.holdings': 'Holdings',
+  'nav.transactions': 'Transactions',
   'nav.profile': 'Profile',
 
   'login.email': 'E-mail',
