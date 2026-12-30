@@ -18,12 +18,12 @@ class BalanceCheckTest {
     private static StatementRow row(int day, String amount, String fee, String balance) {
         LocalDateTime time = LocalDateTime.of(2026, 12, day, 8, 0);
         return new StatementRow(TransactionKind.CARD, "Current", time, time, "Shop", new BigDecimal(amount),
-                new BigDecimal(fee), "HUF", true, balance == null ? null : new BigDecimal(balance));
+                new BigDecimal(fee), "HUF", true, balance == null ? null : new BigDecimal(balance), null, "Shop");
     }
 
     private static StatementRow pending() {
         return new StatementRow(TransactionKind.CARD, "Current", LocalDateTime.of(2026, 12, 1, 9, 0), null, "Shop",
-                new BigDecimal("-7"), BigDecimal.ZERO, "HUF", false, null);
+                new BigDecimal("-7"), BigDecimal.ZERO, "HUF", false, null, null, "Shop");
     }
 
     private static BankTransaction saved(String amount, String fee, String balance) {

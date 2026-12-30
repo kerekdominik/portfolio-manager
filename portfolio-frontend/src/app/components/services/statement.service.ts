@@ -3,8 +3,11 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+export type Bank = 'REVOLUT' | 'OTP';
+
 export interface BankAccount {
   id: number;
+  bank: Bank;
   currency: string;
   name: string;
   joint: boolean;
@@ -13,6 +16,8 @@ export interface BankAccount {
   /** the last balance of all pockets together, null if there are none */
   inPockets: number | null;
   pockets: Pocket[];
+  /** where the balance the user confirmed was not the expected one: neither income nor spending */
+  differences: { day: string; amount: number }[];
 }
 
 /** Money set aside inside an account. */
@@ -27,7 +32,7 @@ export interface Pocket {
 export interface Transaction {
   id: number;
   day: string;
-  kind: 'CARD' | 'TRANSFER' | 'EXCHANGE';
+  kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
   amount: number;
@@ -60,10 +65,23 @@ export interface StatementRow {
 
 /** The rows of one account, which has one currency. */
 export interface StatementSection {
+  bank: Bank;
   currency: string;
   /** the account the rows were compared with, null if none was chosen or recognised */
   accountId: number | null;
+  /** the day whose closing balance the user has to give, null if the statement has balances */
+  balanceDay: string | null;
+  /** the statement was exported after that day, otherwise the balance at the export is meant */
+  dayOver: boolean;
+  /** what that balance should be, null if it cannot be known */
+  expectedBalance: number | null;
   parts: StatementPart[];
+}
+
+export interface StatementPreview {
+  /** the file was filtered by more than its dates */
+  rowsMayBeMissing: boolean;
+  sections: StatementSection[];
 }
 
 /** Rows with a balance of their own: Current, or Savings for the pockets. */
@@ -93,6 +111,8 @@ export interface AccountChoice {
   accountId?: number;
   newName?: string;
   joint?: boolean;
+  /** only for a statement without balances */
+  balance?: number;
 }
 
 @Injectable({
@@ -117,10 +137,8 @@ export class StatementService {
   }
 
   /** Saves nothing. */
-  preview(file: File, choices: AccountChoice[]): Observable<StatementSection[]> {
-    return this.http.post<{ sections: StatementSection[] }>(`${this.url}/statements/preview`, form(file, choices)).pipe(
-      map(preview => preview.sections)
-    );
+  preview(file: File, choices: AccountChoice[]): Observable<StatementPreview> {
+    return this.http.post<StatementPreview>(`${this.url}/statements/preview`, form(file, choices));
   }
 
   /**

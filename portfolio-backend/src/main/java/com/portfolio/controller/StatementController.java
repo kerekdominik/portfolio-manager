@@ -56,7 +56,7 @@ public class StatementController {
 
     @PostMapping(path = "/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Save a statement", description = "Needs an account for the currency. Rows saved before are left out. "
-            + "Balances that do not add up have to be confirmed.")
+            + "Balances that do not add up have to be confirmed. An OTP statement has none, so its choice needs the balance.")
     public SavedStatementDto save(@RequestPart MultipartFile file, @RequestPart List<AccountChoiceDto> choices,
                                   @RequestParam(defaultValue = "false") boolean confirmed,
                                   @AuthenticationPrincipal User user) throws IOException {

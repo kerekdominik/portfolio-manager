@@ -21,6 +21,13 @@ _Avoid_: Vault, savings account
 **Shared pocket**:
 A pocket that others put money into and take it out of as well. The rest of its bank account stays the user's own.
 
+**Confirmed balance**:
+The balance the user gives for the last day of an OTP statement, because OTP writes none. The other balances of the account are worked out from it.
+
+**Balance difference**:
+How far a confirmed balance is from the expected one. It is neither income nor spending.
+_Avoid_: Correction
+
 **Joint account**:
 A bank account the user shares with someone else. It has its own view and is not part of any personal figure.
 _Avoid_: Shared account

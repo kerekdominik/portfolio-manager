@@ -40,6 +40,11 @@
               {{ 'accounts.inPockets' | t:{amount: (entry.account.inPockets | amount:entry.account.currency)} }}
             </p>
           }
+          @for (difference of entry.account.differences; track $index) {
+            <p class="hint difference">
+              {{ 'accounts.difference' | t:{date: (difference.day | day), amount: (difference.amount | amount:entry.account.currency)} }}
+            </p>
+          }
           @if (entry.account.pockets.length) {
             <h3>{{ 'accounts.pockets' | t }}</h3>
             <p class="hint">{{ 'accounts.pocketsHint' | t }}</p>

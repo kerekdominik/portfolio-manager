@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.InvalidStatementException;
 
@@ -28,7 +29,7 @@ final class RevolutParser {
     private RevolutParser() {
     }
 
-    static List<StatementRow> parse(byte[] file) {
+    static Statement parse(byte[] file) {
         List<List<String>> records = CsvReader.read(decode(file));
         if (records.isEmpty() || !records.get(0).stream().map(String::strip).toList().equals(HEADER)) {
             throw notRevolut();
@@ -40,7 +41,7 @@ final class RevolutParser {
         for (int i = 1; i < records.size(); i++) {
             rows.add(row(records.get(i), i + 1));
         }
-        return rows;
+        return new Statement(Bank.REVOLUT, null, null, false, false, rows);
     }
 
     private static String decode(byte[] file) {
@@ -54,7 +55,7 @@ final class RevolutParser {
     }
 
     private static InvalidStatementException notRevolut() {
-        return new InvalidStatementException("This is not a Revolut statement. Upload the CSV file exported from Revolut");
+        return new InvalidStatementException(Statement.UNKNOWN);
     }
 
     private static StatementRow row(List<String> fields, int number) {
@@ -68,7 +69,7 @@ final class RevolutParser {
             return new StatementRow(kind(fields.get(0)), fields.get(1).strip(), time(fields.get(2).strip()),
                     completed ? time(completedAt) : null, fields.get(4).strip(), amount(fields.get(5).strip()),
                     amount(fields.get(6).strip()), currency(fields.get(7).strip()), completed,
-                    balance.isEmpty() ? null : amount(balance));
+                    balance.isEmpty() ? null : amount(balance), null, fields.get(4).strip());
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // the cause quotes the file, so it is left out on purpose
             throw new InvalidStatementException("Row " + number + " of the statement cannot be read");

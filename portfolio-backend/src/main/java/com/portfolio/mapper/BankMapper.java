@@ -16,7 +16,8 @@ import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface BankMapper {
-    BankAccountDto toDto(BankAccount account, BigDecimal available, BigDecimal inPockets, List<Pocket> pockets);
+    BankAccountDto toDto(BankAccount account, BigDecimal available, BigDecimal inPockets, List<Pocket> pockets,
+                         List<BankAccountDto.DifferenceDto> differences);
 
     PocketDto toDto(Pocket pocket);
 

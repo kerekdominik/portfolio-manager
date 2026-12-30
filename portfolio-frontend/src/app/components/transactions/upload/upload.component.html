@@ -23,7 +23,7 @@
     @case ('ready') {
       <section class="card">
         <label class="field">{{ 'upload.file' | t }}
-          <input #chosen type="file" accept=".csv,text/csv" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
+          <input #chosen type="file" accept=".csv,.xlsx" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
         </label>
         <p class="hint">{{ 'upload.hint' | t }}</p>
         <p class="hint">{{ 'upload.privacy' | t }}</p>
@@ -31,6 +31,10 @@
 
       @if (errorMessage) {
         <p class="card failure" role="alert">{{ errorMessage }}</p>
+      }
+
+      @if (rowsMayBeMissing) {
+        <p class="card failure filtered">{{ 'upload.filtered' | t }}</p>
       }
 
       @for (section of sections; track section.currency) {
@@ -43,7 +47,9 @@
                 @for (option of accountsFor(section); track option.id) {
                   <option [value]="option.id" [selected]="section.choice === '' + option.id">{{ option.name }}</option>
                 }
-                <option value="new" [selected]="section.choice === 'new'">{{ 'upload.newAccount' | t }}</option>
+                @if (canBeNew(section)) {
+                  <option value="new" [selected]="section.choice === 'new'">{{ 'upload.newAccount' | t }}</option>
+                }
               </select>
             </label>
             @if (section.choice === 'new') {
@@ -54,6 +60,24 @@
                 <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="section.joint" (change)="section.joint = joint.checked">
                 {{ 'upload.joint' | t }}
               </label>
+            }
+            @if (section.balanceDay && hasNew) {
+              <label class="field">{{ (section.dayOver ? 'upload.balance' : 'upload.balanceAtExport') | t:{date: (section.balanceDay | day)} }}
+                <input #balance class="balance" type="number" step="0.01" [disabled]="saving" [value]="section.balance" (input)="section.balance = balance.value">
+              </label>
+              <p class="hint">{{ (section.expectedBalance === null ? 'upload.balanceHint' : 'upload.expectedHint') | t }}
+                @if (section.dayOver) {
+                  {{ 'upload.notToday' | t }}
+                }
+              </p>
+              @let off = difference(section);
+              @let start = startBalance(section);
+              @if (off !== null) {
+                <p class="failure difference">{{ 'upload.difference' | t:{amount: (off | amount:section.currency), expected: (section.expectedBalance ?? 0 | amount:section.currency)} }}</p>
+              }
+              @if (start !== null) {
+                <p class="hint start">{{ 'upload.start' | t:{amount: (start | amount:section.currency)} }}</p>
+              }
             }
           </div>
 

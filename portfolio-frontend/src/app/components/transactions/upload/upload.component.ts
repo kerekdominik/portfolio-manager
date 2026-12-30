@@ -23,6 +23,8 @@ interface Section extends StatementSection {
   compared: string;
   newName: string;
   joint: boolean;
+  /** as typed, for a statement without balances */
+  balance: string;
 }
 
 @Component({
@@ -42,6 +44,8 @@ export class UploadComponent implements OnInit {
   /** it is the one that saves, so nothing may be changed until it is answered */
   saving = false;
   errorMessage = '';
+  /** the file was filtered by more than its dates */
+  rowsMayBeMissing = false;
   /** the user wants to save although the balances do not add up */
   confirmed = false;
   saved = 0;
@@ -83,6 +87,7 @@ export class UploadComponent implements OnInit {
     this.sections = [];
     this.shownInFull.clear();
     this.confirmed = false;
+    this.rowsMayBeMissing = false;
     this.errorMessage = '';
     this.file = file;
     if (file.size > MAX_BYTES) {
@@ -118,7 +123,27 @@ export class UploadComponent implements OnInit {
   }
 
   accountsFor(section: Section): BankAccount[] {
-    return this.accounts.filter(account => account.currency === section.currency);
+    return this.accounts.filter(account => account.bank === section.bank && account.currency === section.currency
+      && (section.bank !== 'OTP' || account.id === section.accountId));
+  }
+
+  /** An OTP statement names its account, so there is no other choice once it is known. */
+  canBeNew(section: Section): boolean {
+    return section.bank !== 'OTP' || section.accountId === null;
+  }
+
+  /** @returns what the account had before the first row of the statement, null while the balance is not typed in */
+  startBalance(section: Section): number | null {
+    const changes = section.parts.flatMap(part => part.rows).reduce((sum, row) => sum + row.amount - row.fee, 0);
+    return isAmount(section.balance) ? cents(Number(section.balance) - changes) : null;
+  }
+
+  /** @returns how much the typed balance is above the expected one, null if they agree or cannot be compared */
+  difference(section: Section): number | null {
+    if (section.expectedBalance === null || !isAmount(section.balance)) {
+      return null;
+    }
+    return cents(Number(section.balance) - section.expectedBalance) || null;
   }
 
   rowsOf(section: Section, part: StatementPart): StatementRow[] {
@@ -162,7 +187,10 @@ export class UploadComponent implements OnInit {
     if (this.sections.some(section => !section.choice)) {
       return 'upload.missingAccount';
     }
-    return this.sections.some(section => section.choice === 'new' && !section.newName.trim()) ? 'upload.missingName' : null;
+    if (this.sections.some(section => section.choice === 'new' && !section.newName.trim())) {
+      return 'upload.missingName';
+    }
+    return this.sections.some(section => section.balanceDay && !isAmount(section.balance)) ? 'upload.missingBalance' : null;
   }
 
   private allParts(): StatementPart[] {
@@ -174,8 +202,9 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.errorMessage = '';
     this.request = this.statements.preview(file, this.choices()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: sections => {
+      next: ({sections, rowsMayBeMissing}) => {
         this.busy = false;
+        this.rowsMayBeMissing = rowsMayBeMissing;
         this.sections = sections.map(section => this.withChoice(section));
       },
       error: err => {
@@ -187,8 +216,9 @@ export class UploadComponent implements OnInit {
 
   private withChoice(section: StatementSection): Section {
     const before = this.sections.find(({currency}) => currency === section.currency);
-    const choice = before?.choice || String(section.accountId ?? '');
-    return {newName: '', joint: false, ...before, ...section, choice, compared: choice};
+    const choice = before?.choice || String(section.accountId ?? (section.bank === 'OTP' ? 'new' : ''));
+    const balance = before?.balance || String(section.expectedBalance ?? '');
+    return {newName: '', joint: false, ...before, ...section, choice, compared: choice, balance};
   }
 
   /** After a refusal: a request that was replaced by a later one can have left more than one of these. */
@@ -202,8 +232,11 @@ export class UploadComponent implements OnInit {
   }
 
   private choices(): AccountChoice[] {
-    return this.sections.filter(section => section.choice).map(({currency, choice, newName, joint}) =>
-      choice === 'new' ? {currency, newName: newName.trim(), joint} : {currency, accountId: Number(choice)});
+    return this.sections.filter(section => section.choice).map(({currency, choice, newName, joint, balanceDay, balance}) => ({
+      currency,
+      ...(choice === 'new' ? {newName: newName.trim(), joint} : {accountId: Number(choice)}),
+      ...(balanceDay && isAmount(balance) ? {balance: Number(balance)} : {})
+    }));
   }
 
   private fail(err: HttpErrorResponse, fallback: Key): void {
@@ -212,4 +245,13 @@ export class UploadComponent implements OnInit {
     // a proxy in front of the server refuses a large file without a reason
     this.errorMessage = err.status === 413 ? t('upload.tooLarge') : reason(err, t(fallback));
   }
+}
+
+function isAmount(typed: string): boolean {
+  return typed.trim() !== '' && Number.isFinite(Number(typed));
+}
+
+/** Without the tiny errors of adding decimals. */
+function cents(amount: number): number {
+  return Math.round(amount * 100) / 100;
 }

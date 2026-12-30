@@ -11,12 +11,14 @@ import java.time.LocalDateTime;
  * @param completedAt null for a row that is not completed
  * @param description can hold the name of a person, so it must not be saved unless this is a card payment
  * @param balance     null if the file has none for the row
+ * @param bankId      the bank's own id of the row, null if it gives none
+ * @param shown       what the user sees in the preview to recognise the row, never saved
  */
 record StatementRow(TransactionKind kind, String product, LocalDateTime startedAt, LocalDateTime completedAt,
                     String description, BigDecimal amount, BigDecimal fee, String currency, boolean completed,
-                    BigDecimal balance) {
+                    BigDecimal balance, String bankId, String shown) {
 
-    private static final String CURRENT = "Current";
+    static final String CURRENT = "Current";
 
     /** Everything but Current is kept in pockets, which Revolut calls Savings in a statement. */
     boolean inPockets() {

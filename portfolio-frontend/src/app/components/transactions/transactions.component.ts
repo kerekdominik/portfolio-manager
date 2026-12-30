@@ -132,6 +132,12 @@ export class TransactionsComponent implements OnInit {
         return transaction.shop || t('transactions.card');
       case 'EXCHANGE':
         return t('transactions.exchange');
+      case 'CASH':
+        return t('transactions.cash');
+      case 'FEE':
+        return t('transactions.bankFee');
+      case 'INTEREST':
+        return t('transactions.interest');
       default:
         return t('transactions.transfer');
     }

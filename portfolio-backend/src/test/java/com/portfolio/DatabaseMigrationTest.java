@@ -58,7 +58,7 @@ class DatabaseMigrationTest {
         for (String expected : List.of("users", "group", "portfolio", "portfolio_asset", "common_asset",
                 "stock", "cryptocurrency", "stock_list", "crypto_list",
                 "watchlist_item", "asset_price", "holding_snapshot", "exchange_rate",
-                "bank_account", "statement_import", "bank_transaction", "pocket")) {
+                "bank_account", "statement_import", "bank_transaction", "pocket", "confirmed_balance")) {
             assertTrue(tables.contains(expected), "missing table " + expected + ", found " + tables);
         }
         assertEquals(1, jdbcTemplate.queryForObject(

@@ -6,5 +6,10 @@ public enum TransactionKind {
     /** Also every row that cannot be told apart as something else. */
     TRANSFER,
     /** From one currency into another. */
-    EXCHANGE
+    EXCHANGE,
+    /** Taken out at a machine or paid in. */
+    CASH,
+    /** What the bank charges, where it is a row of its own. */
+    FEE,
+    INTEREST
 }

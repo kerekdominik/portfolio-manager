@@ -175,4 +175,10 @@ describe('TransactionsComponent', () => {
     expect(rows()[0]).toContain('Pocket: Car');
     expect(logged).toHaveBeenCalled();
   });
+
+  it('names cash, fees and interest', () => {
+    respond([{...rent, id: 1, kind: 'CASH'}, {...rent, id: 2, kind: 'FEE'}, {...rent, id: 3, kind: 'INTEREST'}]);
+
+    expect(Array.from(page.querySelectorAll('.transaction .who b'), name => name.textContent)).toEqual(['Cash', 'Bank fee', 'Interest']);
+  });
 });

@@ -20,6 +20,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -104,14 +105,25 @@ class StatementApiTest {
     }
 
     private HttpResponse<String> upload(String path, String file, String choices, String token) throws Exception {
-        String body = "--limit\r\nContent-Disposition: form-data; name=\"file\"; filename=\"statement.csv\"\r\n"
-                + "Content-Type: text/csv\r\n\r\n" + file + "\r\n";
+        return upload(path, file.getBytes(StandardCharsets.UTF_8), choices, token);
+    }
+
+    private HttpResponse<String> upload(String path, byte[] file, String choices, String token) throws Exception {
+        String start = """
+                --limit\r
+                Content-Disposition: form-data; name="file"; filename="statement"\r
+                Content-Type: application/octet-stream\r
+                \r
+                """;
+        String body = "\r\n";
         if (choices != null) {
             body += "--limit\r\nContent-Disposition: form-data; name=\"choices\"; filename=\"blob\"\r\n"
                     + "Content-Type: application/json\r\n\r\n" + choices + "\r\n";
         }
         return send(to(path).header("Content-Type", "multipart/form-data; boundary=limit")
-                .POST(HttpRequest.BodyPublishers.ofString(body + "--limit--\r\n")), token);
+                .POST(HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofString(start),
+                        HttpRequest.BodyPublishers.ofByteArray(file),
+                        HttpRequest.BodyPublishers.ofString(body + "--limit--\r\n"))), token);
     }
 
     private JsonNode preview(String file, String choices, String token) throws Exception {
@@ -506,7 +518,7 @@ class StatementApiTest {
         save(HEADER + COFFEE, NEW_CURRENT, token);
         long account = onlyAccount(token);
 
-        assertEquals("This is not a Revolut statement. Upload the CSV file exported from Revolut",
+        assertEquals("This is not a statement from Revolut (CSV) or OTP (Excel)",
                 error(upload("/api/statements", "a,b\n1,2\n", NEW_CURRENT, token)));
         for (String unclear : List.of("[null]", "[" + NEW_CURRENT.strip().substring(1, NEW_CURRENT.length() - 1) + "," + NEW_CURRENT.strip().substring(1))) {
             assertEquals("Choose an account for the statement",
@@ -658,5 +670,155 @@ class StatementApiTest {
         assertEquals(1, get("/api/transactions", token).path("transactions").size());
         assertEquals(1, get("/api/statements", token).size());
         assertEquals(401, delete(everyday, null).statusCode());
+    }
+
+    private static OtpFile december() {
+        return new OtpFile()
+                .row("3", "2026-12-05", "AZONNALI FIZETÉS", "Invented Person", "3000.0")
+                .row("2", "2026-12-04", "HAVI CSOMAGDÍJ", "Invented Person", "-100.0")
+                .row("1", "2026-12-02", OtpFile.CARD, "Bean Cafe", "-900.0");
+    }
+
+    /** The last row of the statement above and one later. */
+    private static OtpFile later() {
+        return new OtpFile().lastDay("2026-12-20")
+                .row("4", "2026-12-15", OtpFile.CARD, "Tea House", "-500.0")
+                .row("3", "2026-12-05", "AZONNALI FIZETÉS", "Invented Person", "3000.0");
+    }
+
+    private static String newOtp(String balance) {
+        return "[{\"currency\":\"HUF\",\"newName\":\"Salary\",\"balance\":" + balance + "}]";
+    }
+
+    private static String intoOtp(long account, String balance) {
+        return "[{\"currency\":\"HUF\",\"accountId\":" + account + ",\"balance\":" + balance + "}]";
+    }
+
+    private JsonNode previewOtp(OtpFile file, String choices, String token) throws Exception {
+        HttpResponse<String> response = upload("/api/statements/preview", file.bytes(), choices, token);
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body());
+    }
+
+    private int saveOtp(OtpFile file, String choices, String token) throws Exception {
+        HttpResponse<String> response = upload("/api/statements", file.bytes(), choices, token);
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body()).path("saved").asInt();
+    }
+
+    @Test
+    void anOtpStatementIsSavedWithTheBalanceTheUserGives() throws Exception {
+        String token = signUp();
+
+        JsonNode preview = previewOtp(december(), null, token);
+        assertFalse(preview.path("rowsMayBeMissing").asBoolean());
+        JsonNode section = preview.path("sections").get(0);
+        assertEquals("OTP", section.path("bank").asText());
+        assertEquals("2026-12-10", section.path("balanceDay").asText());
+        assertFalse(section.path("dayOver").asBoolean());
+        assertTrue(section.path("expectedBalance").isNull());
+        assertTrue(section.path("parts").get(0).path("brokenRow").isNull());
+        assertEquals("2026-12-02", section.path("parts").get(0).path("rows").get(0).path("day").asText());
+
+        assertEquals("Type in the balance of the account", error(upload("/api/statements", december().bytes(), newOtp("null"), token)));
+        assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1e15"), token)));
+        assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1.005"), token)));
+        assertEquals("The balance is not valid", error(upload("/api/statements", december().bytes(), newOtp("1e2147483647"), token)));
+        assertEquals(3, saveOtp(december(), newOtp("12000.5"), token));
+
+        JsonNode account = get("/api/bank-accounts", token).get(0);
+        assertEquals("OTP", account.path("bank").asText());
+        assertEquals(12000.5, account.path("available").asDouble());
+        assertEquals(0, account.path("differences").size());
+        JsonNode rows = get("/api/transactions", token).path("transactions");
+        assertEquals(List.of("TRANSFER", "FEE", "CARD"), rows.findValuesAsText("kind"));
+        assertEquals("Bean Cafe", rows.get(2).path("shop").asText());
+    }
+
+    @Test
+    void theOtpAccountIsRecognisedAndTheExpectedBalanceShown() throws Exception {
+        String token = signUp();
+        saveOtp(december(), newOtp("12000"), token);
+        long account = onlyAccount(token);
+
+        JsonNode section = previewOtp(later(), null, token).path("sections").get(0);
+        assertEquals(account, section.path("accountId").asLong());
+        assertEquals(11500, section.path("expectedBalance").asDouble());
+        assertEquals(List.of("SAVED", "NEW"), statuses(section.path("parts").get(0)));
+
+        assertEquals(1, saveOtp(later(), intoOtp(account, "11200"), token));
+        JsonNode saved = get("/api/bank-accounts", token).get(0);
+        assertEquals(11200, saved.path("available").asDouble());
+        assertEquals("2026-12-20", saved.path("differences").get(0).path("day").asText());
+        assertEquals(-300, saved.path("differences").get(0).path("amount").asDouble());
+        // the difference is not a transaction
+        assertEquals(4, get("/api/transactions", token).path("transactions").size());
+
+        long newest = get("/api/statements", token).get(0).path("id").asLong();
+        assertEquals(204, send(to("/api/statements/" + newest).DELETE(), token).statusCode());
+        JsonNode undone = get("/api/bank-accounts", token).get(0);
+        assertEquals(12000, undone.path("available").asDouble());
+        assertEquals(0, undone.path("differences").size());
+        assertEquals(204, send(to("/api/bank-accounts/" + account).DELETE(), token).statusCode());
+        assertEquals(0, get("/api/bank-accounts", token).size());
+    }
+
+    @Test
+    void anOtpStatementGoesOnlyToItsOwnAccount() throws Exception {
+        String token = signUp();
+        saveOtp(december(), newOtp("12000"), token);
+        long account = onlyAccount(token);
+        // both sides of a transfer between two own accounts can have the same id
+        OtpFile other = new OtpFile().account("1177300033334444").row("3", "2026-12-05", "AZONNALI FIZETÉS", "X", "-3000.0");
+
+        assertEquals("NEW", statuses(previewOtp(other, null, token).path("sections").get(0).path("parts").get(0)).get(0));
+        assertEquals("This statement is of another account", error(upload("/api/statements/preview", other.bytes(), intoOtp(account, "1"), token)));
+        assertEquals("This account is already saved as Salary", error(upload("/api/statements", later().bytes(), newOtp("1"), token)));
+        assertEquals("This statement is of another account", error(upload("/api/statements", HEADER + COFFEE, into(account), token)));
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+        long revolut = get("/api/bank-accounts", token).get(1).path("id").asLong();
+        assertEquals("This statement is of another account", error(upload("/api/statements", other.bytes(), intoOtp(revolut, "1"), token)));
+        assertEquals(1, saveOtp(other, newOtp("1"), token));
+
+        // another user can have the same account, for example a joint one
+        assertTrue(previewOtp(december(), null, signUp()).path("sections").get(0).path("accountId").isNull());
+    }
+
+    @Test
+    void aRowBookedAfterTheExportIsNotCountedTwice() throws Exception {
+        String token = signUp();
+        // exported a day later, so the balance the user gives already has the late row
+        saveOtp(december().exported("2026-12-11"), newOtp("12000"), token);
+        OtpFile withLateRow = new OtpFile().lastDay("2026-12-20").row("9", "2026-12-10", OtpFile.CARD, "Late Shop", "-500.0");
+
+        assertEquals(12000, previewOtp(withLateRow, null, token).path("sections").get(0).path("expectedBalance").asDouble());
+    }
+
+    @Test
+    void aFilteredOtpStatementIsMarked() throws Exception {
+        assertTrue(previewOtp(december().filter("dátumtól: 2026-12-01\nösszegtől: 5"), null, signUp())
+                .path("rowsMayBeMissing").asBoolean());
+    }
+
+    @Test
+    void nothingPrivateOfAnOtpStatementIsSavedOrLogged(CapturedOutput output) throws Exception {
+        String token = signUp();
+        OtpFile file = new OtpFile()
+                .row("987654321987654321", "2026-12-05 10:00:00", "2026-12-05", "AZONNALI FIZETÉS", "Invented Person", "117730009999888800000000", "Private message", "77.0")
+                .row("987654321987654322", "2026-12-04", "KÉSZPÉNZFELVÉT ATM-BŐL", "Invented Machine", "-1.0")
+                .row("987654321987654323", "2026-12-03", OtpFile.CARD, "REVOLUT**1234*", "-2.0");
+        previewOtp(file, null, token);
+        saveOtp(file, newOtp("7654321.5"), token);
+        get("/api/bank-accounts", token);
+
+        String saved = jdbc.queryForList("select * from bank_transaction").toString()
+                + jdbc.queryForList("select * from bank_account") + jdbc.queryForList("select * from confirmed_balance")
+                + jdbc.queryForList("select * from statement_import") + jdbc.queryForList("select * from pocket");
+        for (String secret : List.of("Invented", "Private message", "11773000", "1234*", "987654321987")) {
+            assertFalse(saved.contains(secret), secret);
+            assertFalse(output.getAll().contains(secret), secret);
+        }
+        assertFalse(output.getAll().contains("7654321.5"));
+        assertTrue(saved.contains("REVOLUT"));
     }
 }
