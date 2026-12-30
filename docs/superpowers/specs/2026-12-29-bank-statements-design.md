@@ -2,7 +2,7 @@
 
 Terms are defined in [GLOSSARY.md](../../../GLOSSARY.md).
 
-Screens: https://claude.ai/artifact/MoterYdzM33MC9YNZV55A9 (Overview, Payments of a category, Upload and review for Revolut and for OTP, Recurring and habits, Joint account, Net worth special cases, Overview on a phone). Figures there are invented.
+Screens, drawn on a private canvas: Overview, Payments of a category, Upload and review for Revolut and for OTP, Recurring and habits, Joint account, Net worth special cases, Overview on a phone.
 
 ## Problem
 
