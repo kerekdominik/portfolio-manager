@@ -10,6 +10,7 @@ import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.StandardCategory;
 import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.NotFoundException;
+import com.portfolio.mapper.BankMapper;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.CategoryRepository;
 import com.portfolio.repository.TransferPairRepository;
@@ -50,6 +51,8 @@ class OwnTransferServiceTest {
     private TransferPairRepository pairs;
     @Mock
     private CategoryRepository categories;
+    @Mock
+    private BankMapper mapper;
     @InjectMocks
     private OwnTransferService service;
     @Captor
@@ -97,7 +100,8 @@ class OwnTransferServiceTest {
         TransferPair pair = new TransferPair(outgoing, incoming, false);
         when(transactions.findByIdAndUser(2L, user)).thenReturn(Optional.of(incoming));
         when(pairs.findPairsOf(List.of(incoming))).thenReturn(List.of(pair));
-        when(pairs.findUndone(user)).thenReturn(List.of(pair));
+        when(pairs.findByUserAndUndone(user, true)).thenReturn(List.of(pair));
+        when(pairs.findByUserAndUndone(user, false)).thenReturn(List.of());
 
         service.undo(user, 2);
 

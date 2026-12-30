@@ -192,7 +192,7 @@ public class StatementService {
             for (Pair seen : List.of(pair, new Pair(pair.incoming(), pair.outgoing()))) {
                 if (seen.outgoing().id() instanceof Integer number) {
                     boolean joint = sectionOf.get(number).joint();
-                    found.put(number, seen.incoming().id() instanceof BankTransaction saved ? OwnTransferService.toDto(joint, saved)
+                    found.put(number, seen.incoming().id() instanceof BankTransaction saved ? ownTransfers.toDto(joint, saved)
                             : inSameFile(joint, rows.get((Integer) seen.incoming().id()), sectionOf.get((Integer) seen.incoming().id())));
                 }
             }
@@ -294,12 +294,13 @@ public class StatementService {
     }
 
     private void keepApart(User user, List<UndonePairDto> undonePairs, Map<Integer, BankTransaction> savedRows) {
-        for (UndonePairDto pair : Set.copyOf(undonePairs)) {
+        Set<Set<BankTransaction>> apart = new HashSet<>();
+        for (UndonePairDto pair : undonePairs) {
             BankTransaction other = pair.otherRow() != null ? savedRows.get(pair.otherRow())
                     : transactions.findByIdAndUser(pair.transactionId(), user).orElseThrow(() -> new NotFoundException("Transaction not found"));
             BankTransaction row = savedRows.get(pair.row());
             // rows that were saved before have their pairs already
-            if (row != null && other != null) {
+            if (row != null && other != null && apart.add(Set.of(row, other))) {
                 ownTransfers.keepApart(row, other);
             }
         }

@@ -264,7 +264,7 @@ export class UploadComponent implements OnInit {
       return 'upload.missingName';
     }
     const investing = new Set(this.categories.filter(({type}) => type === 'INVESTING').map(({id}) => id));
-    if (this.chosenCategories().some(({categoryId, investedIn}) => investing.has(categoryId) && !investedIn)) {
+    if ([...this.choiceByRow.values()].some(({categoryId, investedIn}) => investing.has(categoryId) && !investedIn)) {
       return 'upload.missingInvestment';
     }
     return this.sections.some(section => section.balanceDay && !isAmount(section.balance)) ? 'upload.missingBalance' : null;

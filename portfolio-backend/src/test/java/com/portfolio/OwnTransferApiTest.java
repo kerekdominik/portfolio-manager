@@ -92,7 +92,7 @@ class OwnTransferApiTest extends StatementApiSupport {
             assertEquals("OWN_TRANSFER Second", pair(of("First", token)));
             assertEquals("OWN_TRANSFER First", pair(of("Second", token)));
             assertEquals(0, withoutCategory(token));
-            assertFalse(of("First", token).path("outsideTracking").asBoolean());
+            assertFalse(of("First", token).path("missingSide").asText().equals("OUTSIDE"));
         }
     }
 
@@ -102,11 +102,11 @@ class OwnTransferApiTest extends StatementApiSupport {
         saveConfirmed(HEADER + FORINTS, named("Forints", "HUF", false), token);
         JsonNode alone = of("Forints", token);
         assertEquals("OWN_TRANSFER", standard(alone, token));
-        assertTrue(alone.path("outsideTracking").asBoolean());
+        assertTrue(alone.path("missingSide").asText().equals("OUTSIDE"));
 
         saveConfirmed(HEADER + EUROS, named("Euros", "EUR", false), token);
         assertEquals("OWN_TRANSFER Euros", pair(of("Forints", token)));
-        assertFalse(of("Forints", token).path("outsideTracking").asBoolean());
+        assertFalse(of("Forints", token).path("missingSide").asText().equals("OUTSIDE"));
     }
 
     @Test
@@ -114,7 +114,7 @@ class OwnTransferApiTest extends StatementApiSupport {
         String token = signUp();
         saveOtp(topUp(), token);
         assertEquals("OWN_TRANSFER", standard(of("Salary", token), token));
-        assertTrue(of("Salary", token).path("outsideTracking").asBoolean());
+        assertTrue(of("Salary", token).path("missingSide").asText().equals("OUTSIDE"));
 
         saveConfirmed(HEADER + TOPPED_UP, named("Everyday", "HUF", false), token);
         assertEquals("OWN_TRANSFER Everyday", pair(of("Salary", token)));
@@ -131,7 +131,7 @@ class OwnTransferApiTest extends StatementApiSupport {
         assertEquals("CONTRIBUTION Salary", pair(of("Ours", token)));
         assertEquals("JOINT_ACCOUNT", standard(of("Salary", token), token));
         assertTrue(of("Ours", token).path("categoryId").isNull());
-        assertFalse(of("Salary", token).path("outsideTracking").asBoolean());
+        assertFalse(of("Salary", token).path("missingSide").asText().equals("OUTSIDE"));
         assertEquals(0, withoutCategory(token));
     }
 
@@ -253,5 +253,62 @@ class OwnTransferApiTest extends StatementApiSupport {
 
         assertEquals(200, put(path, "{\"categoryId\":%d,\"investedIn\":\"IBKR\"}".formatted(id("OTHER", token)), token).statusCode());
         assertTrue(transactions(token).get(1).path("investedIn").isNull());
+    }
+
+    @Test
+    void aBetterPairThatArrivesLaterReplacesTheFirstOne() throws Exception {
+        String token = signUp();
+        OtpFile toOurs = new OtpFile().row("1", "2026-12-06", "AZONNALI FIZETÉS", "Invented Person", "-2000.0");
+        saveOtp(toOurs, token);
+        saveConfirmed(HEADER + TOPPED_UP.replace("2026-12-06", "2026-12-08"), named("Everyday", "HUF", false), token);
+        assertEquals("OWN_TRANSFER Everyday", pair(of("Salary", token)));
+
+        saveConfirmed(HEADER + TOPPED_UP, named("Ours", "HUF", true), token);
+        assertEquals("JOINT_ACCOUNT Ours", pair(of("Salary", token)));
+        assertEquals(null, pair(of("Everyday", token)));
+
+        // without it, the first one is right again
+        send(to("/api/statements/" + get("/api/statements", token).get(0).path("id").asLong()).DELETE(), token);
+        assertEquals("OWN_TRANSFER Everyday", pair(of("Salary", token)));
+    }
+
+    @Test
+    void anOwnTransferIsOutsideTrackingOnlyOnceTheOtherAccountsHaveThatDay() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + COFFEE, named("Everyday", "HUF", false), token);
+        saveOtp(topUp(), token);
+        assertEquals("NOT_UPLOADED", of("Salary", token).path("missingSide").asText());
+
+        saveConfirmed(HEADER + COFFEE.replace("2026-12-0", "2026-12-1"), into(accountNamed("Everyday", token)), token);
+        assertEquals("NOT_UPLOADED", of("Salary", token).path("missingSide").asText());
+        saveConfirmed(HEADER + COFFEE.replace("12-01", "12-04").replace("12-02", "12-04")
+                + COFFEE.replace("12-01", "12-07").replace("12-02", "12-07"), into(accountNamed("Everyday", token)), token);
+        assertEquals("OUTSIDE", of("Salary", token).path("missingSide").asText());
+    }
+
+    private long accountNamed(String name, String token) throws Exception {
+        return StreamSupport.stream(get("/api/bank-accounts", token).spliterator(), false)
+                .filter(account -> account.path("name").asText().equals(name)).findFirst().orElseThrow().path("id").asLong();
+    }
+
+    @Test
+    void anInvestmentWithoutItsAccountIsListedAsNotComplete() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + RENT, named("Everyday", "HUF", false), token);
+        String path = "/api/transactions/" + of("Everyday", token).path("id").asLong() + "/category";
+        put(path, "{\"categoryId\":%d,\"investedIn\":\"IBKR\"}".formatted(id("INVESTING", token)), token);
+        assertEquals(0, withoutCategory(token));
+
+        jdbc.update("update bank_transaction set invested_in = null");
+        assertEquals(1, withoutCategory(token));
+    }
+
+    @Test
+    void aPairCanBeUndoneFromBothSides() throws Exception {
+        String token = signUp();
+        String both = named("Forints", "HUF", false).replace("]", ",") + named("Euros", "EUR", false).substring(1);
+        String undone = "[{\"row\":1,\"otherRow\":0},{\"row\":0,\"otherRow\":1}]";
+        assertEquals(200, upload("/api/statements", (HEADER + FORINTS + EUROS).getBytes(), both, null, undone, token).statusCode());
+        assertEquals(null, pair(of("Forints", token)));
     }
 }

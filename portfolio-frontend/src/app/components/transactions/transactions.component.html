@@ -51,9 +51,9 @@
                 <small class="pair">{{ pairLabel(transaction.pair, transaction.amount) }}</small>
               } @else if (!transaction.move) {
                 @let category = categoryOf(transaction);
-                <small class="category" [class.needs-category]="!category">{{ category ?? ('transactions.noCategory' | t) }}</small>
-                @if (transaction.outsideTracking) {
-                  <small class="outside">{{ (transaction.amount < 0 ? 'transfers.movedOut' : 'transfers.movedIn') | t }}</small>
+                <small class="category" [class.needs-category]="!category || lacksPlace(transaction)">{{ category ?? ('transactions.noCategory' | t) }}</small>
+                @if (missingSide(transaction); as text) {
+                  <small class="outside">{{ text | t }}</small>
                 }
               }
               @if (transaction.inPockets || transaction.move) {
@@ -74,7 +74,7 @@
             @if (transaction.pair) {
               <button type="button" class="undo-pair" [disabled]="correcting" (click)="undoPair(transaction)"
                       [attr.aria-label]="'transfers.undoOf' | t:{day: (transaction.day | day)}">{{ 'transfers.undo' | t }}</button>
-              @if (unpaired === transaction.id && correctionError) {
+              @if (undoing === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
             } @else if (!transaction.move && categorised !== transaction.id) {

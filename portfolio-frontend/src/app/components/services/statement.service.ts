@@ -56,8 +56,8 @@ export interface Transaction {
   /** for an investing category, null if the user was not asked yet */
   investedIn: InvestmentAccount | null;
   pair: TransferPair | null;
-  /** an own transfer whose other side is not in the app */
-  outsideTracking: boolean;
+  /** why an own transfer has no pair, null for anything else */
+  missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
 }
 
 /** The other side of money moved between two accounts of the user. */

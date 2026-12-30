@@ -15,9 +15,9 @@ describe('TransactionsComponent', () => {
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
   const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
-    pair: null as object | null, outsideTracking: false};
+    pair: null as object | null, missingSide: null as string | null};
   const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
-    pair: null as object | null, outsideTracking: false};
+    pair: null as object | null, missingSide: null as string | null};
 
   const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
   const added = {...withdrawal, id: 13, move: null, inPockets: true, pocket: 'Holiday', madeByOther: true};
@@ -253,13 +253,17 @@ describe('TransactionsComponent', () => {
       {...rent, id: 20, pair: pair('OWN_TRANSFER', 'Salary')},
       {...rent, id: 21, amount: 500, pair: pair('JOINT_ACCOUNT', 'Ours')},
       {...rent, id: 22, amount: 500, pair: pair('CONTRIBUTION', 'Everyday')},
-      {...rent, id: 23, outsideTracking: true}
+      {...rent, id: 23, missingSide: 'OUTSIDE'},
+      {...rent, id: 24, missingSide: 'NOT_UPLOADED'},
+      {...rent, id: 25, categoryId: 23}
     ]);
     expect(rows()[0]).toContain('Own transfer to Salary');
     expect(rows()[0]).not.toContain('No category');
     expect(rows()[1]).toContain('Back from the joint account Ours');
     expect(rows()[2]).toContain('Paid in by you from Everyday');
     expect(rows()[3]).toContain('Moved out of tracking');
+    expect(rows()[4]).toContain('not uploaded yet');
+    expect(rows()[5]).toContain('Investing · Where did it go?');
     expect(page.querySelectorAll('.undo-pair')).toHaveSize(3);
 
     click('.undo-pair');

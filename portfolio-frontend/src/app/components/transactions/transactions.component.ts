@@ -50,7 +50,7 @@ export class TransactionsComponent implements OnInit {
   readonly sameLabels = SAME_LABELS;
   readonly pairLabel = pairLabel;
   /** the id of the transaction whose pair is being undone, or could not be */
-  unpaired: number | null = null;
+  undoing: number | null = null;
 
   private page = 0;
   private request?: Subscription;
@@ -122,7 +122,22 @@ export class TransactionsComponent implements OnInit {
     if (!category) {
       return null;
     }
+    if (this.lacksPlace(transaction)) {
+      return `${categoryName(category)} · ${t('categories.investedIn')}`;
+    }
     return transaction.investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[transaction.investedIn])}` : categoryName(category);
+  }
+
+  /** An investment that was not asked where it went, for example one moved there from a deleted category. */
+  lacksPlace({categoryId, investedIn}: Transaction): boolean {
+    return categoryId !== null && !investedIn && this.isInvesting(categoryId);
+  }
+
+  missingSide({missingSide, amount}: Transaction): Key | null {
+    if (missingSide === 'OUTSIDE') {
+      return amount < 0 ? 'transfers.movedOut' : 'transfers.movedIn';
+    }
+    return missingSide ? 'transfers.notUploaded' : null;
   }
 
   editCategory(transaction: Transaction): void {
@@ -145,11 +160,11 @@ export class TransactionsComponent implements OnInit {
     this.categorised = null;
     this.correcting = true;
     this.correctionError = '';
-    this.unpaired = transaction.id;
+    this.undoing = transaction.id;
     this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.correcting = false;
-        this.unpaired = null;
+        this.undoing = null;
         this.reload();
       },
       error: err => {
@@ -175,13 +190,13 @@ export class TransactionsComponent implements OnInit {
       next: changed => {
         this.correcting = false;
         this.categorised = null;
-        if (this.withoutCategory) {
-          // the pages have moved, because the corrected ones are no longer on them
+        if (this.withoutCategory || this.isTransfer(categoryId)) {
+          // the pages have moved without the corrected ones, or the server knows about the other side
           this.reload();
           return;
         }
         const ids = new Set(changed);
-        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId, investedIn, outsideTracking: this.isTransfer(categoryId)} : listed);
+        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId, investedIn, missingSide: null} : listed);
       },
       error: err => {
         this.correcting = false;
@@ -250,7 +265,7 @@ export class TransactionsComponent implements OnInit {
     this.state = 'loading';
     this.edited = null;
     this.categorised = null;
-    this.unpaired = null;
+    this.undoing = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }

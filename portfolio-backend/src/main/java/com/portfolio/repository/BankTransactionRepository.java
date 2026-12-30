@@ -34,14 +34,15 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @EntityGraph(attributePaths = {"account", "pocket", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
             + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
-            + "and (:withoutCategory = false or t.category is null and not " + PAIRED + "and not exists (select o from BankTransaction o where "
+            + "and (:withoutCategory = false or (t.category is null or t.investedIn is null "
+            + "and exists (select c from Category c where c = t.category and c.type = INVESTING)) and not " + PAIRED + "and not exists (select o from BankTransaction o where "
             + OTHER_SIDE + ")) order by t.completedAt desc, t.id desc")
     Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
 
-    /** What can be a side of an own transfer and is not yet: transfers, exchanges and payments by card from OTP to Revolut. */
+    /** What can be a side of a pair: transfers, exchanges and payments by card from OTP to Revolut. */
     @EntityGraph(attributePaths = "account")
     @Query("select t from BankTransaction t where t.account.user = :user and (t.kind = TRANSFER or t.kind = EXCHANGE "
-            + "or t.kind = CARD and t.account.bank = OTP and lower(t.shop) like 'revolut%') and not " + PAIRED
+            + "or t.kind = CARD and t.account.bank = OTP and lower(t.shop) like 'revolut%') "
             + "and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") order by t.id")
     List<BankTransaction> findPairable(User user);
 

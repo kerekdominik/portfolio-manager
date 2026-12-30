@@ -77,25 +77,26 @@ public class BankTransactionService {
         Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
         Set<Long> moves = transactions.findMoves(found.getContent());
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found.getContent());
+        List<StatementImport> imported = imports.findByUser(user);
         return new TransactionPageDto(found.map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
                 Category category = ownTransfers.categoryOf(pair.type());
-                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, false);
+                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, null);
             }
-            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, false)
-                    : unpaired(transaction);
+            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, null)
+                    : unpaired(transaction, imported);
         }).getContent(), found.hasNext());
     }
 
-    private TransactionDto unpaired(BankTransaction transaction) {
+    private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported) {
         Category category = transaction.getCategory();
         if (category == null) {
-            return mapper.toDto(transaction, null, rememberedBy(transaction), null, null, null, false);
+            return mapper.toDto(transaction, null, rememberedBy(transaction), null, null, null, null);
         }
         return mapper.toDto(transaction, null, rememberedBy(transaction), category.getId(),
                 category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null, null,
-                category.getType() == CategoryType.TRANSFER);
+                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
     }
 
     private static RememberedBy rememberedBy(BankTransaction transaction) {
@@ -124,6 +125,7 @@ public class BankTransactionService {
         confirmedBalanceRepository.deleteByImport(statementImport);
         imports.delete(statementImport);
         pockets.deleteUnused(statementImport.getAccount());
+        ownTransfers.recognise(user);
     }
 
     @Transactional
@@ -135,6 +137,7 @@ public class BankTransactionService {
         confirmedBalanceRepository.deleteByAccount(account);
         imports.deleteByAccount(account);
         accounts.delete(account);
+        ownTransfers.recognise(user);
     }
 
     /** Otherwise an upload could be adding rows to what is being deleted. */

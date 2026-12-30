@@ -15,6 +15,6 @@ public interface TransferPairRepository extends JpaRepository<TransferPair, Long
     @Query("select p from TransferPair p where p.undone = false and (p.outgoing in :among or p.incoming in :among)")
     List<TransferPair> findPairsOf(List<BankTransaction> among);
 
-    @Query("select p from TransferPair p where p.undone = true and p.outgoing.account.user = :user")
-    List<TransferPair> findUndone(User user);
+    @Query("select p from TransferPair p where p.undone = :undone and p.outgoing.account.user = :user")
+    List<TransferPair> findByUserAndUndone(User user, boolean undone);
 }

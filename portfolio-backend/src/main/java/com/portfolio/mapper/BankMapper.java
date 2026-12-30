@@ -36,5 +36,11 @@ public interface BankMapper {
     @Mapping(target = "investedIn", source = "investedIn")
     @Mapping(target = "pair", source = "pair")
     TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, RememberedBy rememberedBy, Long categoryId,
-                         InvestmentAccount investedIn, TransferPairDto pair, boolean outsideTracking);
+                         InvestmentAccount investedIn, TransferPairDto pair, TransactionDto.MissingSide missingSide);
+
+    @Mapping(target = "accountName", source = "otherSide.account.name")
+    @Mapping(target = "day", expression = "java(otherSide.getCompletedAt().toLocalDate())")
+    @Mapping(target = "transactionId", source = "otherSide.id")
+    @Mapping(target = "row", ignore = true)
+    TransferPairDto toDto(BankTransaction otherSide, TransferPairDto.PairType type);
 }
