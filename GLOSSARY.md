@@ -74,6 +74,16 @@ Value that appears because something already owned was added to the app. It is n
 **Moved out of tracking**:
 The user's own money sent to an account that is not in the app. It is neither spending nor a loss.
 
+**Category**:
+What a bank transaction was for. It is income, spending, investing or a transfer; spending is also fixed or flexible.
+
+**Default category**:
+A category every user has and nobody can change. Its name depends on the language.
+
+**Remembered category**:
+The category that all transactions of the same shop, partner or kind get, past and future, after the user corrected one of them.
+_Avoid_: Rule (in the app)
+
 **Own transfer**:
 Money moved between accounts of the same user, joint accounts excluded. It is neither income nor spending.
 

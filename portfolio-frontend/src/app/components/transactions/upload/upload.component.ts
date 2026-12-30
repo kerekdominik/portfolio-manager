@@ -4,11 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { Key, t } from '../../../core/i18n/i18n';
-import { AccountChoice, BankAccount, StatementPart, StatementRow, StatementSection, StatementService } from '../../services/statement.service';
+import { AccountChoice, BankAccount, RowCategory, StatementPart, StatementRow, StatementSection, StatementService } from '../../services/statement.service';
+import { Category, CategoryService } from '../../services/category.service';
 import { reason } from '../../services/reason';
+import { SAME_LABELS } from '../categories/category-name';
+import { CategorySelectComponent } from '../categories/category-select.component';
 
 /** The server takes a little more, but the form around the file counts as well. */
 const MAX_BYTES = 1_000_000;
@@ -27,10 +30,12 @@ interface Section extends StatementSection {
   balance: string;
 }
 
+type CategoryChoice = Omit<RowCategory, 'row'>;
+
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [AmountPipe, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
   templateUrl: './upload.component.html',
   styleUrls: ['../transactions.component.css', './upload.component.css']
 })
@@ -53,10 +58,20 @@ export class UploadComponent implements OnInit {
     NEW: 'upload.isNew', SAVED: 'upload.isSaved', SKIPPED: 'upload.isSkipped'
   };
 
+  categories: Category[] = [];
+  readonly sameLabels = SAME_LABELS;
+  /** what the user chose, by the number of the row */
+  private readonly chosen = new Map<number, CategoryChoice>();
+  /** the row whose choice counts for all of the same, by their number */
+  private readonly lastForAll = new Map<number, number>();
+  /** the category each row gets, by its number */
+  private categoryByRow = new Map<number, number>();
+
   private accounts: BankAccount[] = [];
   private file?: File;
   private request?: Subscription;
   private readonly statements = inject(StatementService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
@@ -65,9 +80,10 @@ export class UploadComponent implements OnInit {
 
   load(): void {
     this.state = 'loading';
-    this.statements.accounts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: accounts => {
+    forkJoin([this.statements.accounts(), this.categoryService.list()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ([accounts, categories]) => {
         this.accounts = accounts;
+        this.categories = categories;
         this.state = 'ready';
       },
       error: err => {
@@ -86,6 +102,7 @@ export class UploadComponent implements OnInit {
     this.busy = false;
     this.sections = [];
     this.shownInFull.clear();
+    this.chosen.clear();
     this.confirmed = false;
     this.rowsMayBeMissing = false;
     this.errorMessage = '';
@@ -111,7 +128,7 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.saving = true;
     this.errorMessage = '';
-    this.request = this.statements.save(this.file, this.choices(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
         this.saving = false;
@@ -120,6 +137,36 @@ export class UploadComponent implements OnInit {
       },
       error: err => this.fail(err, 'upload.saveFailed')
     });
+  }
+
+  categoryOf(row: StatementRow): number | null {
+    return this.categoryByRow.get(row.number) ?? null;
+  }
+
+  /** @returns whether the choice for the row counts for all of the same shop, partner or kind, null if it has no choice that counts */
+  forAll(row: StatementRow): boolean | null {
+    return this.effectiveChoice(row)?.all ?? null;
+  }
+
+  /**
+   * A first category of a shop is for all of its rows. One of a person is not, because they can pay for different things,
+   * and neither is a change of a category that is known already.
+   */
+  categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
+      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null)): void {
+    if (all) {
+      // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back
+      this.allRows().filter(({number, same}) => same === row.same && !this.chosen.get(number)?.all)
+        .forEach(({number}) => this.chosen.delete(number));
+    }
+    // to the end, because the last one counts
+    this.chosen.delete(row.number);
+    this.chosen.set(row.number, {categoryId, all});
+    this.assignCategories();
+  }
+
+  get uncategorised(): number {
+    return this.allRows().filter(row => row.categorisable && this.categoryOf(row) === null).length;
   }
 
   accountsFor(section: Section): BankAccount[] {
@@ -193,6 +240,44 @@ export class UploadComponent implements OnInit {
     return this.sections.some(section => section.balanceDay && !isAmount(section.balance)) ? 'upload.missingBalance' : null;
   }
 
+  private allRows(): StatementRow[] {
+    return this.allParts().flatMap(part => part.rows);
+  }
+
+  private assignCategories(): void {
+    const rows = this.allRows().filter(row => row.categorisable);
+    const groups = new Map(rows.map(({number, same}) => [number, same]));
+    this.lastForAll.clear();
+    this.chosen.forEach(({all}, number) => {
+      const same = groups.get(number) ?? null;
+      if (all && same !== null) {
+        this.lastForAll.set(same, number);
+      }
+    });
+    this.categoryByRow = new Map();
+    for (const row of rows) {
+      const last = row.same === null ? undefined : this.lastForAll.get(row.same);
+      const category = (this.effectiveChoice(row) ?? (last === undefined ? undefined : this.chosen.get(last)))?.categoryId ?? row.categoryId;
+      if (category !== null) {
+        this.categoryByRow.set(row.number, category);
+      }
+    }
+  }
+
+  /** The choice made for the row, unless a later one for all of the same replaced it. */
+  private effectiveChoice({number, same}: StatementRow): CategoryChoice | undefined {
+    const choice = this.chosen.get(number);
+    return choice?.all && same !== null && this.lastForAll.get(same) !== number ? undefined : choice;
+  }
+
+  /** Rows that are saved already by now get no category. */
+  private chosenCategories(): RowCategory[] {
+    return this.allRows().filter(({categorisable}) => categorisable).flatMap(row => {
+      const choice = this.effectiveChoice(row);
+      return choice ? [{row: row.number, ...choice}] : [];
+    });
+  }
+
   private allParts(): StatementPart[] {
     return this.sections.flatMap(section => section.parts);
   }
@@ -206,6 +291,7 @@ export class UploadComponent implements OnInit {
         this.busy = false;
         this.rowsMayBeMissing = rowsMayBeMissing;
         this.sections = sections.map(section => this.withChoice(section));
+        this.assignCategories();
       },
       error: err => {
         this.forgetUncompared();

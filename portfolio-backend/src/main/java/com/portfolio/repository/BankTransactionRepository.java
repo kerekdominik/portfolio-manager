@@ -2,9 +2,11 @@ package com.portfolio.repository;
 
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
 import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
+import com.portfolio.entity.enums.TransactionKind;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -27,16 +29,48 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             """;
 
     /** Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out. */
-    @EntityGraph(attributePaths = {"account", "pocket"})
+    @EntityGraph(attributePaths = {"account", "pocket", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
             + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
-            + "order by t.completedAt desc, t.id desc")
-    Slice<BankTransaction> findListed(List<BankAccount> accounts, Pageable page);
+            + "and (:withoutCategory = false or t.category is null and not exists (select o from BankTransaction o where "
+            + OTHER_SIDE + ")) order by t.completedAt desc, t.id desc")
+    Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
+
+    @Query("select t from BankTransaction t where t.account.user = :user and t.shop = :shop")
+    List<BankTransaction> findByShop(User user, String shop);
+
+    @Query("select t from BankTransaction t where t.account.user = :user and t.partnerHash = :partnerHash")
+    List<BankTransaction> findByPartner(User user, String partnerHash);
+
+    @Query("select t from BankTransaction t where t.account.user = :user and t.kind = :kind")
+    List<BankTransaction> findByKind(User user, TransactionKind kind);
+
+    interface CategoryCount {
+        Long getCategoryId();
+
+        Long getTransactions();
+    }
+
+    @Query("select t.category.id as categoryId, count(t) as transactions from BankTransaction t "
+            + "where t.account.user = :user and t.category is not null group by t.category.id")
+    List<CategoryCount> countByCategory(User user);
+
+    boolean existsByCategory(Category category);
+
+    @Modifying
+    @Query("update BankTransaction t set t.category = :to where t.category = :from")
+    void moveCategory(Category from, Category to);
 
     /** Which of the transactions are moves to, from or between pockets. */
     @Query("select t.id from BankTransaction t where t in :among and exists (select o from BankTransaction o where "
             + OTHER_SIDE + ")")
     Set<Long> findMoves(List<BankTransaction> among);
+
+    /** The other side of a move can arrive in a later statement, after the first one was given a category. */
+    @Modifying
+    @Query("update BankTransaction t set t.category = null where t.account = :account and t.category is not null "
+            + "and exists (select o from BankTransaction o where " + OTHER_SIDE + ")")
+    void clearCategoriesOfMoves(BankAccount account);
 
     @Query("select o from BankTransaction o, BankTransaction t where t = :transaction and " + OTHER_SIDE)
     List<BankTransaction> findOtherSides(BankTransaction transaction);

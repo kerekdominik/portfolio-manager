@@ -11,7 +11,12 @@ describe('UploadComponent', () => {
 
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false};
   const euros = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Euros', joint: false};
-  const row = (text: string, status = 'NEW') => ({day: '2026-12-02', text, amount: -900, fee: 0, status});
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
+  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
+  const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', text, amount: -900, fee: 0, status, categorisable: false,
+    categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null});
+  const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
+    ({...row(text), number, categorisable: true, rememberedBy: 'SHOP', same, categoryId});
   const part = (...rows: object[]) => ({product: 'Current', brokenRow: null as number | null, continues: true, rows});
   const pockets = {...part(row('Pocket Withdrawal')), product: 'Savings'};
   const current = (accountId: number | null, ...rows: object[]) => ({bank: 'REVOLUT', currency: 'HUF', accountId, balanceDay: null, dayOver: false, expectedBalance: null, parts: [part(...rows)]});
@@ -38,6 +43,7 @@ describe('UploadComponent', () => {
 
   function choose(file = new File(['x'], 'statement.csv')) {
     http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros, salary]));
+    http.match('/api/categories').forEach(request => request.flush([groceries, pets]));
     fixture.detectChanges();
     const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
     const files = new DataTransfer();
@@ -55,7 +61,7 @@ describe('UploadComponent', () => {
   }
 
   function pick(value: string, section = 0) {
-    const select = page.querySelectorAll('select')[section];
+    const select = page.querySelectorAll('.account-choice')[section] as HTMLSelectElement;
     select.value = value;
     select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
@@ -87,7 +93,7 @@ describe('UploadComponent', () => {
     choose();
     preview(current(null, row('Bean Cafe')));
 
-    const options = Array.from(page.querySelectorAll('option'), option => option.textContent!.trim());
+    const options = Array.from(page.querySelectorAll('.account-choice option'), option => option.textContent!.trim());
     expect(options).toContain('Everyday');
     expect(options).not.toContain('Euros');
   });
@@ -162,7 +168,7 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
 
     expect(page.querySelector('mat-spinner')).not.toBeNull();
-    expect(page.querySelector('select')!.disabled).toBeTrue();
+    expect(page.querySelector<HTMLSelectElement>('.account-choice')!.disabled).toBeTrue();
     expect(page.querySelector<HTMLInputElement>('input[type=file]')!.disabled).toBeTrue();
     http.expectOne('/api/statements').flush({saved: 1});
   });
@@ -176,7 +182,7 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
 
     expect(text('[role="alert"]')).toContain('another account');
-    expect(page.querySelector('select')!.value).toBe('');
+    expect(page.querySelector<HTMLSelectElement>('.account-choice')!.value).toBe('');
     expect(page.querySelector('.name')).toBeNull();
   });
 
@@ -233,10 +239,12 @@ describe('UploadComponent', () => {
   it('offers a retry when the accounts cannot be loaded', () => {
     spyOn(console, 'error');
     http.expectOne('/api/bank-accounts').flush('', {status: 500, statusText: 'Server Error'});
+    expect(http.expectOne('/api/categories').cancelled).toBeTrue();
     fixture.detectChanges();
 
     page.querySelector<HTMLButtonElement>('.error button')!.click();
     http.expectOne('/api/bank-accounts').flush([]);
+    http.expectOne('/api/categories').flush([]);
     fixture.detectChanges();
 
     expect(page.querySelector('input[type=file]')).not.toBeNull();
@@ -304,8 +312,8 @@ describe('UploadComponent', () => {
     preview(otp(null, null));
 
     // an account at OTP is recognised by its number, so no other one is offered
-    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', 'new']);
-    expect(page.querySelector('select')!.value).toBe('new');
+    expect(Array.from(page.querySelectorAll<HTMLOptionElement>('.account-choice option'), option => option.value)).toEqual(['', 'new']);
+    expect(page.querySelector<HTMLSelectElement>('.account-choice')!.value).toBe('new');
     expect(text()).toContain('Balance at the end of Dec 10, 2026');
     expect(text()).toContain('not of today');
     type('.name', 'Salary');
@@ -325,7 +333,7 @@ describe('UploadComponent', () => {
     choose();
     preview(otp(3, 11500));
 
-    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', '3']);
+    expect(Array.from(page.querySelectorAll<HTMLOptionElement>('.account-choice option'), option => option.value)).toEqual(['', '3']);
     expect(page.querySelector<HTMLInputElement>('.balance')!.value).toBe('11500');
     expect(page.querySelector('.difference')).toBeNull();
     expect(save().disabled).toBeFalse();
@@ -352,7 +360,7 @@ describe('UploadComponent', () => {
     choose();
     preview(current(null, row('Bean Cafe')));
 
-    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', '1', 'new']);
+    expect(Array.from(page.querySelectorAll<HTMLOptionElement>('.account-choice option'), option => option.value)).toEqual(['', '1', 'new']);
     expect(page.querySelector('.balance')).toBeNull();
   });
 
@@ -365,5 +373,98 @@ describe('UploadComponent', () => {
     choose();
     preview(otp(null, null));
     expect(page.querySelector('.filtered')).toBeNull();
+  });
+
+  const categories = () => Array.from(page.querySelectorAll<HTMLSelectElement>('.category select'), select => select.value);
+
+  function categorise(index: number, value: string) {
+    const select = page.querySelectorAll<HTMLSelectElement>('.category select')[index];
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  const chosenCategories = async (request: TestRequest) => JSON.parse(await (request.request.body.get('categories') as Blob).text());
+
+  it('marks the rows that need a category', () => {
+    choose();
+    preview(current(1, shop(0, 'Bean Cafe', 0), shop(1, 'Pet Shop', 1, 22), row('Old Shop', 'SAVED')));
+
+    expect(categories()).toEqual(['', '22']);
+    expect(text('.uncategorised')).toContain('1 row needs a category');
+    expect(page.querySelectorAll('.needs-category')).toHaveSize(1);
+    expect(Array.from(page.querySelectorAll('.category optgroup option'), option => option.textContent!.trim()).slice(0, 2)).toEqual(['Groceries', 'Pets']);
+  });
+
+  it('applies a category to the same shop, and saves it', async () => {
+    choose();
+    preview(current(1, shop(3, 'Bean Cafe', 0), shop(4, 'Pet Shop', 1), shop(5, 'Bean Cafe', 0)));
+
+    categorise(0, '21');
+    expect(categories()).toEqual(['21', '', '21']);
+    categorise(2, '22');
+    expect(categories()).toEqual(['21', '', '22']);
+    save().click();
+
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 21, all: true}, {row: 5, categoryId: 22, all: false}]);
+    request.flush({saved: 3});
+  });
+
+  it('can give one row a category of its own', async () => {
+    choose();
+    preview(current(1, shop(3, 'Bean Cafe', 0, 21), shop(5, 'Bean Cafe', 0, 21)));
+
+    categorise(0, '22');
+    expect(text('.category')).toContain('Also for all others of this shop');
+    expect(page.querySelector<HTMLInputElement>('.category .all-same')!.checked).toBeFalse();
+    expect(categories()).toEqual(['22', '21']);
+    save().click();
+
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 22, all: false}]);
+    request.flush({saved: 2});
+  });
+
+  it('keeps chosen categories for another account but not for another file', () => {
+    choose();
+    preview(current(1, shop(3, 'Bean Cafe', 0)));
+    categorise(0, '21');
+    pick('new');
+    preview(current(null, shop(3, 'Bean Cafe', 4)));
+    expect(categories()).toEqual(['21']);
+
+    choose();
+    preview(current(1, shop(3, 'Tea House', 0)));
+    expect(categories()).toEqual(['']);
+  });
+
+  it('brings back the earlier category when one for all is taken back', () => {
+    choose();
+    preview(current(1, shop(3, 'Bean Cafe', 0), shop(4, 'Bean Cafe', 0), shop(5, 'Bean Cafe', 0)));
+    const toggle = (index: number) => {
+      page.querySelectorAll<HTMLInputElement>('.all-same')[index].click();
+      fixture.detectChanges();
+    };
+
+    categorise(0, '21');
+    categorise(1, '22');
+    toggle(1);
+    expect(categories()).toEqual(['22', '22', '22']);
+    toggle(0);
+    expect(categories()).toEqual(['21', '22', '21']);
+    categorise(1, '21');
+    expect(page.querySelectorAll<HTMLInputElement>('.all-same')[1].checked).toBeFalse();
+  });
+
+  it('does not apply the category of a person to all of their transfers unless asked', () => {
+    choose();
+    const friend = (number: number) => ({...shop(number, 'Invented Person', 0), rememberedBy: 'PARTNER'});
+    preview(current(1, friend(3), friend(4)));
+
+    categorise(0, '21');
+
+    expect(categories()).toEqual(['21', '']);
+    expect(page.querySelector<HTMLInputElement>('.all-same')!.checked).toBeFalse();
   });
 });

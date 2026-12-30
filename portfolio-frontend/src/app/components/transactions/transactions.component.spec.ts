@@ -11,8 +11,10 @@ describe('TransactionsComponent', () => {
 
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 100, inPockets: null, pockets: [{id: 5, name: 'Holiday', shared: false}]};
   const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: 1, inPockets: null, pockets: []};
-  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false};
-  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false};
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
+  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
+  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null};
+  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null};
 
   const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
   const added = {...withdrawal, id: 13, move: null, inPockets: true, pocket: 'Holiday', madeByOther: true};
@@ -32,6 +34,7 @@ describe('TransactionsComponent', () => {
 
   function respond(transactions: object[], more = false) {
     http.expectOne('/api/bank-accounts').flush([everyday, ours]);
+    http.expectOne('/api/categories').flush([groceries, pets]);
     http.expectOne('/api/transactions?page=0').flush({transactions, more});
     fixture.detectChanges();
   }
@@ -98,6 +101,7 @@ describe('TransactionsComponent', () => {
     spyOn(console, 'error');
     http.expectOne('/api/transactions?page=0').flush('', {status: 500, statusText: 'Server Error'});
     expect(http.expectOne('/api/bank-accounts').cancelled).toBeTrue();
+    expect(http.expectOne('/api/categories').cancelled).toBeTrue();
     fixture.detectChanges();
 
     page.querySelector<HTMLButtonElement>('.error button')!.click();
@@ -180,5 +184,63 @@ describe('TransactionsComponent', () => {
     respond([{...rent, id: 1, kind: 'CASH'}, {...rent, id: 2, kind: 'FEE'}, {...rent, id: 3, kind: 'INTEREST'}]);
 
     expect(Array.from(page.querySelectorAll('.transaction .who b'), name => name.textContent)).toEqual(['Cash', 'Bank fee', 'Interest']);
+  });
+
+  function correctFirst(category: string) {
+    click('.edit-category');
+    const select = page.querySelector<HTMLSelectElement>('.category-form select')!;
+    select.value = category;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  it('corrects the category of all of the same shop', () => {
+    respond([coffee, {...coffee, id: 14, categoryId: 21}, rent, withdrawal]);
+    expect(rows()[0]).toContain('No category');
+    expect(rows()[1]).toContain('Groceries');
+    expect(rows()[3]).not.toContain('No category');
+
+    correctFirst('22');
+    expect(page.querySelector('.category-form')!.textContent).toContain('Also for all others of this shop, past and future');
+    click('.all-same');
+    click('.category-form .primary');
+    const request = http.expectOne('/api/transactions/10/category');
+    expect(request.request.body).toEqual({categoryId: 22, all: true});
+    request.flush({changed: [10, 14]});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Pets');
+    expect(rows()[1]).toContain('Pets');
+    expect(rows()[2]).toContain('No category');
+    expect(page.querySelector('.category-form')).toBeNull();
+  });
+
+  it('says when a category could not be saved, and does not offer others where there are none', () => {
+    respond([{...coffee, rememberedBy: null}]);
+    click('.edit-category');
+    expect(page.querySelector('.all-same')).toBeNull();
+    expect(page.querySelector<HTMLButtonElement>('.category-form .primary')!.disabled).toBeTrue();
+    click('.category-form button[type=button]');
+
+    correctFirst('22');
+    click('.category-form .primary');
+    http.expectOne('/api/transactions/10/category').flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('could not be saved');
+  });
+
+  it('can list only those that need a category, and starts over after each correction', () => {
+    respond([coffee, rent]);
+    click('.without-category');
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [coffee], more: true});
+    fixture.detectChanges();
+    expect(rows()).toHaveSize(1);
+
+    correctFirst('21');
+    click('.category-form .primary');
+    http.expectOne('/api/transactions/10/category').flush({changed: [10]});
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false});
+    fixture.detectChanges();
+    expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
   });
 });

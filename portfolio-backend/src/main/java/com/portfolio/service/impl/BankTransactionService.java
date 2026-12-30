@@ -9,6 +9,7 @@ import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.repository.BankAccountRepository;
@@ -60,14 +61,23 @@ public class BankTransactionService {
         return LastBalance.of(transactions.findFirst10ByAccountAndInPocketsOrderByCompletedAtDescIdDesc(account, inPockets));
     }
 
-    /** @param accountId null for all accounts */
-    public TransactionPageDto transactions(User user, Long accountId, int page) {
+    /**
+     * @param accountId       null for all accounts
+     * @param withoutCategory only those that need a category
+     */
+    public TransactionPageDto transactions(User user, Long accountId, boolean withoutCategory, int page) {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
-        Slice<BankTransaction> found = transactions.findListed(chosen, PageRequest.of(page, PAGE_SIZE));
+        Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
         Set<Long> moves = transactions.findMoves(found.getContent());
-        return new TransactionPageDto(found.map(transaction -> mapper.toDto(transaction,
-                moves.contains(transaction.getId()) ? move(transaction) : null)).getContent(), found.hasNext());
+        return new TransactionPageDto(found.map(transaction -> moves.contains(transaction.getId())
+                ? mapper.toDto(transaction, move(transaction), null)
+                : mapper.toDto(transaction, null, rememberedBy(transaction))).getContent(), found.hasNext());
+    }
+
+    private static RememberedBy rememberedBy(BankTransaction transaction) {
+        CategoryKey key = CategoryKey.of(transaction);
+        return key == null ? null : key.by();
     }
 
     private static Move move(BankTransaction transaction) {

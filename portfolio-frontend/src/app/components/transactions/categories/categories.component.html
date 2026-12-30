@@ -1,0 +1,102 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'categories.title' | t }}</h1>
+    <a class="button" routerLink="/transactions">{{ 'upload.back' | t }}</a>
+  </div>
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'categories.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'categories.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('ready') {
+      <p class="hint">{{ 'categories.hint' | t }}</p>
+      @if (edited === 'new') {
+        <section class="card"><ng-container [ngTemplateOutlet]="form"></ng-container></section>
+      } @else {
+        <button type="button" class="add more" [disabled]="busy" (click)="edit('new')">{{ 'categories.add' | t }}</button>
+      }
+
+      @for (type of types; track type) {
+        @if (ofType(type).length) {
+          <section class="card">
+            <h2>{{ typeNames[type] | t }}</h2>
+            @for (category of ofType(type); track category.id) {
+              <div class="category transaction">
+                <span class="who">
+                  <b>{{ category | categoryName }}</b>
+                  @if (type === 'SPENDING') {
+                    <small>{{ (category.fixed ? 'categories.fixed' : 'categories.flexible') | t }}</small>
+                  }
+                </span>
+                @if (!category.standard && edited !== category && deleted !== category) {
+                  <span class="links">
+                    <button type="button" class="edit" [disabled]="busy" (click)="edit(category)"
+                            [attr.aria-label]="'categories.editOf' | t:{name: category.name ?? ''}">{{ 'categories.edit' | t }}</button>
+                    <button type="button" class="delete" [disabled]="busy" (click)="askToDelete(category)"
+                            [attr.aria-label]="'categories.deleteOf' | t:{name: category.name ?? ''}">{{ 'common.delete' | t }}</button>
+                  </span>
+                }
+                @if (edited === category) {
+                  <ng-container [ngTemplateOutlet]="form"></ng-container>
+                }
+                @if (deleted === category) {
+                  <div class="correction deletion">
+                    @if (category.transactions) {
+                      <p>{{ (category.transactions === 1 ? 'categories.moveOne' : 'categories.moveMany') | t:{count: category.transactions} }}</p>
+                      <app-category-select [categories]="others(category)" [value]="moveTo" [disabled]="busy"
+                                           [label]="'categories.moveTo' | t" (chosen)="moveTo = $event"></app-category-select>
+                    } @else {
+                      <p>{{ 'categories.confirmDelete' | t:{name: category.name ?? ''} }}</p>
+                    }
+                    @if (errorMessage) {
+                      <p class="failure" role="alert">{{ errorMessage }}</p>
+                    }
+                    <span class="links">
+                      <button type="button" class="confirm primary" [disabled]="busy || (category.transactions > 0 && moveTo === null)"
+                              (click)="delete(category)">{{ 'common.delete' | t }}</button>
+                      <button type="button" [disabled]="busy" (click)="close()">{{ 'common.cancel' | t }}</button>
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+      }
+    }
+  }
+</main>
+
+<ng-template #form>
+  <form class="correction" (submit)="$event.preventDefault(); save()">
+    <label class="field">{{ 'categories.name' | t }}
+      <input #typed class="name" type="text" maxlength="50" [value]="name" [disabled]="busy" (input)="name = typed.value">
+    </label>
+    <label class="field">{{ 'categories.type' | t }}
+      <select #kind class="type" [disabled]="busy" (change)="setType(kind.value)">
+        @for (option of types; track option) {
+          <option [value]="option" [selected]="option === type">{{ typeNames[option] | t }}</option>
+        }
+      </select>
+    </label>
+    @if (type === 'SPENDING') {
+      <label class="check">
+        <input #monthly class="fixed" type="checkbox" [checked]="fixed" [disabled]="busy" (change)="fixed = monthly.checked">
+        {{ 'categories.fixedHint' | t }}
+      </label>
+    }
+    @if (errorMessage) {
+      <p class="failure" role="alert">{{ errorMessage }}</p>
+    }
+    <span class="links">
+      <button type="submit" class="save primary" [disabled]="busy || !name.trim()">{{ 'common.save' | t }}</button>
+      <button type="button" [disabled]="busy" (click)="close()">{{ 'common.cancel' | t }}</button>
+    </span>
+  </form>
+</ng-template>

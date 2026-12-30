@@ -48,7 +48,13 @@ export interface Transaction {
   madeByOther: boolean;
   /** the user said so, otherwise the pocket and who made it are worked out from the statement */
   confirmed: boolean;
+  /** null if it has none yet */
+  categoryId: number | null;
+  /** what others can get the same category by, null if nothing */
+  rememberedBy: RememberedBy | null;
 }
+
+export type RememberedBy = 'SHOP' | 'PARTNER' | 'KIND';
 
 export interface TransactionPage {
   transactions: Transaction[];
@@ -56,11 +62,20 @@ export interface TransactionPage {
 }
 
 export interface StatementRow {
+  /** its place in the file */
+  number: number;
   day: string;
   text: string;
   amount: number;
   fee: number;
   status: 'NEW' | 'SAVED' | 'SKIPPED';
+  /** it is new and not a move to or from a pocket */
+  categorisable: boolean;
+  /** the category remembered for it */
+  categoryId: number | null;
+  rememberedBy: RememberedBy | null;
+  /** rows with the same number are of the same shop, partner or kind, null if that is not known */
+  same: number | null;
 }
 
 /** The rows of one account, which has one currency. */
@@ -115,6 +130,14 @@ export interface AccountChoice {
   balance?: number;
 }
 
+/** A category chosen for a row of a statement, by the number of the row. */
+export interface RowCategory {
+  row: number;
+  categoryId: number;
+  /** also for all others of the same shop, partner or kind, past and future */
+  all: boolean;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -127,11 +150,17 @@ export class StatementService {
     return this.http.get<BankAccount[]>(`${this.url}/bank-accounts`);
   }
 
-  /** @param account null for all accounts */
-  transactions(page: number, account: number | null): Observable<TransactionPage> {
+  /**
+   * @param account null for all accounts
+   * @param withoutCategory only those that need a category
+   */
+  transactions(page: number, account: number | null, withoutCategory = false): Observable<TransactionPage> {
     let params = new HttpParams().set('page', page);
     if (account !== null) {
       params = params.set('account', account);
+    }
+    if (withoutCategory) {
+      params = params.set('withoutCategory', true);
     }
     return this.http.get<TransactionPage>(`${this.url}/transactions`, {params});
   }
@@ -145,9 +174,11 @@ export class StatementService {
    * @param confirmed save it although its balances do not add up
    * @returns how many transactions were added
    */
-  save(file: File, choices: AccountChoice[], confirmed: boolean): Observable<number> {
+  save(file: File, choices: AccountChoice[], categories: RowCategory[], confirmed: boolean): Observable<number> {
+    const data = form(file, choices);
+    data.append('categories', json(categories));
     const params = confirmed ? {confirmed} : undefined;
-    return this.http.post<{ saved: number }>(`${this.url}/statements`, form(file, choices), {params}).pipe(
+    return this.http.post<{ saved: number }>(`${this.url}/statements`, data, {params}).pipe(
       map(result => result.saved)
     );
   }
@@ -179,6 +210,10 @@ export class StatementService {
 function form(file: File, choices: AccountChoice[]): FormData {
   const data = new FormData();
   data.append('file', file);
-  data.append('choices', new Blob([JSON.stringify(choices)], {type: 'application/json'}));
+  data.append('choices', json(choices));
   return data;
+}
+
+function json(content: unknown): Blob {
+  return new Blob([JSON.stringify(content)], {type: 'application/json'});
 }

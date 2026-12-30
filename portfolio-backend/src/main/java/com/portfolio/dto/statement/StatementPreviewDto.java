@@ -1,6 +1,7 @@
 package com.portfolio.dto.statement;
 
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.RememberedBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,7 +44,14 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
     public record PartDto(String product, Integer brokenRow, boolean continues, List<RowDto> rows) {
     }
 
-    public record RowDto(LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status) {
+    /**
+     * @param number        its place in the file, to choose a category for it
+     * @param categorisable it is new and not a move to or from a pocket
+     * @param categoryId    the category remembered for it. Without one, the user has to choose
+     * @param same          rows with the same number are of the same shop, partner or kind. Null if it is not known
+     */
+    public record RowDto(int number, LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status,
+                         boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

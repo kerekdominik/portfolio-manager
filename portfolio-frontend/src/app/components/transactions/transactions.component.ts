@@ -7,7 +7,10 @@ import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
+import { Category, CategoryService } from '../services/category.service';
 import { reason } from '../services/reason';
+import { categoryName, SAME_LABELS } from './categories/category-name';
+import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
@@ -16,15 +19,18 @@ const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
 export class TransactionsComponent implements OnInit {
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   accounts: BankAccount[] = [];
+  categories: Category[] = [];
   /** null for all accounts */
   account: number | null = null;
+  /** only those that need a category */
+  withoutCategory = false;
   transactions: Transaction[] = [];
   more = false;
   loadingMore = false;
@@ -36,9 +42,16 @@ export class TransactionsComponent implements OnInit {
   correcting = false;
   correctionError = '';
 
+  /** the id of the transaction whose category is being changed */
+  categorised: number | null = null;
+  category: number | null = null;
+  all = false;
+  readonly sameLabels = SAME_LABELS;
+
   private page = 0;
   private request?: Subscription;
   private readonly statements = inject(StatementService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
@@ -47,10 +60,11 @@ export class TransactionsComponent implements OnInit {
 
   load(): void {
     this.start();
-    this.request = forkJoin([this.statements.accounts(), this.statements.transactions(0, this.account)])
+    this.request = forkJoin([this.statements.accounts(), this.categoryService.list(), this.statements.transactions(0, this.account, this.withoutCategory)])
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: ([accounts, page]) => {
+        next: ([accounts, categories, page]) => {
           this.accounts = accounts;
+          this.categories = categories;
           this.show(page);
         },
         error: err => this.fail(err)
@@ -59,8 +73,17 @@ export class TransactionsComponent implements OnInit {
 
   choose(account: string): void {
     this.account = account ? Number(account) : null;
+    this.reload();
+  }
+
+  filter(withoutCategory: boolean): void {
+    this.withoutCategory = withoutCategory;
+    this.reload();
+  }
+
+  private reload(): void {
     this.start();
-    this.request = this.statements.transactions(0, this.account).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(0, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.show(page),
       error: err => this.fail(err)
     });
@@ -69,7 +92,7 @@ export class TransactionsComponent implements OnInit {
   loadMore(): void {
     this.loadingMore = true;
     this.moreFailed = false;
-    this.request = this.statements.transactions(this.page + 1, this.account).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(this.page + 1, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page++;
         this.transactions = [...this.transactions, ...page.transactions];
@@ -90,7 +113,43 @@ export class TransactionsComponent implements OnInit {
       .flatMap(({pockets}) => pockets.map(({name}) => name));
   }
 
+  categoryOf(transaction: Transaction): string | null {
+    const category = this.categories.find(({id}) => id === transaction.categoryId);
+    return category ? categoryName(category) : null;
+  }
+
+  editCategory(transaction: Transaction): void {
+    this.edited = null;
+    this.categorised = transaction.id;
+    this.category = transaction.categoryId;
+    this.all = false;
+    this.correctionError = '';
+  }
+
+  correctCategory(transaction: Transaction, categoryId: number): void {
+    this.correcting = true;
+    this.correctionError = '';
+    this.categoryService.correct(transaction.id, categoryId, this.all).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: changed => {
+        this.correcting = false;
+        this.categorised = null;
+        if (this.withoutCategory) {
+          // the pages have moved, because the corrected ones are no longer on them
+          this.reload();
+          return;
+        }
+        const ids = new Set(changed);
+        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId} : listed);
+      },
+      error: err => {
+        this.correcting = false;
+        this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
+  }
+
   edit(transaction: Transaction): void {
+    this.categorised = null;
     this.edited = transaction.id;
     this.madeByOther = transaction.madeByOther;
     this.correctionError = '';
@@ -148,6 +207,7 @@ export class TransactionsComponent implements OnInit {
     this.request?.unsubscribe();
     this.state = 'loading';
     this.edited = null;
+    this.categorised = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }
