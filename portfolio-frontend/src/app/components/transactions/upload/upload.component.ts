@@ -30,6 +30,8 @@ interface Section extends StatementSection {
   balance: string;
 }
 
+type CategoryChoice = Omit<RowCategory, 'row'>;
+
 @Component({
   selector: 'app-upload',
   standalone: true,
@@ -59,7 +61,9 @@ export class UploadComponent implements OnInit {
   categories: Category[] = [];
   readonly sameLabels = SAME_LABELS;
   /** what the user chose, by the number of the row */
-  private readonly chosen = new Map<number, { categoryId: number; all: boolean }>();
+  private readonly chosen = new Map<number, CategoryChoice>();
+  /** the row whose choice counts for all of the same, by their number */
+  private readonly lastForAll = new Map<number, number>();
   /** the category each row gets, by its number */
   private categoryByRow = new Map<number, number>();
 
@@ -139,16 +143,24 @@ export class UploadComponent implements OnInit {
     return this.categoryByRow.get(row.number) ?? null;
   }
 
-  /** @returns whether the choice for the row counts for all of the same shop, partner or kind, null if none was made */
+  /** @returns whether the choice for the row counts for all of the same shop, partner or kind, null if it has no choice that counts */
   forAll(row: StatementRow): boolean | null {
-    return this.chosen.get(row.number)?.all ?? null;
+    return this.effectiveChoice(row)?.all ?? null;
   }
 
-  categorise(row: StatementRow, categoryId: number, all = row.same !== null): void {
+  /**
+   * A first category of a shop is for all of its rows. One of a person is not, because they can pay for different things,
+   * and neither is a change of a category that is known already.
+   */
+  categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
+      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null)): void {
     if (all) {
-      // the last choice counts for all of them
-      this.allRows().filter(({same}) => same === row.same).forEach(({number}) => this.chosen.delete(number));
+      // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back
+      this.allRows().filter(({number, same}) => same === row.same && !this.chosen.get(number)?.all)
+        .forEach(({number}) => this.chosen.delete(number));
     }
+    // to the end, because the last one counts
+    this.chosen.delete(row.number);
     this.chosen.set(row.number, {categoryId, all});
     this.assignCategories();
   }
@@ -234,27 +246,35 @@ export class UploadComponent implements OnInit {
 
   private assignCategories(): void {
     const rows = this.allRows().filter(row => row.categorisable);
-    const forAll = new Map<number, number>();
-    for (const {number, same} of rows) {
-      const choice = this.chosen.get(number);
-      if (choice?.all && same !== null) {
-        forAll.set(same, choice.categoryId);
+    const groups = new Map(rows.map(({number, same}) => [number, same]));
+    this.lastForAll.clear();
+    this.chosen.forEach(({all}, number) => {
+      const same = groups.get(number) ?? null;
+      if (all && same !== null) {
+        this.lastForAll.set(same, number);
       }
-    }
+    });
     this.categoryByRow = new Map();
-    for (const {number, same, categoryId} of rows) {
-      const category = this.chosen.get(number)?.categoryId ?? (same === null ? undefined : forAll.get(same)) ?? categoryId;
+    for (const row of rows) {
+      const last = row.same === null ? undefined : this.lastForAll.get(row.same);
+      const category = (this.effectiveChoice(row) ?? (last === undefined ? undefined : this.chosen.get(last)))?.categoryId ?? row.categoryId;
       if (category !== null) {
-        this.categoryByRow.set(number, category);
+        this.categoryByRow.set(row.number, category);
       }
     }
   }
 
-  /** Of rows that are saved already by now, the server takes no category. */
+  /** The choice made for the row, unless a later one for all of the same replaced it. */
+  private effectiveChoice({number, same}: StatementRow): CategoryChoice | undefined {
+    const choice = this.chosen.get(number);
+    return choice?.all && same !== null && this.lastForAll.get(same) !== number ? undefined : choice;
+  }
+
+  /** Rows that are saved already by now get no category. */
   private chosenCategories(): RowCategory[] {
-    return this.allRows().flatMap(({number, categorisable}) => {
-      const choice = this.chosen.get(number);
-      return categorisable && choice ? [{row: number, ...choice}] : [];
+    return this.allRows().filter(({categorisable}) => categorisable).flatMap(row => {
+      const choice = this.effectiveChoice(row);
+      return choice ? [{row: row.number, ...choice}] : [];
     });
   }
 

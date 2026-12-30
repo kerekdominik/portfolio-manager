@@ -244,4 +244,34 @@ class CategoryApiTest extends StatementApiSupport {
         assertEquals(204, delete("/api/categories/" + pets, token).statusCode());
         assertTrue(part(preview(HEADER + COFFEE, null, token), 0).path("rows").get(0).path("categoryId").isNull());
     }
+
+    @Test
+    void aSavedRowInAFileChangesNoCategory() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + COFFEE, NEW_CURRENT, token);
+        long other = standard("OTHER", token);
+
+        HttpResponse<String> again = upload("/api/statements?confirmed=true", HEADER + COFFEE, into(onlyAccount(token)),
+                "[{\"row\":0,\"categoryId\":%d,\"all\":true}]".formatted(other), token);
+
+        assertEquals(200, again.statusCode(), again.body());
+        assertTrue(transactions(token).get(0).path("categoryId").isNull());
+        assertEquals(0, category(other, token).path("transactions").asInt());
+    }
+
+    @Test
+    void aMoveLosesItsCategoryWhenItsOtherSideArrivesLater() throws Exception {
+        String token = signUp();
+        String inCurrent = "Transfer,Current,2026-12-11 08:00:00,2026-12-11 08:00:00,To pocket HUF Holiday from HUF,-500.00,0.00,HUF,COMPLETED,8600.00\n";
+        String inPocket = "Transfer,Savings,2026-12-11 08:00:00,2026-12-11 08:00:00,To pocket HUF Holiday from HUF,500.00,0.00,HUF,COMPLETED,500.00\n";
+        saveConfirmed(HEADER + inCurrent, NEW_CURRENT, token);
+        long other = standard("OTHER", token);
+        assertEquals(200, correct(transactions(token).get(0), other, false, token).statusCode());
+
+        saveConfirmed(HEADER + inPocket, into(onlyAccount(token)), token);
+
+        assertEquals(1, transactions(token).size());
+        assertTrue(transactions(token).get(0).path("categoryId").isNull());
+        assertEquals(0, category(other, token).path("transactions").asInt());
+    }
 }

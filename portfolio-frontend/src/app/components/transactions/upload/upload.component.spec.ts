@@ -403,11 +403,11 @@ describe('UploadComponent', () => {
     categorise(0, '21');
     expect(categories()).toEqual(['21', '', '21']);
     categorise(2, '22');
-    expect(categories()).toEqual(['22', '', '22']);
+    expect(categories()).toEqual(['21', '', '22']);
     save().click();
 
     const request = http.expectOne('/api/statements');
-    expect(await chosenCategories(request)).toEqual([{row: 5, categoryId: 22, all: true}]);
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 21, all: true}, {row: 5, categoryId: 22, all: false}]);
     request.flush({saved: 3});
   });
 
@@ -417,8 +417,7 @@ describe('UploadComponent', () => {
 
     categorise(0, '22');
     expect(text('.category')).toContain('Also for all others of this shop');
-    page.querySelector<HTMLInputElement>('.category .all-same')!.click();
-    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('.category .all-same')!.checked).toBeFalse();
     expect(categories()).toEqual(['22', '21']);
     save().click();
 
@@ -438,5 +437,34 @@ describe('UploadComponent', () => {
     choose();
     preview(current(1, shop(3, 'Tea House', 0)));
     expect(categories()).toEqual(['']);
+  });
+
+  it('brings back the earlier category when one for all is taken back', () => {
+    choose();
+    preview(current(1, shop(3, 'Bean Cafe', 0), shop(4, 'Bean Cafe', 0), shop(5, 'Bean Cafe', 0)));
+    const toggle = (index: number) => {
+      page.querySelectorAll<HTMLInputElement>('.all-same')[index].click();
+      fixture.detectChanges();
+    };
+
+    categorise(0, '21');
+    categorise(1, '22');
+    toggle(1);
+    expect(categories()).toEqual(['22', '22', '22']);
+    toggle(0);
+    expect(categories()).toEqual(['21', '22', '21']);
+    categorise(1, '21');
+    expect(page.querySelectorAll<HTMLInputElement>('.all-same')[1].checked).toBeFalse();
+  });
+
+  it('does not apply the category of a person to all of their transfers unless asked', () => {
+    choose();
+    const friend = (number: number) => ({...shop(number, 'Invented Person', 0), rememberedBy: 'PARTNER'});
+    preview(current(1, friend(3), friend(4)));
+
+    categorise(0, '21');
+
+    expect(categories()).toEqual(['21', '']);
+    expect(page.querySelector<HTMLInputElement>('.all-same')!.checked).toBeFalse();
   });
 });

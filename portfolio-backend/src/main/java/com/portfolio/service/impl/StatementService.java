@@ -29,6 +29,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -172,7 +173,7 @@ public class StatementService {
             throw new InvalidStatementException(
                     "The balances in the statement do not add up. Confirm that you want to save it");
         }
-        Map<Integer, Category> categoryByRow = remember(user, sections, chosenCategories);
+        Map<Integer, Category> categoryByRow = remember(user, sections, chosen, chosenCategories);
         Map<CategoryKey, Category> rules = categoryRules.rules(user);
         int added = 0;
         for (Map.Entry<String, List<MarkedRow>> section : sections.entrySet()) {
@@ -189,13 +190,23 @@ public class StatementService {
                 statementImport.ifPresent(saved -> balances.save(saved, statement.balanceDay(), statement.dayOver(), choice.balance()));
             }
             added += statementImport.map(StatementImport::getRowCount).orElse(0);
+            transactions.clearCategoriesOfMoves(account);
             pockets.giveOthersRowsToTheSharedPocket(account);
         }
         return added;
     }
 
-    /** @return the category chosen for each row. Those for all rows of a shop, partner or kind are remembered */
-    private Map<Integer, Category> remember(User user, Map<String, List<MarkedRow>> sections, List<RowCategoryDto> choices) {
+    /**
+     * Remembers the categories chosen for all rows of a shop, partner or kind. Rows that are saved already change nothing.
+     *
+     * @return the category chosen for each row
+     */
+    private Map<Integer, Category> remember(User user, Map<String, List<MarkedRow>> sections, Map<String, AccountChoiceDto> chosenAccounts,
+                                            List<RowCategoryDto> choices) {
+        if (choices.isEmpty()) {
+            return Map.of();
+        }
+        Set<Integer> newRows = newRows(user, sections, chosenAccounts);
         Map<Integer, MarkedRow> rows = sections.values().stream().flatMap(List::stream)
                 .collect(Collectors.toMap(MarkedRow::number, Function.identity()));
         Map<Integer, Category> chosen = new HashMap<>();
@@ -206,11 +217,22 @@ public class StatementService {
             Category category = categories.available(user, choice.categoryId());
             chosen.put(choice.row(), category);
             CategoryKey key = rows.get(choice.row()).categoryKey();
-            if (Boolean.TRUE.equals(choice.all()) && key != null) {
+            if (Boolean.TRUE.equals(choice.all()) && key != null && newRows.contains(choice.row())) {
                 categoryRules.remember(user, key, category);
             }
         }
         return chosen;
+    }
+
+    private Set<Integer> newRows(User user, Map<String, List<MarkedRow>> sections, Map<String, AccountChoiceDto> chosenAccounts) {
+        Set<Integer> numbers = new HashSet<>();
+        sections.forEach((currency, rows) -> {
+            Long accountId = chosenAccounts.get(currency).accountId();
+            Set<String> saved = accountId == null ? Set.of()
+                    : accounts.findByIdAndUser(accountId, user).map(transactions::findFingerprints).orElse(Set.of());
+            rows.stream().filter(row -> status(row, saved) == RowStatus.NEW).map(MarkedRow::number).forEach(numbers::add);
+        });
+        return numbers;
     }
 
     /** The bank keeps a balance for each product: Current, and Savings for all pockets together. */

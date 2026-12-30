@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 
-/** Adds the default categories that are not in the database yet, so that a new one only has to be added to the enum. */
+/** Adds the default categories that are not in the database yet. A new one needs the enum and a name in the texts of the frontend. */
 @Component
 @RequiredArgsConstructor
 public class StandardCategories implements ApplicationRunner {

@@ -66,6 +66,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + OTHER_SIDE + ")")
     Set<Long> findMoves(List<BankTransaction> among);
 
+    /** The other side of a move can arrive in a later statement, after the first one was given a category. */
+    @Modifying
+    @Query("update BankTransaction t set t.category = null where t.account = :account and t.category is not null "
+            + "and exists (select o from BankTransaction o where " + OTHER_SIDE + ")")
+    void clearCategoriesOfMoves(BankAccount account);
+
     @Query("select o from BankTransaction o, BankTransaction t where t = :transaction and " + OTHER_SIDE)
     List<BankTransaction> findOtherSides(BankTransaction transaction);
 

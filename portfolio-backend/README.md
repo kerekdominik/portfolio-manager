@@ -208,7 +208,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
 | **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV or an OTP Excel file (`.xlsx`), with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. The rows are grouped by currency, then by `Current` and `Savings` (the pockets), which have a balance each. Multipart: `file` and optionally `choices`, a JSON list with the account for the currency. An OTP file has no balances: `balanceDay` is the day whose balance has to be given, `dayOver` whether the file was exported after that day (otherwise the balance at the export is meant), `expectedBalance` what it should be (`null` for the first statement), and `rowsMayBeMissing` says that the file was filtered. A `categorisable` row without a `categoryId` needs a category; rows with the same number in `same` are of the same shop, partner or kind |
-| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up. OTP needs `"balance"` as well, and goes only to the account with the same number. Optionally `categories`, `[{"row": 3, "categoryId": 5, "all": true}]`: the `number` of a row in the preview, and whether the category is remembered for the same shop, partner or kind. Without new rows nothing is saved, not even the balance |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up. OTP needs `"balance"` as well, and goes only to the account with the same number. Optionally `categories`, `[{"row": 3, "categoryId": 5, "all": true}]`: the `number` of a row in the preview, and whether the category is remembered for the same shop, partner or kind. It has no effect on rows that are saved already. Without new rows nothing is saved, not even the balance |
 | | `GET /api/statements` | Your imports: account, time, period and number of rows |
 | | `DELETE /api/statements/{id}` | Undo an import: removes exactly the rows it added |
 | | `GET /api/bank-accounts` | Your bank accounts with the last balance outside the pockets (`available`), of all pockets together (`inPockets`), the pockets, and the `differences` between confirmed and expected balances (OTP) |
@@ -311,6 +311,8 @@ erDiagram
     STATEMENT_IMPORT ||--o| CONFIRMED_BALANCE : "confirmed with"
     BANK_ACCOUNT ||--o{ POCKET : "sets aside in"
     POCKET |o--o{ BANK_TRANSACTION : "known for"
+    USER |o--o{ CATEGORY : "adds own"
+    USER ||--o{ CATEGORY_RULE : "corrected"
     CATEGORY |o--o{ BANK_TRANSACTION : "chosen for"
     CATEGORY ||--o{ CATEGORY_RULE : "remembered in"
     PORTFOLIO_ASSET {
