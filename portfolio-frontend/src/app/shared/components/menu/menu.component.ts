@@ -15,6 +15,7 @@ export class MenuComponent {
   readonly pages = [
     {label: 'nav.overview', path: '/dashboard'},
     {label: 'nav.holdings', path: '/portfolio'},
+    {label: 'nav.transactions', path: '/transactions'},
     {label: 'nav.profile', path: '/profile'}
   ] as const;
 

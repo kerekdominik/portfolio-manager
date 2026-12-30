@@ -7,6 +7,7 @@ describe('reason', () => {
   it('passes on what the server says about a refused request', () => {
     expect(reason(response(400, {error: 'Price is required'}), 'Failed.')).toBe('Price is required');
     expect(reason(response(502, {error: 'No price'}), 'Failed.')).toBe('No price');
+    expect(reason(response(503, {error: 'Not configured'}), 'Failed.')).toBe('Not configured');
   });
 
   it('also reads it from a response that was requested as text', () => {

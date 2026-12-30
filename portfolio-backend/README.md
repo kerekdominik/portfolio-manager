@@ -32,6 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
+- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Names of people are never saved.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
@@ -136,6 +137,7 @@ Settings live in [`application.properties`](src/main/resources/application.prope
 | `DB_USERNAME` | PostgreSQL user | |
 | `DB_PASSWORD` | PostgreSQL password | |
 | `JWT_SECRET_KEY` | Signing JWTs | At least 64 bytes for HS512. Also set as a secret in CI. |
+| `STATEMENT_HASH_KEY` | Keyed hashes in place of the names in bank statements | Optional, without it statements cannot be uploaded. `openssl rand -hex 32`. Keep it stable: with another key, rows saved before are not recognised and would be saved again. |
 | `GOOGLE_CLIENT_ID` | Google OAuth2 client id | |
 | `GOOGLE_CLIENT_SECRET` | Google OAuth2 client secret | |
 | `ALPHAVANTAGE_API_KEY` | Alpha Vantage API key | Optional. If it is not set, the stock list import is skipped (with a warning) and stock price lookups fail with a clear error. Crypto works without it. |
@@ -153,6 +155,7 @@ Fixed settings:
 | Health endpoint | `GET /actuator/health` (public, status only; nothing else of actuator is exposed) |
 | JWT lifetime | 24 hours |
 | Nightly save of the holdings | `app.holding-snapshot.cron`, default 23:30 in the time zone of the server (UTC in the containers) |
+| Uploads | up to 1 MB, kept in memory and never written to disk, by the backend and by nginx in front of it |
 | Cache | Caffeine, entries expire 3 minutes after write, max 100 entries |
 | Background jobs | 3 threads, so that a hanging download does not hold up the nightly save of the holdings |
 | Logging | Spring Boot defaults (`INFO`), SQL is not printed. The `dev` profile changes both, see [Profiles](#profiles) |
@@ -203,6 +206,10 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
+| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped. Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId` |
+| | `GET /api/bank-accounts` | Your bank accounts |
+| | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |
 | | `GET /api/dashboard/group-pnl` | PnL per group |
@@ -221,7 +228,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/dashboard/pnl-s
 ```
 Check the request and response fields in Swagger UI (`LoginRequestDto`, `AuthenticationResponseDto`), as this example assumes the token field is called `token`.
 
-A refused request answers with its reason as `{"error": "Quantity must be more than 0"}`: 400 for invalid input, 401 when not signed in, 404 for something that does not exist, 409 for a duplicate, 502 when a price provider fails. Unexpected errors are a 500 without details.
+A refused request answers with its reason as `{"error": "Quantity must be more than 0"}`: 400 for invalid input, 401 when not signed in, 404 for something that does not exist, 409 for a duplicate, 413 for a file over 1 MB, 503 for a statement while `STATEMENT_HASH_KEY` is not set, 502 when a price provider fails. Unexpected errors are a 500 without details.
 
 ## Authentication
 
@@ -288,6 +295,9 @@ erDiagram
     USER ||--o{ WATCHLIST_ITEM : follows
     USER ||--o{ HOLDING_SNAPSHOT : "had each day"
     COMMON_ASSET ||--o{ HOLDING_SNAPSHOT : "was held as"
+    USER ||--o{ BANK_ACCOUNT : has
+    BANK_ACCOUNT ||--o{ STATEMENT_IMPORT : "filled by"
+    STATEMENT_IMPORT ||--o{ BANK_TRANSACTION : adds
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -299,6 +309,8 @@ erDiagram
 - A user currently has **one portfolio**.
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
 - `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
+- `BankAccount` is an account of a user at a bank, in one currency, personal or joint. `StatementImport` is one upload into it: when, which days and how many rows, not the file.
+- `BankTransaction` is a completed row of a bank statement. Names of people, account numbers and transfer messages are not saved: a card payment keeps its shop, a transfer a keyed hash of the partner (`StatementHasher`). A second keyed hash, unique per account, recognises a row that is uploaded again, also when it is saved to another account by mistake.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.

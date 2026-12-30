@@ -1,0 +1,139 @@
+.page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+h1 {
+  margin: 0;
+  font: 700 22px var(--app-heading-font);
+}
+
+h2 {
+  margin: 0 0 8px;
+  font: 700 16px var(--app-heading-font);
+}
+
+button,
+.button {
+  display: inline-flex;
+  box-sizing: border-box;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--app-line);
+  border-radius: 22px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.primary,
+.button.primary {
+  border-color: var(--app-ink);
+  background: var(--app-ink);
+  color: var(--app-surface);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.field {
+  display: block;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.field select,
+.field input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 360px;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.card {
+  margin: 10px 0 0;
+  padding: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-line);
+  border-radius: 16px;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16px;
+  text-align: center;
+}
+
+.failure {
+  color: var(--app-loss);
+}
+
+.hint {
+  margin: 10px 0 0;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.list {
+  padding: 0 16px;
+  list-style: none;
+}
+
+.transaction {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+}
+
+.transaction + .transaction {
+  border-top: 1px solid var(--app-line);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.numbers {
+  text-align: right;
+  white-space: nowrap;
+}
+
+small {
+  display: block;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.more {
+  margin-top: 12px;
+}

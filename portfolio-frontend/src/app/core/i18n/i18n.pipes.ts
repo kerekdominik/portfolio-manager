@@ -21,14 +21,15 @@ export type PurchaseRates = Record<string, number | null>;
 const shown = signal<{ code: string; usdRate: number; purchaseRates: PurchaseRates }>({code: 'USD', usdRate: 1, purchaseRates: {}});
 
 /** Kept until the currency or the language changes, because the formatter is slow to create. */
-const symbol = computed(() => {
-  const {code} = shown();
+const symbol = computed(() => symbolOf(shown().code));
+
+function symbolOf(code: string): string {
   const parts = new Intl.NumberFormat(locale(), {style: 'currency', currency: code, currencyDisplay: 'narrowSymbol'})
     .formatToParts(0);
   const sign = parts.find(part => part.type === 'currency')?.value ?? code;
   // English puts the symbol first, where letters would run into the number: Ft 1,234
   return language() === 'en' && /[a-z]$/i.test(sign) ? `${sign}\u00a0` : sign;
-});
+}
 
 /** @param usdRate what one US dollar is worth in that currency */
 export function showCurrency(code: string, usdRate: number, purchaseRates: PurchaseRates = {}): void {
@@ -62,6 +63,17 @@ export function dollars(usd: number, digits?: string): string {
   return formatCurrency(usd, locale(), '$', 'USD', digits);
 }
 
+/** The symbols by language and currency, because the formatter is slow to create and a list has many amounts. */
+const symbols = new Map<string, string>();
+
+/** An amount that stays in its own currency, such as a bank transaction. */
+export function amount(value: number, code: string, digits?: string): string {
+  const key = locale() + code;
+  const sign = symbols.get(key) ?? symbolOf(code);
+  symbols.set(key, sign);
+  return formatCurrency(value, locale(), sign, code, digits);
+}
+
 export function num(value: number, digits?: string): string {
   return formatNumber(value, locale(), digits);
 }
@@ -74,6 +86,13 @@ export function day(value: Date | string, format = 'mediumDate'): string {
 export class MoneyPipe implements PipeTransform {
   transform(value: number | null | undefined, digits?: string): string {
     return value == null ? '' : money(value, digits);
+  }
+}
+
+@Pipe({name: 'amount', standalone: true, pure: false})
+export class AmountPipe implements PipeTransform {
+  transform(value: number, code: string, digits?: string): string {
+    return amount(value, code, digits);
   }
 }
 

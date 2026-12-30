@@ -1,11 +1,13 @@
 import { registerLocaleData } from '@angular/common';
 import localeHu from '@angular/common/locales/hu';
 import { signal } from '@angular/core';
-import { en, Key } from './en';
+import { en, Key as CoreKey } from './en';
 import { hu } from './hu';
 import { serverMessages, serverPatterns } from './server-hu';
+import type { TransactionKey } from '../../components/transactions/texts';
 
-export type { Key };
+/** The texts of a screen that is loaded later exist only once that screen has called {@link addTexts}. */
+export type Key = CoreKey | TransactionKey;
 export type Language = 'en' | 'hu';
 
 export const LANGUAGES: { code: Language; name: string }[] = [
@@ -14,7 +16,7 @@ export const LANGUAGES: { code: Language; name: string }[] = [
 ];
 
 const STORAGE_KEY = 'language';
-const DICTIONARIES: Record<Language, Record<Key, string>> = {en, hu};
+const DICTIONARIES: Record<Language, Record<string, string>> = {en: {...en}, hu: {...hu}};
 
 registerLocaleData(localeHu);
 
@@ -36,6 +38,15 @@ export function setLanguage(chosen: Language): void {
   current.set(chosen);
   localStorage.setItem(STORAGE_KEY, chosen);
   document.documentElement.lang = chosen;
+}
+
+/** Adds the texts of a screen that is loaded only when opened, and the Hungarian of the reasons the backend gives there. */
+export function addTexts(texts: Record<Language, Record<string, string>>, messages: Record<string, string>,
+                         patterns: [RegExp, string][]): void {
+  Object.assign(DICTIONARIES.en, texts.en);
+  Object.assign(DICTIONARIES.hu, texts.hu);
+  Object.assign(serverMessages, messages);
+  serverPatterns.push(...patterns);
 }
 
 /** The locale for numbers and dates. */

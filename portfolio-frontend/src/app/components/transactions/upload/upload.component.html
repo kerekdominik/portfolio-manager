@@ -1,0 +1,111 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'upload.title' | t }}</h1>
+    <a class="button" routerLink="/transactions">{{ 'upload.back' | t }}</a>
+  </div>
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'upload.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('done') {
+      <section class="card status done">
+        <output>{{ (saved === 1 ? 'upload.savedOne' : 'upload.savedMany') | t:{count: saved} }}</output>
+        <a class="button primary" routerLink="/transactions">{{ 'upload.see' | t }}</a>
+      </section>
+    }
+    @case ('ready') {
+      <section class="card">
+        <label class="field">{{ 'upload.file' | t }}
+          <input #chosen type="file" accept=".csv,text/csv" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
+        </label>
+        <p class="hint">{{ 'upload.hint' | t }}</p>
+        <p class="hint">{{ 'upload.privacy' | t }}</p>
+      </section>
+
+      @if (errorMessage) {
+        <p class="card failure" role="alert">{{ errorMessage }}</p>
+      }
+
+      @for (part of parts; track part.product + part.currency) {
+        <section class="card">
+          <h2>{{ productName(part) }} · {{ part.currency }}</h2>
+          <div class="target">
+            <label class="field">{{ 'upload.account' | t }}
+              <select #account [disabled]="saving" (change)="choose(part, account.value)">
+                <option value="" disabled [selected]="part.choice === ''">{{ 'upload.choose' | t }}</option>
+                @for (option of accountsFor(part); track option.id) {
+                  <option [value]="option.id" [selected]="part.choice === '' + option.id">{{ option.name }}</option>
+                }
+                <option value="new" [selected]="part.choice === 'new'">{{ 'upload.newAccount' | t }}</option>
+              </select>
+            </label>
+            @if (part.choice === 'new') {
+              <label class="field">{{ 'upload.name' | t }}
+                <input #name class="name" type="text" maxlength="100" [disabled]="saving" [value]="part.newName" (input)="part.newName = name.value">
+              </label>
+              <label class="check">
+                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="part.joint" (change)="part.joint = joint.checked">
+                {{ 'upload.joint' | t }}
+              </label>
+            }
+          </div>
+
+          @let counted = counts(part);
+          <p>{{ 'upload.counts' | t:counted }}</p>
+          @if (counted.skipped) {
+            <p class="hint">{{ 'upload.skippedHint' | t }}</p>
+          }
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{{ 'upload.date' | t }}</th>
+                <th scope="col">{{ 'upload.text' | t }}</th>
+                <th scope="col" class="numbers">{{ 'upload.amount' | t }}</th>
+                <th scope="col">{{ 'upload.status' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rowsOf(part); track $index) {
+                <tr [class.unsaved]="row.status !== 'NEW'">
+                  <td class="date">{{ row.day | day }}</td>
+                  <td class="text">{{ row.text }}</td>
+                  <td class="numbers">
+                    {{ row.amount | amount:part.currency }}
+                    @if (row.fee) {
+                      <small>{{ 'transactions.fee' | t:{amount: (row.fee | amount:part.currency)} }}</small>
+                    }
+                  </td>
+                  <td class="row-status">{{ statusLabels[row.status] | t }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          @if (rowsOf(part).length < part.rows.length) {
+            <button type="button" class="all" (click)="part.showAll = true">{{ 'upload.showAll' | t:{count: part.rows.length} }}</button>
+          }
+        </section>
+      }
+
+      @if (busy) {
+        <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.working' | t"></mat-spinner></div>
+      }
+      @if (parts.length) {
+        <div class="actions">
+          @if (sameAccountTwice) {
+            <p class="failure">{{ 'upload.sameAccount' | t }}</p>
+          } @else if (!hasNew) {
+            <p>{{ 'upload.nothingNew' | t }}</p>
+          }
+          <button type="button" class="save primary" [disabled]="!canSave" (click)="save()">{{ 'upload.save' | t }}</button>
+        </div>
+      }
+    }
+  }
+</main>
