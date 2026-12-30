@@ -154,6 +154,7 @@ Fixed settings:
 | JWT lifetime | 24 hours |
 | Nightly save of the holdings | `app.holding-snapshot.cron`, default 23:30 in the time zone of the server (UTC in the containers) |
 | Cache | Caffeine, entries expire 3 minutes after write, max 100 entries |
+| Background jobs | 3 threads, so that a hanging download does not hold up the nightly save of the holdings |
 | Logging | Spring Boot defaults (`INFO`), SQL is not printed. The `dev` profile changes both, see [Profiles](#profiles) |
 
 ### Profiles
@@ -308,13 +309,13 @@ erDiagram
 |---|---|---|
 | [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). All coins needed are fetched in one request and saved; the 1 January price of watched coins is fetched once a year. If CoinGecko fails, the last saved price is used. |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. The nightly job asks through the same path, once per stock for all users together. The trading day of a quote is stored next to the day it was looked up; the nightly job saves the trading day. |
-| [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Daily reference rates of about 30 currencies | No key. Published on working days around 16:00 CET. `ExchangeRateRefreshJob` asks right after startup and then every 6 hours (`app.rate-refresh.interval`; `app.rate-refresh.enabled=false` turns it off). The 90-day file is used, or the whole history (about 8 MB) when rates back to the earliest purchase are missing. If the ECB cannot be reached, the stored rates are used; the app shows the day of the rate and warns when it is more than 5 days old. |
+| [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Daily reference rates of about 30 currencies | No key. Published on working days around 16:00 CET. `ExchangeRateRefreshJob` asks right after startup and then every hour (`app.rate-refresh.interval`; `app.rate-refresh.enabled=false` turns it off). The 90-day file is used, or the whole history (about 8 MB) when rates back to the earliest purchase are missing. If the ECB cannot be reached, the stored rates are used; the app shows the day of the rate and warns when it is more than 5 days old. |
 
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.
 - Coverage is measured with JaCoCo. Reports are written to `build/reports/jacoco/test/html/index.html` and as XML for Sonar. Line coverage is close to 100%; keep it there by adding tests with every change.
 - The coin and stock lists are downloaded in the background (`AssetListRefreshJob`), right after startup and then every 12 hours (`app.list-refresh.interval`; `app.list-refresh.enabled=false` turns it off). A failed download keeps the stored list. On a new database the lists are empty until the first download ends. The stock list CSV may quote a name that contains commas; rows with fewer than 7 columns are skipped.
-- External APIs are never called in tests: the CoinGecko and Alpha Vantage clients take an injectable `HttpClient`, so tests pass a Mockito mock.
+- External APIs are never called in tests: the CoinGecko, Alpha Vantage and ECB clients take an injectable `HttpClient`, so tests pass a Mockito mock.
 - CI ([`.github/workflows`](../.github/workflows)) runs `./gradlew build jacocoTestReport sonar` for backend changes on every push to `main` and on pull requests (the frontend has its own workflow and SonarCloud project, `portfolio-manager-frontend`), publishing results to [SonarCloud](https://sonarcloud.io) (project `portfolio-manager-backend`). It needs the repository secrets `SONAR_TOKEN` and `JWT_SECRET_KEY`.
 
 CI builds and tests both projects on every pull request and push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`).
@@ -382,7 +383,7 @@ src/main/java/com/portfolio
 ├── mapper/             # MapStruct mappers
 ├── repository/         # Spring Data JPA repositories
 └── service/
-    ├── (interfaces)    # ExternalCryptoService, ExternalStockService
+    ├── (interfaces)    # ExternalCryptoService, ExternalStockService, ExternalRateService
     └── impl/           # Auth, JWT, OAuth2, Crypto, Stock, PnL, composition, value, external clients
 ```
 

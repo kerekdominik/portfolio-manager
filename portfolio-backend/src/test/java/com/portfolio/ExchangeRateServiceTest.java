@@ -132,6 +132,18 @@ class ExchangeRateServiceTest {
     }
 
     @Test
+    void theDaysMissedWhileTheAppWasDownAreFilledInEvenWithoutPurchases() throws Exception {
+        LocalDate summer = LocalDate.of(2026, 7, 1);
+        rates.save(new ExchangeRate(summer, "USD", new BigDecimal("1.10")));
+        when(ecb.allRates()).thenReturn(file(Map.of(
+                summer, day("1.10", "360"), LocalDate.of(2026, 9, 1), day("1.08", "362"), FRIDAY, day("1.06", "365"))));
+
+        service.refresh();
+
+        assertEquals(List.of(summer, LocalDate.of(2026, 9, 1), FRIDAY), storedDays());
+    }
+
+    @Test
     void aPurchaseFromBeforeTheFirstRateDoesNotAskForTheWholeHistoryEachTime() throws Exception {
         purchase(LocalDate.of(1998, 5, 5));
         when(ecb.allRates()).thenReturn(file(Map.of(LocalDate.of(1999, 1, 4), day("1.17", "251"), FRIDAY, day("1.06", "365"))));

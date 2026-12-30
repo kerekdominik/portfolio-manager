@@ -119,6 +119,23 @@ describe('DashboardComponent', () => {
     expect(text('app-rate-note .old')).toContain('US dollars');
   });
 
+  it('converts what is already on the page when only the watchlist brings in the first exchange rate', () => {
+    const watched = [{id: 1, type: 'STOCK', externalId: 'AAPL', name: 'Apple', symbol: 'AAPL', price: 150,
+      priceDate: null, ytdPercent: null}];
+    http.expectOne('/api/watchlist').flush(watched);
+    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null});
+    expect(text('.total')).toContain('$1,500');
+
+    page.querySelector<HTMLButtonElement>('app-watchlist .remove')!.click();
+    http.expectOne({method: 'DELETE', url: '/api/watchlist/1'}).flush(null);
+    http.expectOne('/api/watchlist').flush([]);
+    respondCurrency(http, {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1)});
+    fixture.detectChanges();
+
+    expect(text('.total')).toContain('Ft 450,000');
+    expect(text('.total')).toContain('+Ft 150,000');
+  });
+
   it('needs no exchange rate for dollars', () => {
     respond([apple], []);
 

@@ -100,8 +100,8 @@ export class PortfolioComponent implements OnInit {
   }
 
   edit(lot: Lot): void {
-    // the form edits the stored price, which is in dollars
-    this.openForm(lot.kind, lot.purchase as Stock & Crypto);
+    // a lot is the record from the API plus its kind and key, which is what the form edits
+    this.openForm(lot.kind, lot as unknown as Stock & Crypto);
   }
 
   delete(holding: Holding, lot: Lot): void {

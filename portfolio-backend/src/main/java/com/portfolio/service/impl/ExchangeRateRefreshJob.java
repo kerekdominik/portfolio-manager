@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/** Fetches the ECB rates in the background, right after startup and then regularly; they change once a working day. */
+/** Fetches the ECB rates in the background, right after startup and then regularly, so that a failed download is soon repeated. */
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "app.rate-refresh.enabled", matchIfMissing = true)
@@ -17,7 +17,7 @@ public class ExchangeRateRefreshJob {
 
     private final ExchangeRateService rates;
 
-    @Scheduled(fixedDelayString = "${app.rate-refresh.interval:PT6H}")
+    @Scheduled(fixedDelayString = "${app.rate-refresh.interval:PT1H}")
     public void refresh() {
         try {
             rates.refresh();

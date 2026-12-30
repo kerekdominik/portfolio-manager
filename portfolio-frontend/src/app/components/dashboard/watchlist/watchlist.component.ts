@@ -1,6 +1,6 @@
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DayPipe, MoneyPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
+import { DayPipe, MoneyPipe, toShownCurrency, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { t } from '../../../core/i18n/i18n';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
@@ -48,9 +48,10 @@ export class WatchlistComponent implements OnInit {
     });
   }
 
-  /** Cheap coins need more digits; elsewhere they would only come from converting. */
+  /** At least four digits that count, so that cheap coins show a price; more would only come from converting. */
   digits(price: number): string {
-    return price >= 1 ? '1.2-2' : '1.2-8';
+    const decimals = 3 - Math.floor(Math.log10(toShownCurrency(price) || 1));
+    return `1.2-${Math.min(Math.max(decimals, 2), 8)}`;
   }
 
   isOld(asset: WatchedAsset): boolean {

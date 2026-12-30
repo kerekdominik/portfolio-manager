@@ -26,12 +26,10 @@ export class WatchlistService {
 
   constructor(private readonly http: HttpClient, private readonly currencies: CurrencyService) {}
 
-  /** The followed assets, with their prices in the main currency. */
+  /** The followed assets, once the main currency to show them in is known. */
   list(): Observable<WatchedAsset[]> {
     return forkJoin([this.http.get<WatchedAsset[]>(this.url), this.currencies.load()]).pipe(
-      map(([assets]) => assets.map(asset => ({
-        ...asset, price: asset.price === null ? null : this.currencies.convert(asset.price)
-      })))
+      map(([assets]) => assets)
     );
   }
 

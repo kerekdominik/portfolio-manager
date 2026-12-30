@@ -52,8 +52,10 @@ public class ExchangeRateService {
                 reachesBackTo(from, stored) && stored.last().isAfter(today.minusDays(RECENT_DAYS))
                         ? ecb.recentRates() : ecb.allRates();
 
-        // the purchase day may have no rate, then the last earlier one is needed
-        LocalDate start = Objects.requireNonNullElse(published.floorKey(from), published.firstKey());
+        // also what was missed since the newest stored day, so that the history never has a gap
+        LocalDate needed = stored.isEmpty() || from.isBefore(stored.last()) ? from : stored.last();
+        // that day may have no rate, then the last earlier one is needed
+        LocalDate start = Objects.requireNonNullElse(published.floorKey(needed), published.firstKey());
         List<ExchangeRate> missing = published.tailMap(start, true).entrySet().stream()
                 .filter(day -> !stored.contains(day.getKey()))
                 .flatMap(day -> day.getValue().entrySet().stream()
@@ -72,12 +74,13 @@ public class ExchangeRateService {
         if (from.equals(to)) {
             return Optional.of(new DayRate(BigDecimal.ONE, day));
         }
-        return toEuro(from, day).flatMap(source -> toEuro(to, day).map(target -> new DayRate(
+        return perEuro(from, day).flatMap(source -> perEuro(to, day).map(target -> new DayRate(
                 target.rate().divide(source.rate(), MathContext.DECIMAL64),
                 source.day().isBefore(target.day()) ? source.day() : target.day())));
     }
 
-    private Optional<DayRate> toEuro(String currency, LocalDate day) {
+    /** How much of the currency one euro is worth. */
+    private Optional<DayRate> perEuro(String currency, LocalDate day) {
         if (EURO.equals(currency)) {
             return Optional.of(new DayRate(BigDecimal.ONE, day));
         }

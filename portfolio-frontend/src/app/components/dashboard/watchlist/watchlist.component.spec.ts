@@ -56,11 +56,13 @@ describe('WatchlistComponent', () => {
 
   it('shows prices in the main currency without digits that only come from converting', () => {
     const cheap = {...bitcoin, id: 4, price: 0.00001};
-    respond([{...bitcoin, price: 100.01}, cheap, unknown], {currency: 'HUF', usdRate: 342.6655, rateDay: '2026-12-29'});
+    const small = {...bitcoin, id: 5, price: 0.0036};
+    respond([{...bitcoin, price: 100.01}, cheap, unknown, small], {currency: 'HUF', usdRate: 342.6655, rateDay: '2026-12-29'});
 
     expect(rows()[0].replace(/\s/g, ' ')).toContain('Ft 34,269.98');
-    expect(rows()[1].replace(/\s/g, ' ')).toContain('Ft 0.003426');
+    expect(rows()[1].replace(/\s/g, ' ')).toContain('Ft 0.003427');
     expect(rows()[2]).toContain('Price not available');
+    expect(rows()[3].replace(/\s/g, ' ')).toContain('Ft 1.234YTD');
   });
 
   it('dates an old price and admits to a missing one', () => {

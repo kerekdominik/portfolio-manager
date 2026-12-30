@@ -1,7 +1,4 @@
-import { Crypto } from './crypto.service';
-import { Stock } from './stock.service';
-
-/** One purchase of a stock or a coin, with its prices in the main currency. */
+/** One purchase of a stock or a coin. */
 export interface Lot {
   id?: number;
   purchaseDate?: string;
@@ -14,8 +11,6 @@ export interface Lot {
   price: number;
   currentPrice: number;
   groupName?: string | null;
-  /** The purchase as it is stored, with its prices in US dollars. */
-  purchase: Stock | Crypto;
 }
 
 export interface Totals {

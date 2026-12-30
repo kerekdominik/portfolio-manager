@@ -1,8 +1,7 @@
 import { byAsset, byGroup, Lot, totals } from './holdings';
 
 const lot = (over: Partial<Lot>): Lot => ({
-  kind: 'stock', key: 'AAPL', symbol: 'AAPL', name: 'Apple', quantity: 1, price: 100, currentPrice: 100,
-  purchase: {} as Lot['purchase'], ...over
+  kind: 'stock', key: 'AAPL', symbol: 'AAPL', name: 'Apple', quantity: 1, price: 100, currentPrice: 100, ...over
 });
 
 describe('holdings', () => {

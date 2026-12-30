@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { finalize, Observable, share, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -15,7 +15,7 @@ export interface MainCurrency {
   rateDay: string | null;
 }
 
-/** The currency the user sees every amount in. Prices arrive in US dollars and are converted for display only. */
+/** The currency the user sees every amount in. Amounts are in US dollars and only the pipes that show them convert. */
 @Injectable({
   providedIn: 'root'
 })
@@ -28,8 +28,6 @@ export class CurrencyService {
 
   /** Undefined until it was loaded. */
   readonly current = this.state.asReadonly();
-  /** Without a rate the amounts stay in dollars. */
-  private readonly rate = computed(() => this.state()?.usdRate ?? 1);
 
   load(): Observable<MainCurrency> {
     return this.pending ??= this.http.get<MainCurrency>(this.url).pipe(
@@ -43,13 +41,13 @@ export class CurrencyService {
     return this.http.put<MainCurrency>(this.url, {currency}).pipe(tap(current => this.apply(current)));
   }
 
-  /** @param usd an amount in US dollars */
-  convert(usd: number): number {
-    return usd * this.rate();
-  }
-
   private apply(current: MainCurrency): void {
     this.state.set(current);
-    showCurrency(current.usdRate === null ? 'USD' : current.currency);
+    // without a rate the amounts stay in dollars
+    if (current.usdRate === null) {
+      showCurrency('USD', 1);
+    } else {
+      showCurrency(current.currency, current.usdRate);
+    }
   }
 }
