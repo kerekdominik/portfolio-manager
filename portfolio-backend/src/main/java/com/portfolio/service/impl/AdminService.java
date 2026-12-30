@@ -11,6 +11,7 @@ import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.AdminUserMapper;
 import com.portfolio.repository.AssetPriceRepository;
 import com.portfolio.repository.GroupRepository;
+import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.UserRepository;
@@ -39,6 +40,7 @@ public class AdminService {
     private final GroupRepository groupRepository;
     private final WatchlistItemRepository watchlistItemRepository;
     private final AssetPriceRepository assetPriceRepository;
+    private final HoldingSnapshotRepository holdingSnapshotRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminUserMapper mapper;
 
@@ -84,6 +86,7 @@ public class AdminService {
     @Transactional
     public void delete(long id) {
         User user = changeable(id);
+        holdingSnapshotRepository.deleteByUser(user);
         portfolioRepository.findByUser(user).ifPresent(portfolio -> {
             portfolioAssetRepository.deleteAll(portfolioAssetRepository.findByPortfolio(portfolio));
             portfolioRepository.delete(portfolio);

@@ -28,7 +28,10 @@ public class AssetPrice {
     private String externalId;
 
     private Double price;
+    /** The day the price was looked up. */
     private LocalDate priceDate;
+    /** The day a stock price was traded, null for coins and where the provider did not tell. */
+    private LocalDate tradingDay;
     /** The last day a stock quote was asked for, whether or not it worked. */
     private LocalDate checkedOn;
 
@@ -40,5 +43,10 @@ public class AssetPrice {
     public AssetPrice(AssetCategory assetCategory, String externalId) {
         this.assetCategory = assetCategory;
         this.externalId = externalId;
+    }
+
+    /** The day the price is from. */
+    public LocalDate pricedOn() {
+        return tradingDay != null ? tradingDay : priceDate;
     }
 }

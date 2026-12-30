@@ -5,7 +5,6 @@ import com.portfolio.service.ExternalStockService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +16,6 @@ import java.io.IOException;
  */
 @Slf4j
 @Component
-@EnableScheduling
 @ConditionalOnProperty(name = "app.list-refresh.enabled", matchIfMissing = true)
 @RequiredArgsConstructor
 public class AssetListRefreshJob {

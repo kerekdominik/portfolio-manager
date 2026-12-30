@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
+import com.portfolio.dto.external.api.stock.StockQuote;
 import com.portfolio.entity.AssetPrice;
 import com.portfolio.entity.enums.AssetCategory;
 import com.portfolio.exception.RateLimitException;
@@ -91,7 +92,9 @@ public class AssetPriceService {
                 continue;
             }
             try {
-                row.setPrice(stocks.getCurrentStockPriceInUSD(row.getExternalId()));
+                StockQuote quote = stocks.getCurrentStockPriceInUSD(row.getExternalId());
+                row.setPrice(quote.price());
+                row.setTradingDay(quote.tradingDay());
                 row.setPriceDate(today);
             } catch (RateLimitException e) {
                 log.warn("Alpha Vantage limit reached, keeping the stored stock prices: {}", e.getMessage());
@@ -103,7 +106,15 @@ public class AssetPriceService {
                 log.warn("Could not fetch the price of {}", row.getExternalId(), e);
             }
             row.setCheckedOn(today);
+            store(row);
+        }
+    }
+
+    private void store(AssetPrice row) {
+        try {
             repository.save(row);
+        } catch (RuntimeException e) {
+            log.error("Could not store the price of {}, going on with the rest", row.getExternalId(), e);
         }
     }
 

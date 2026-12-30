@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.dto.external.api.stock.StockQuote;
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.RateLimitException;
@@ -19,6 +20,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,18 +78,21 @@ public class ExternalStockServiceImpl implements ExternalStockService {
     }
 
     @Override
-    public Double getCurrentStockPriceInUSD(String symbol) throws IOException, InterruptedException {
+    public StockQuote getCurrentStockPriceInUSD(String symbol) throws IOException, InterruptedException {
         if (!hasApiKey()) {
             throw new ExternalApiException("Alpha Vantage API key is not configured (set ALPHAVANTAGE_API_KEY)");
         }
 
-        JsonNode price = query("GLOBAL_QUOTE", symbol).path("Global Quote").path("05. price");
+        JsonNode quote = query("GLOBAL_QUOTE", symbol).path("Global Quote");
+        JsonNode price = quote.path("05. price");
 
         if (price.isMissingNode()) {
             throw new ExternalApiException("No data found for symbol: " + symbol);
         }
 
-        return Double.parseDouble(price.asText());
+        String tradingDay = quote.path("07. latest trading day").asText();
+        return new StockQuote(Double.parseDouble(price.asText()),
+                tradingDay.isBlank() ? null : LocalDate.parse(tradingDay));
     }
 
     @Override

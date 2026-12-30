@@ -2,8 +2,12 @@ package com.portfolio;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.User;
+import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.enums.Role;
+import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.StockRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import com.portfolio.service.ExternalStockService;
@@ -14,10 +18,13 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,6 +45,10 @@ class AdminApiTest {
     private int port;
     @Autowired
     private UserRepository users;
+    @Autowired
+    private HoldingSnapshotRepository snapshots;
+    @Autowired
+    private StockRepository stockRepository;
 
     @MockitoBean
     private ExternalCryptoService cryptos;
@@ -74,6 +85,15 @@ class AdminApiTest {
         user.setRole(Role.ADMIN);
         users.save(user);
         return account;
+    }
+
+    private HoldingSnapshot saveSnapshot(Account account) {
+        long deletedHolding = account.id(); // any number does, no such holding has to exist
+        HoldingSnapshot snapshot = new HoldingSnapshot(deletedHolding, LocalDate.of(2027, 1, 11));
+        snapshot.setUser(users.findById(account.id()).orElseThrow());
+        snapshot.setAsset(stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")));
+        snapshot.setQuantity(BigDecimal.ONE);
+        return snapshots.save(snapshot);
     }
 
     private int login(String email, String password) throws Exception {
@@ -158,10 +178,13 @@ class AdminApiTest {
         Account admin = signUpAdmin();
         Account user = signUp();
         assertEquals(200, send("POST", "/api/groups", "{\"name\":\"Tech\"}", user.token()).statusCode());
+        saveSnapshot(user);
+        HoldingSnapshot ofSomeoneElse = saveSnapshot(signUp());
 
         assertEquals(204, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
 
         assertTrue(users.findById(user.id()).isEmpty());
+        assertEquals(List.of(ofSomeoneElse.getId()), snapshots.findAll().stream().map(HoldingSnapshot::getId).toList());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
     }
 
