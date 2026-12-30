@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -92,7 +93,7 @@ public class StatementService {
             throw unclearChoice();
         }
         List<Long> existing = sections.keySet().stream().map(section -> chosen.get(section).accountId())
-                .filter(id -> id != null).toList();
+                .filter(Objects::nonNull).toList();
         if (new HashSet<>(existing).size() < existing.size()) {
             throw new InvalidStatementException("Choose a different account for each part of the statement");
         }

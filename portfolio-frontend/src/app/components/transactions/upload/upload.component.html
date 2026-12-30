@@ -15,8 +15,8 @@
       </section>
     }
     @case ('done') {
-      <section class="card status done" role="status">
-        <p>{{ (saved === 1 ? 'upload.savedOne' : 'upload.savedMany') | t:{count: saved} }}</p>
+      <section class="card status done">
+        <output>{{ (saved === 1 ? 'upload.savedOne' : 'upload.savedMany') | t:{count: saved} }}</output>
         <a class="button primary" routerLink="/transactions">{{ 'upload.see' | t }}</a>
       </section>
     }
