@@ -428,9 +428,9 @@ class StatementApiTest {
         long account = onlyAccount(token);
         save(HEADER + COFFEE + RENT, into(account), token);
 
-        JsonNode imports = get("/api/statements", token);
-        assertEquals(2, imports.size());
-        JsonNode newest = imports.get(0);
+        JsonNode listed = get("/api/statements", token);
+        assertEquals(2, listed.size());
+        JsonNode newest = listed.get(0);
         assertEquals(account, newest.path("accountId").asLong());
         assertEquals("2026-12-02", newest.path("firstDay").asText());
         assertEquals("2026-12-03", newest.path("lastDay").asText());
