@@ -48,6 +48,7 @@ final class RevolutParser {
             String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(file)).toString();
             return text.startsWith(BYTE_ORDER_MARK) ? text.substring(1) : text;
         } catch (CharacterCodingException e) {
+            // not text, so something else than a CSV was uploaded
             throw notRevolut();
         }
     }

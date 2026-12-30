@@ -125,6 +125,36 @@ describe('UploadComponent', () => {
     expect(page.querySelector('.done a')!.getAttribute('href')).toBe('/transactions');
   });
 
+  it('shows that it works, and takes no other choice while it saves', () => {
+    choose();
+    preview(current(null, row('Bean Cafe')));
+    pick('1');
+    expect(page.querySelector('mat-spinner')).not.toBeNull();
+    preview(current(1, row('Bean Cafe')));
+    expect(page.querySelector('mat-spinner')).toBeNull();
+
+    save().click();
+    fixture.detectChanges();
+
+    expect(page.querySelector('mat-spinner')).not.toBeNull();
+    expect(page.querySelector('select')!.disabled).toBeTrue();
+    expect(page.querySelector<HTMLInputElement>('input[type=file]')!.disabled).toBeTrue();
+    http.expectOne('/api/statements').flush({saved: 1});
+  });
+
+  it('forgets a choice the server refuses', () => {
+    choose();
+    preview(current(null, row('Bean Cafe')));
+
+    pick('new');
+    http.expectOne('/api/statements/preview').flush({error: 'Already saved to another account'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+
+    expect(text('[role="alert"]')).toContain('another account');
+    expect(page.querySelector('select')!.value).toBe('');
+    expect(page.querySelector('.name')).toBeNull();
+  });
+
   it('does not take one account for two parts', () => {
     choose();
     preview(current(1, row('Bean Cafe')), {...savings, accountId: 1});

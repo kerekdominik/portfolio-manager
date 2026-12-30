@@ -25,7 +25,6 @@ const en = {
   'upload.file': 'Statement file',
   'upload.loading': 'Loading your accounts',
   'upload.loadFailed': 'Your accounts could not be loaded.',
-  'upload.reading': 'Reading the statement',
   'upload.readFailed': 'The statement could not be read. Please try again.',
   'upload.tooLarge': 'The file is larger than 1 MB. Export a shorter period from Revolut.',
   'upload.saveFailed': 'The statement could not be saved. Please try again.',
@@ -48,6 +47,7 @@ const en = {
   'upload.isSkipped': 'Skipped',
   'upload.showAll': 'Show all {count} rows',
   'upload.nothingNew': 'There is nothing new to save in this statement.',
+  'upload.working': 'Working on the statement',
   'upload.save': 'Save',
   'upload.savedOne': '1 transaction was saved.',
   'upload.savedMany': '{count} transactions were saved.',
@@ -80,7 +80,6 @@ const hu: Record<TransactionKey, string> = {
   'upload.file': 'Kivonat fájl',
   'upload.loading': 'Számlák betöltése',
   'upload.loadFailed': 'A számláidat nem sikerült betölteni.',
-  'upload.reading': 'Kivonat beolvasása',
   'upload.readFailed': 'A kivonatot nem sikerült beolvasni. Próbáld újra.',
   'upload.tooLarge': 'A fájl nagyobb 1 MB-nál. Exportálj rövidebb időszakot a Revolutból.',
   'upload.saveFailed': 'A kivonatot nem sikerült menteni. Próbáld újra.',
@@ -103,6 +102,7 @@ const hu: Record<TransactionKey, string> = {
   'upload.isSkipped': 'Kihagyva',
   'upload.showAll': 'Mind a(z) {count} sor',
   'upload.nothingNew': 'Ebben a kivonatban nincs új menthető sor.',
+  'upload.working': 'Kivonat feldolgozása',
   'upload.save': 'Mentés',
   'upload.savedOne': '1 tranzakció elmentve.',
   'upload.savedMany': '{count} tranzakció elmentve.',
@@ -123,5 +123,6 @@ const serverMessages: Record<string, string> = {
 };
 
 addTexts({en, hu}, serverMessages, [
-  [/^Row (\d+) of the statement cannot be read$/, 'A kivonat $1. sora nem olvasható']
+  [/^Row (\d+) of the statement cannot be read$/, 'A kivonat $1. sora nem olvasható'],
+  [/^These transactions are already saved to another account: (.+)$/, 'Ezek a tranzakciók már egy másik számlán vannak: $1']
 ]);

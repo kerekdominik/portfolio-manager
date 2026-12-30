@@ -20,9 +20,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -205,13 +210,47 @@ class StatementApiTest {
         JsonNode suggested = preview(HEADER + COFFEE + RENT, null, token).get(0);
         assertEquals(account, suggested.path("accountId").asLong());
         assertEquals(List.of("SAVED", "NEW"), statuses(suggested));
-        // the user can say that it is another account
-        assertEquals(List.of("NEW", "NEW"), statuses(preview(HEADER + COFFEE + RENT,
-                "[{\"product\":\"Current\",\"currency\":\"HUF\"}]", token).get(0)));
 
         assertEquals(1, save(HEADER + COFFEE + RENT, into(account), token));
         assertEquals(0, save(HEADER + COFFEE + RENT, into(account), token));
         assertEquals(2, get("/api/transactions", token).path("transactions").size());
+    }
+
+    @Test
+    void savedRowsAreNotSavedAgainToAnotherAccount() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+        String reason = "These transactions are already saved to another account: Everyday";
+
+        assertEquals(reason, error(upload("/api/statements", HEADER + COFFEE + RENT, NEW_CURRENT, token)));
+        assertEquals(reason, error(upload("/api/statements/preview", HEADER + COFFEE + RENT, NEW_CURRENT, token)));
+        assertEquals(1, get("/api/bank-accounts", token).size());
+        assertEquals(1, get("/api/transactions", token).path("transactions").size());
+    }
+
+    @Test
+    void savingTwiceAtOnceAddsTheRowsOnce() throws Exception {
+        String token = signUp();
+        ExecutorService both = Executors.newFixedThreadPool(2);
+        try {
+            Callable<HttpResponse<String>> save = () -> upload("/api/statements", HEADER + COFFEE + RENT, NEW_CURRENT, token);
+            List<Integer> answers = new ArrayList<>();
+            for (Future<HttpResponse<String>> answer : both.invokeAll(List.of(save, save))) {
+                answers.add(answer.get().statusCode());
+            }
+            assertEquals(List.of(200, 400), answers.stream().sorted().toList());
+        } finally {
+            both.shutdown();
+        }
+        assertEquals(2, get("/api/transactions", token).path("transactions").size());
+    }
+
+    @Test
+    void identicalPaymentsCompletedAtDifferentTimesInTwoFilesAreBothKept() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+
+        assertEquals(1, save(HEADER + COFFEE.replace("2026-12-02 03", "2026-12-03 03"), into(onlyAccount(token)), token));
     }
 
     @Test
@@ -282,11 +321,15 @@ class StatementApiTest {
 
         assertEquals("This is not a Revolut statement. Upload the CSV file exported from Revolut",
                 error(upload("/api/statements", "a,b\n1,2\n", NEW_CURRENT, token)));
+        for (String unclear : List.of("[null]", "[" + NEW_CURRENT.strip().substring(1, NEW_CURRENT.length() - 1) + "," + NEW_CURRENT.strip().substring(1))) {
+            assertEquals("Choose an account for each part of the statement",
+                    error(upload("/api/statements", HEADER + RENT, unclear, token)));
+        }
         assertEquals("The account has another currency", error(upload("/api/statements",
                 HEADER + COFFEE.replace("HUF", "EUR"), into(account).replace("HUF", "EUR"), token)));
-        assertEquals("Name is required", error(upload("/api/statements", HEADER + COFFEE,
+        assertEquals("Name is required", error(upload("/api/statements", HEADER + RENT,
                 NEW_CURRENT.replace("Everyday", " "), token)));
-        assertEquals("Name is too long", error(upload("/api/statements", HEADER + COFFEE,
+        assertEquals("Name is too long", error(upload("/api/statements", HEADER + RENT,
                 NEW_CURRENT.replace("Everyday", "x".repeat(101)), token)));
         assertEquals(1, get("/api/transactions", token).path("transactions").size());
     }

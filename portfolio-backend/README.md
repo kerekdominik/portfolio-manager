@@ -155,7 +155,7 @@ Fixed settings:
 | Health endpoint | `GET /actuator/health` (public, status only; nothing else of actuator is exposed) |
 | JWT lifetime | 24 hours |
 | Nightly save of the holdings | `app.holding-snapshot.cron`, default 23:30 in the time zone of the server (UTC in the containers) |
-| Uploads | up to 1 MB, kept in memory and never written to disk |
+| Uploads | up to 1 MB, kept in memory and never written to disk, by the backend and by nginx in front of it |
 | Cache | Caffeine, entries expire 3 minutes after write, max 100 entries |
 | Background jobs | 3 threads, so that a hanging download does not hold up the nightly save of the holdings |
 | Logging | Spring Boot defaults (`INFO`), SQL is not printed. The `dev` profile changes both, see [Profiles](#profiles) |
@@ -295,6 +295,9 @@ erDiagram
     USER ||--o{ WATCHLIST_ITEM : follows
     USER ||--o{ HOLDING_SNAPSHOT : "had each day"
     COMMON_ASSET ||--o{ HOLDING_SNAPSHOT : "was held as"
+    USER ||--o{ BANK_ACCOUNT : has
+    BANK_ACCOUNT ||--o{ STATEMENT_IMPORT : "filled by"
+    STATEMENT_IMPORT ||--o{ BANK_TRANSACTION : adds
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -306,7 +309,8 @@ erDiagram
 - A user currently has **one portfolio**.
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
 - `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
-- `BankTransaction` is a completed row of a bank statement. Names of people, account numbers and transfer messages are not saved: a card payment keeps its shop, a transfer a keyed hash of the partner (`StatementHasher`). A second keyed hash, unique per account, recognises a row that is uploaded again.
+- `BankAccount` is an account of a user at a bank, in one currency, personal or joint. `StatementImport` is one upload into it: when, which days and how many rows, not the file.
+- `BankTransaction` is a completed row of a bank statement. Names of people, account numbers and transfer messages are not saved: a card payment keeps its shop, a transfer a keyed hash of the partner (`StatementHasher`). A second keyed hash, unique per account, recognises a row that is uploaded again, also when it is saved to another account by mistake.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.

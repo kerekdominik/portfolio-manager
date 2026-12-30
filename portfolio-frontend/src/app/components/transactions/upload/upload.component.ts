@@ -34,7 +34,10 @@ interface Part extends StatementSection {
 export class UploadComponent implements OnInit {
   state: 'loading' | 'error' | 'ready' | 'done' = 'loading';
   parts: Part[] = [];
+  /** a request is on its way */
   busy = false;
+  /** it is the one that saves, so nothing may be changed until it is answered */
+  saving = false;
   errorMessage = '';
   saved = 0;
   readonly statusLabels: Record<StatementRow['status'], Key> = {
@@ -94,10 +97,12 @@ export class UploadComponent implements OnInit {
       return;
     }
     this.busy = true;
+    this.saving = true;
     this.errorMessage = '';
     this.request = this.statements.save(this.file, this.choices()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
+        this.saving = false;
         this.saved = saved;
         this.state = 'done';
       },
@@ -178,6 +183,7 @@ export class UploadComponent implements OnInit {
 
   private fail(err: HttpErrorResponse, fallback: Key): void {
     this.busy = false;
+    this.saving = false;
     // a proxy in front of the server refuses a large file without a reason
     this.errorMessage = err.status === 413 ? t('upload.tooLarge') : reason(err, t(fallback));
   }

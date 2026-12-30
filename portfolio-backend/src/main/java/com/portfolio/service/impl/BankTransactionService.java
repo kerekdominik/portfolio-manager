@@ -33,10 +33,11 @@ public class BankTransactionService {
 
     /** @param accountId null for all accounts */
     public TransactionPageDto transactions(User user, Long accountId, int page) {
-        List<BankAccount> of = accountId == null ? accounts.findByUserOrderById(user)
+        List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(accounts.findByIdAndUser(accountId, user)
                         .orElseThrow(() -> new NotFoundException("Bank account not found")));
-        Slice<BankTransaction> found = transactions.findByAccountInOrderByCompletedAtDescIdDesc(of, PageRequest.of(page, PAGE_SIZE));
+        Slice<BankTransaction> found = transactions.findByAccountInOrderByCompletedAtDescIdDesc(
+                chosen, PageRequest.of(page, PAGE_SIZE));
         return new TransactionPageDto(found.map(mapper::toDto).getContent(), found.hasNext());
     }
 }

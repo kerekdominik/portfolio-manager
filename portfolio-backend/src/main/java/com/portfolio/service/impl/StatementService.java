@@ -16,6 +16,7 @@ import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +47,7 @@ public class StatementService {
     private static final int LONGEST_NAME = 100;
     private static final int LONGEST_SHOP = 255;
 
+    private final UserRepository users;
     private final BankAccountRepository accounts;
     private final BankTransactionRepository transactions;
     private final StatementImportRepository imports;
@@ -67,8 +69,11 @@ public class StatementService {
         List<SectionDto> sections = new ArrayList<>();
         read(user, file).forEach((section, rows) -> {
             AccountChoiceDto choice = chosen.get(section);
-            Optional<BankAccount> account = choice == null ? accountWith(rows, section, user)
-                    : Optional.ofNullable(choice.accountId()).map(id -> existing(accounts.findByIdAndUser(id, user), section));
+            Optional<BankAccount> account = choice == null ? accountsWith(rows, section, user).stream().findFirst()
+                    : Optional.ofNullable(choice.accountId()).map(id -> existing(id, section, user));
+            if (choice != null) {
+                refuseIfSavedElsewhere(rows, choice.accountId(), section, user);
+            }
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
             sections.add(new SectionDto(section.product(), section.currency(), account.map(BankAccount::getId).orElse(null),
                     rows.stream().map(row -> toDto(row, saved)).toList()));
@@ -79,10 +84,12 @@ public class StatementService {
     /** @return how many transactions were added */
     @Transactional
     public int save(User user, byte[] file, List<AccountChoiceDto> choices) {
+        // two uploads at once would not see each other's rows
+        users.lock(user.getId());
         Map<Section, List<MarkedRow>> sections = read(user, file);
         Map<Section, AccountChoiceDto> chosen = bySection(choices);
         if (!chosen.keySet().containsAll(sections.keySet())) {
-            throw new InvalidStatementException("Choose an account for each part of the statement");
+            throw unclearChoice();
         }
         List<Long> existing = sections.keySet().stream().map(section -> chosen.get(section).accountId())
                 .filter(id -> id != null).toList();
@@ -91,7 +98,9 @@ public class StatementService {
         }
         int added = 0;
         for (Map.Entry<Section, List<MarkedRow>> section : sections.entrySet()) {
-            BankAccount account = accountFor(chosen.get(section.getKey()), section.getKey(), user);
+            AccountChoiceDto choice = chosen.get(section.getKey());
+            refuseIfSavedElsewhere(section.getValue(), choice.accountId(), section.getKey(), user);
+            BankAccount account = accountFor(choice, section.getKey(), user);
             added += addNew(section.getValue(), account, user);
         }
         return added;
@@ -111,7 +120,7 @@ public class StatementService {
     /** Identical completed rows in one file are numbered, because they are separate payments. */
     private String fingerprint(StatementRow row, User user, Map<String, Integer> seen) {
         String content = hasher.hash("row", String.valueOf(user.getId()), row.kind().name(), row.product(),
-                row.startedAt().toString(), row.description(), plain(row.amount()), plain(row.fee()), row.currency());
+                row.startedAt().toString(), row.completedAt().toString(), row.description(), plain(row.amount()), plain(row.fee()), row.currency());
         int number = seen.merge(content, 1, Integer::sum);
         return hasher.hash(content, String.valueOf(number));
     }
@@ -122,23 +131,43 @@ public class StatementService {
 
     private static Map<Section, AccountChoiceDto> bySection(List<AccountChoiceDto> choices) {
         Map<Section, AccountChoiceDto> chosen = new HashMap<>();
-        choices.forEach(choice -> chosen.put(new Section(choice.product(), choice.currency()), choice));
+        for (AccountChoiceDto choice : choices) {
+            if (choice == null || chosen.put(new Section(choice.product(), choice.currency()), choice) != null) {
+                throw unclearChoice();
+            }
+        }
         return chosen;
     }
 
-    private Optional<BankAccount> accountWith(List<MarkedRow> rows, Section section, User user) {
+    private static InvalidStatementException unclearChoice() {
+        return new InvalidStatementException("Choose an account for each part of the statement");
+    }
+
+    /** The accounts that already have some of the rows. */
+    private List<BankAccount> accountsWith(List<MarkedRow> rows, Section section, User user) {
         return accounts.findByUserOrderById(user).stream()
                 .filter(account -> account.getCurrency().equals(section.currency()))
                 .filter(account -> {
                     Set<String> saved = transactions.findFingerprints(account);
                     return rows.stream().anyMatch(row -> saved.contains(row.fingerprint()));
                 })
-                .findFirst();
+                .toList();
+    }
+
+    /** Otherwise saving again to a new account, for example after a lost answer, would add everything twice. */
+    private void refuseIfSavedElsewhere(List<MarkedRow> rows, Long chosenId, Section section, User user) {
+        accountsWith(rows, section, user).stream()
+                .filter(account -> !account.getId().equals(chosenId))
+                .findFirst()
+                .ifPresent(account -> {
+                    throw new InvalidStatementException(
+                            "These transactions are already saved to another account: " + account.getName());
+                });
     }
 
     private BankAccount accountFor(AccountChoiceDto choice, Section section, User user) {
         if (choice.accountId() != null) {
-            return existing(accounts.findForUpdate(choice.accountId(), user), section);
+            return existing(choice.accountId(), section, user);
         }
         String name = choice.newName() == null ? "" : choice.newName().strip();
         if (name.isEmpty()) {
@@ -151,8 +180,9 @@ public class StatementService {
                 Boolean.TRUE.equals(choice.joint())));
     }
 
-    private static BankAccount existing(Optional<BankAccount> found, Section section) {
-        BankAccount account = found.orElseThrow(() -> new NotFoundException("Bank account not found"));
+    private BankAccount existing(Long id, Section section, User user) {
+        BankAccount account = accounts.findByIdAndUser(id, user)
+                .orElseThrow(() -> new NotFoundException("Bank account not found"));
         if (!account.getCurrency().equals(section.currency())) {
             throw new InvalidStatementException("The account has another currency");
         }

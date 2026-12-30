@@ -23,7 +23,7 @@
     @case ('ready') {
       <section class="card">
         <label class="field">{{ 'upload.file' | t }}
-          <input #chosen type="file" accept=".csv,text/csv" (click)="chosen.value = ''" (change)="open(chosen)">
+          <input #chosen type="file" accept=".csv,text/csv" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
         </label>
         <p class="hint">{{ 'upload.hint' | t }}</p>
         <p class="hint">{{ 'upload.privacy' | t }}</p>
@@ -32,16 +32,13 @@
       @if (errorMessage) {
         <p class="card failure" role="alert">{{ errorMessage }}</p>
       }
-      @if (busy && !parts.length) {
-        <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.reading' | t"></mat-spinner></div>
-      }
 
       @for (part of parts; track part.product + part.currency) {
         <section class="card">
           <h2>{{ productName(part) }} · {{ part.currency }}</h2>
           <div class="target">
             <label class="field">{{ 'upload.account' | t }}
-              <select #account (change)="choose(part, account.value)">
+              <select #account [disabled]="saving" (change)="choose(part, account.value)">
                 <option value="" disabled [selected]="part.choice === ''">{{ 'upload.choose' | t }}</option>
                 @for (option of accountsFor(part); track option.id) {
                   <option [value]="option.id" [selected]="part.choice === '' + option.id">{{ option.name }}</option>
@@ -51,10 +48,10 @@
             </label>
             @if (part.choice === 'new') {
               <label class="field">{{ 'upload.name' | t }}
-                <input #name class="name" type="text" maxlength="100" [value]="part.newName" (input)="part.newName = name.value">
+                <input #name class="name" type="text" maxlength="100" [disabled]="saving" [value]="part.newName" (input)="part.newName = name.value">
               </label>
               <label class="check">
-                <input #joint class="joint" type="checkbox" [checked]="part.joint" (change)="part.joint = joint.checked">
+                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="part.joint" (change)="part.joint = joint.checked">
                 {{ 'upload.joint' | t }}
               </label>
             }
@@ -96,6 +93,9 @@
         </section>
       }
 
+      @if (busy) {
+        <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.working' | t"></mat-spinner></div>
+      }
       @if (parts.length) {
         <div class="actions">
           @if (sameAccountTwice) {
