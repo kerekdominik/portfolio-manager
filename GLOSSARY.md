@@ -1,0 +1,64 @@
+# Portfolio Manager
+
+Tracks what a person owns in investments and at the bank, and how that changes over time.
+
+## People and accounts
+
+**User**:
+A person who signs in to the app.
+_Avoid_: Account, profile
+
+**Account**:
+A bank account or an investment account, when either is meant.
+
+**Bank account**:
+An account at OTP or Revolut, in exactly one currency.
+
+**Investment account**:
+A place where holdings are kept: an IBKR account, a TBSZ at IBKR, or Manual for everything entered by hand.
+_Avoid_: Broker account, depot
+
+## What a user owns
+
+**Holding**:
+How much of one security or cryptocurrency an investment account has.
+_Avoid_: Position, asset
+
+**Portfolio**:
+All holdings of a user, without any cash.
+_Avoid_: Investments (as a figure)
+
+**Cash**:
+The balances of all bank accounts.
+
+**Broker cash**:
+Uninvested money in an investment account, Manual included.
+_Avoid_: Cash (without "broker")
+
+**Money on the way**:
+Money that has left a bank account for an IBKR account whose data ends before the transfer.
+
+**Not in the bank statement yet**:
+Money that an investment account already shows as received or spent, while the bank data ends before the payment. The opposite of money on the way.
+
+**Tracked net worth**:
+Cash, broker cash, money on the way and portfolio together, less what is not in the bank statement yet. Loans, property, physical cash and accounts not in the app are not part of it.
+_Avoid_: Total net worth, wealth
+
+## How it changes
+
+**Newly tracked**:
+Value that appears because something already owned was added to the app. It is not a gain.
+
+**Moved out of tracking**:
+The user's own money sent to an account that is not in the app. It is neither spending nor a loss.
+
+**Own transfer**:
+Money moved between accounts of the same user. It is neither income nor spending.
+
+**Invested**:
+Money moved from bank accounts to investment accounts, less what was taken back. Part of what was saved.
+
+**Gain**:
+The change in value of a holding against what was paid for it, exchange rate changes included.
+_Avoid_: Profit, return
