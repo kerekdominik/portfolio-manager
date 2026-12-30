@@ -61,11 +61,16 @@
             </span>
           </button>
           @if (opened.has(key(asset))) {
+            @if (!showsDollars()) {
+              <p class="in-dollars">
+                {{ 'holdings.gainInDollars' | t }}: {{ asset.inDollars.gain | signed:'dollars' }} ({{ asset.inDollars.percent | signed:'percent' }})
+              </p>
+            }
             @for (lot of asset.lots; track lot.id) {
               <div class="purchase">
                 <span class="who">
                   {{ lot.purchaseDate | day }}
-                  <small>{{ 'holdings.lot' | t:{quantity: (lot.quantity | num:'1.0-8'), price: (lot.price | money)} }}@if (lot.groupName) { · {{ lot.groupName }}}</small>
+                  <small>{{ 'holdings.lot' | t:{quantity: (lot.quantity | num:'1.0-8'), price: (costPrice(lot) | money)} }}@if (lot.groupName) { · {{ lot.groupName }}}</small>
                 </span>
                 <button type="button" class="edit" (click)="edit(lot)">{{ 'common.edit' | t }}</button>
                 <button type="button" class="delete" (click)="delete(asset, lot)">{{ 'common.delete' | t }}</button>

@@ -89,7 +89,7 @@ describe('DashboardComponent', () => {
   const daysAgo = (days: number) => toIsoDate(new Date(new Date().setDate(new Date().getDate() - days)));
 
   it('shows every amount in the main currency, and percentages as they are', () => {
-    respond([apple], [bitcoin], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1)});
+    respond([apple], [bitcoin], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1), purchaseRates: {}});
 
     expect(text('.total')).toContain('Ft 750,000');
     expect(text('.total')).toContain('−Ft 450,000 (−37.5%)');
@@ -99,21 +99,41 @@ describe('DashboardComponent', () => {
     expect(page.textContent).not.toContain('$');
   });
 
+  it('counts the exchange rate into every gain, also when it arrives later', () => {
+    const bought = {...apple, quantity: 1, currentPrice: 110, purchaseDate: '2025-03-14'};
+    http.expectOne('/api/watchlist').flush([{id: 1, type: 'STOCK', externalId: 'AAPL', name: 'Apple', symbol: 'AAPL',
+      price: 110, priceDate: null, ytdPercent: null}]);
+    respond([bought], [], {currency: 'HUF', usdRate: null, rateDay: null, purchaseRates: {'2025-03-14': null}});
+    expect(text('.total')).toContain('+$10 (+10.0%)');
+
+    page.querySelector<HTMLButtonElement>('app-watchlist .remove')!.click();
+    http.expectOne({method: 'DELETE', url: '/api/watchlist/1'}).flush(null);
+    http.expectOne('/api/watchlist').flush([]);
+    respondCurrency(http, {currency: 'HUF', usdRate: 360, rateDay: daysAgo(1), purchaseRates: {'2025-03-14': 400}});
+    fixture.detectChanges();
+
+    for (const part of ['.total', '.stocks', '.groups', '.holdings']) {
+      expect(text(part)).withContext(part).toContain('−Ft 400');
+      expect(text(part)).withContext(part).toContain('−1.0%');
+    }
+    expect(text('.gains')).toContain('−Ft 400');
+  });
+
   it('names the day of the exchange rate', () => {
-    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(3)});
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(3), purchaseRates: {}});
 
     expect(text('app-rate-note')).toContain('ECB rate of');
     expect(page.querySelector('app-rate-note .old')).toBeNull();
   });
 
   it('warns when the exchange rate is older than any weekend or holiday explains', () => {
-    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(8)});
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(8), purchaseRates: {}});
 
     expect(text('app-rate-note .old')).toContain('8 days old');
   });
 
   it('stays in dollars and says so while there is no exchange rate', () => {
-    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null});
+    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null, purchaseRates: {}});
 
     expect(text('.total')).toContain('$1,500');
     expect(text('app-rate-note .old')).toContain('US dollars');
@@ -123,13 +143,13 @@ describe('DashboardComponent', () => {
     const watched = [{id: 1, type: 'STOCK', externalId: 'AAPL', name: 'Apple', symbol: 'AAPL', price: 150,
       priceDate: null, ytdPercent: null}];
     http.expectOne('/api/watchlist').flush(watched);
-    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null});
+    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null, purchaseRates: {}});
     expect(text('.total')).toContain('$1,500');
 
     page.querySelector<HTMLButtonElement>('app-watchlist .remove')!.click();
     http.expectOne({method: 'DELETE', url: '/api/watchlist/1'}).flush(null);
     http.expectOne('/api/watchlist').flush([]);
-    respondCurrency(http, {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1)});
+    respondCurrency(http, {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1), purchaseRates: {}});
     fixture.detectChanges();
 
     expect(text('.total')).toContain('Ft 450,000');

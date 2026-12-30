@@ -1,7 +1,7 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { MainCurrency } from './currency.service';
 
-export const DOLLARS: MainCurrency = {currency: 'USD', usdRate: 1, rateDay: '2026-12-29'};
+export const DOLLARS: MainCurrency = {currency: 'USD', usdRate: 1, rateDay: '2026-12-29', purchaseRates: {}};
 
 /** Answers the pending request for the main currency, for which there is only one however many parts of a page ask. */
 export function respondCurrency(http: HttpTestingController, current: MainCurrency = DOLLARS): void {

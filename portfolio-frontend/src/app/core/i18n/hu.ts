@@ -26,6 +26,7 @@ export const hu: Record<Key, string> = {
   'rate.day': 'Átváltva az EKB árfolyamán, dátuma: {date}',
   'rate.old': 'Átváltva az EKB árfolyamán, dátuma: {date} ({days} napos). Frissebbet nem sikerült lekérni.',
   'rate.none': 'Az összegek amerikai dollárban vannak, mert még nem sikerült árfolyamot lekérni.',
+  'rate.purchaseMissing': 'Néhány vásárlás napjára nincs árfolyam, ezért a költségük a mostani árfolyamon van átváltva.',
 
   'nav.main': 'Fő navigáció',
   'nav.overview': 'Áttekintés',
@@ -106,6 +107,7 @@ export const hu: Record<Key, string> = {
   'holdings.loadFailed': 'Az eszközöket nem sikerült betölteni.',
   'holdings.empty': 'Még nincs eszközöd. A „+ Hozzáadás” gombbal rögzítheted az első vásárlást.',
   'holdings.sorted': 'Érték szerint rendezve · válassz egy sort a vásárlások megtekintéséhez',
+  'holdings.gainInDollars': 'Nyereség amerikai dollárban',
   'holdings.lot': '{quantity} db, egységár: {price}',
   'holdings.noneOfKind': 'Ilyen típusú eszközöd még nincs.',
   'holdings.confirmDelete': 'Törlöd ezt a vásárlást: {quantity} {symbol}?',

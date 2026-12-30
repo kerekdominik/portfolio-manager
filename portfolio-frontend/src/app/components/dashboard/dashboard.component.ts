@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MoneyPipe, NumPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { RouterLink } from '@angular/router';
@@ -31,7 +31,9 @@ export class DashboardComponent implements OnInit {
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   readonly noGroup = NO_GROUP;
   readonly parts = [{kind: 'stocks', label: 'common.stocks'}, {kind: 'crypto', label: 'common.crypto'}] as const;
-  overview?: Overview;
+  private readonly lots = signal<Lot[]>([]);
+  /** Worked out again when the rates change, because the gains depend on them. */
+  readonly summary = computed(() => this.summarise(this.lots()));
 
   private readonly holdingsService = inject(HoldingsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -45,7 +47,7 @@ export class DashboardComponent implements OnInit {
     this.holdingsService.getLots().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: lots => {
         this.state = lots.length ? 'ready' : 'empty';
-        this.overview = this.summarise(lots);
+        this.lots.set(lots);
       },
       error: err => {
         console.error('Failed to load the portfolio', err);

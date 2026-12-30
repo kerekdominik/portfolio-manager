@@ -32,7 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
-- See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display.
+- See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
 
@@ -182,7 +182,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/auth/oauth2/authorize` | Start Google sign-in (redirect) |
 | | `POST /api/auth/oauth2/token` | Swap the one-time code of a Google sign-in for the token (the code works once, for one minute) |
 | **User** | `GET /api/user/me` | Current user |
-| | `GET /api/user/me/currency` | Main currency, with the rate from US dollars and the day it is from; both are null while no rate is stored |
+| | `GET /api/user/me/currency` | Main currency, with the rate from US dollars and the day it is from; both are null while no rate is stored. `purchaseRates` has the rate of each day the user bought something, null if none is stored for that day or before |
 | | `PUT /api/user/me/currency` | Change it: `{"currency": "HUF", "EUR", "USD", "GBP" or "CHF"}` |
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |

@@ -2,7 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { finalize, Observable, share, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { showCurrency } from '../i18n/i18n.pipes';
+import { PurchaseRates, showCurrency } from '../i18n/i18n.pipes';
 
 export const CURRENCIES = ['HUF', 'EUR', 'USD', 'GBP', 'CHF'] as const;
 export type Currency = typeof CURRENCIES[number];
@@ -13,6 +13,8 @@ export interface MainCurrency {
   usdRate: number | null;
   /** The day that rate is from. */
   rateDay: string | null;
+  /** The same rate on each day the user bought something. */
+  purchaseRates: PurchaseRates;
 }
 
 /** The currency the user sees every amount in. Amounts are in US dollars and only the pipes that show them convert. */
@@ -48,7 +50,7 @@ export class CurrencyService {
     if (current.usdRate === null) {
       showCurrency('USD', 1);
     } else {
-      showCurrency(current.currency, current.usdRate);
+      showCurrency(current.currency, current.usdRate, current.purchaseRates);
     }
   }
 }

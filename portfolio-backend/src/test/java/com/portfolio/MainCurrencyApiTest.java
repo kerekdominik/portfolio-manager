@@ -3,7 +3,14 @@ package com.portfolio;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.entity.ExchangeRate;
+import com.portfolio.entity.PortfolioAsset;
+import com.portfolio.entity.User;
+import com.portfolio.entity.asset.Stock;
 import com.portfolio.repository.ExchangeRateRepository;
+import com.portfolio.repository.PortfolioAssetRepository;
+import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.repository.StockRepository;
+import com.portfolio.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +24,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,6 +46,14 @@ class MainCurrencyApiTest {
     private int port;
     @Autowired
     private ExchangeRateRepository rates;
+    @Autowired
+    private UserRepository users;
+    @Autowired
+    private PortfolioRepository portfolios;
+    @Autowired
+    private PortfolioAssetRepository holdings;
+    @Autowired
+    private StockRepository stocks;
 
     private final HttpClient client = HttpClient.newHttpClient();
     private final ObjectMapper json = new ObjectMapper();
@@ -104,6 +120,33 @@ class MainCurrencyApiTest {
         assertEquals("HUF", current.path("currency").asText());
         assertTrue(current.path("usdRate").isNull());
         assertTrue(current.path("rateDay").isNull());
+    }
+
+    private void buyOn(LocalDate day) {
+        User user = users.findAll().stream().max(Comparator.comparing(User::getId)).orElseThrow();
+        Stock stock = stocks.save(new Stock("AAPL", "Apple", "NASDAQ"));
+        holdings.save(new PortfolioAsset(null, portfolios.findByUser(user).orElseThrow(), stock, null, 1, day, 100, 110));
+    }
+
+    @Test
+    void everyPurchaseDayComesWithItsOwnRate() throws Exception {
+        storeRates();
+        rates.save(new ExchangeRate(LocalDate.of(2020, 1, 6), "USD", new BigDecimal("1")));
+        rates.save(new ExchangeRate(LocalDate.of(2020, 1, 6), "HUF", new BigDecimal("400")));
+        String someoneElse = signUp();
+        String token = signUp();
+        buyOn(LocalDate.of(2020, 1, 1));
+        buyOn(LocalDate.of(2020, 1, 5));
+        buyOn(LocalDate.of(2020, 1, 5));
+        buyOn(LocalDate.of(2020, 1, 6));
+
+        JsonNode purchaseRates = current(token).path("purchaseRates");
+
+        assertEquals(3, purchaseRates.size());
+        assertTrue(purchaseRates.has("2020-01-01") && purchaseRates.path("2020-01-01").isNull());
+        assertEquals(292.0, purchaseRates.path("2020-01-05").asDouble());
+        assertEquals(400.0, purchaseRates.path("2020-01-06").asDouble());
+        assertEquals(0, current(someoneElse).path("purchaseRates").size());
     }
 
     @Test

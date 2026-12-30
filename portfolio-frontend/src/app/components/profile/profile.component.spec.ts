@@ -51,7 +51,7 @@ describe('ProfileComponent', () => {
     const buttons = () => Array.from(page().querySelectorAll<HTMLButtonElement>('.currency button.choice'));
     const chosen = () => buttons().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent!.trim());
     const url = '/api/user/me/currency';
-    const forints = {currency: 'HUF', usdRate: 300, rateDay: '2026-12-29'};
+    const forints = {currency: 'HUF', usdRate: 300, rateDay: '2026-12-29', purchaseRates: {}};
 
     beforeEach(() => http = TestBed.inject(HttpTestingController));
 
@@ -72,7 +72,7 @@ describe('ProfileComponent', () => {
       buttons()[1].click();
       const request = http.expectOne({method: 'PUT', url});
       expect(request.request.body).toEqual({currency: 'EUR'});
-      request.flush({currency: 'EUR', usdRate: 0.94, rateDay: '2026-12-29'});
+      request.flush({currency: 'EUR', usdRate: 0.94, rateDay: '2026-12-29', purchaseRates: {}});
       fixture.detectChanges();
 
       expect(chosen()).toEqual(['EUR']);

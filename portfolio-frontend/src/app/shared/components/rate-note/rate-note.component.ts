@@ -22,6 +22,9 @@ const DAY = 24 * 60 * 60 * 1000;
         } @else {
           <p>{{ 'rate.day' | t:{date: (main.rateDay | day:'MMM d')} }}</p>
         }
+        @if (missesPurchaseRate()) {
+          <p class="old"><span aria-hidden="true">⚠</span> {{ 'rate.purchaseMissing' | t }}</p>
+        }
       }
     }
   `,
@@ -33,6 +36,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export class RateNoteComponent {
   readonly current = inject(CurrencyService).current;
   readonly longestGap = LONGEST_GAP;
+  readonly missesPurchaseRate = computed(() => Object.values(this.current()?.purchaseRates ?? {}).includes(null));
   readonly age = computed(() => {
     const day = this.current()?.rateDay;
     return day ? Math.floor((Date.now() - fromIsoDate(day).getTime()) / DAY) : 0;

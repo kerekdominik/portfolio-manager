@@ -100,7 +100,7 @@ describe('PortfolioComponent', () => {
   });
 
   it('shows the main currency but edits the price in dollars, as it is stored', () => {
-    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: '2026-12-29'});
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: '2026-12-29', purchaseRates: {}});
     rows()[0].click();
     fixture.detectChanges();
 
@@ -111,6 +111,34 @@ describe('PortfolioComponent', () => {
     click('.purchase .edit');
 
     expect(open.calls.mostRecent().args[1].data.element).toEqual(jasmine.objectContaining({id: 1, price: 100}));
+  });
+
+  it('counts the exchange rate into the gain and shows the gain in dollars in an opened row', () => {
+    respond([{...apple, quantity: 1, currentPrice: 110}], [],
+      {currency: 'HUF', usdRate: 360, rateDay: '2026-12-29', purchaseRates: {'2025-03-14': 400}});
+    const written = () => page.textContent!.replace(/\s+/g, ' ');
+
+    expect(written()).toContain('−Ft 400 (−1.0%)');
+    expect(written()).toContain('Avg. priceFt 40,000.00');
+    expect(written()).not.toContain('US dollars');
+
+    click('.asset-row');
+
+    expect(written()).toContain('1 at Ft 40,000.00');
+    expect(page.querySelector('.in-dollars')!.textContent).toContain('+$10 (+10.0%)');
+  });
+
+  it('does not repeat the gain when dollars are the main currency', () => {
+    respond();
+    click('.asset-row');
+
+    expect(page.querySelector('.in-dollars')).toBeNull();
+  });
+
+  it('says so when a purchase day has no exchange rate', () => {
+    respond([apple], [], {currency: 'HUF', usdRate: 360, rateDay: '2026-12-29', purchaseRates: {'2025-03-14': null}});
+
+    expect(page.querySelector('app-rate-note')!.textContent).toContain('no exchange rate for the day');
   });
 
   it('keeps the purchase when the deletion is not confirmed', () => {

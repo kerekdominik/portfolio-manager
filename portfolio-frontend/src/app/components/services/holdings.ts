@@ -1,3 +1,5 @@
+import { dollarOn } from '../../core/i18n/i18n.pipes';
+
 /** One purchase of a stock or a coin. */
 export interface Lot {
   id?: number;
@@ -8,11 +10,16 @@ export interface Lot {
   symbol: string;
   name: string;
   quantity: number;
+  /** In US dollars, as it was paid. */
   price: number;
   currentPrice: number;
   groupName?: string | null;
 }
 
+/**
+ * Amounts are in US dollars of today, as the money pipe expects. The cost is converted at the rate of each purchase day,
+ * so the gain includes exchange rate changes.
+ */
 export interface Totals {
   value: number;
   cost: number;
@@ -21,6 +28,8 @@ export interface Totals {
 }
 
 export interface Holding extends Totals {
+  /** The same totals without exchange rate changes. */
+  inDollars: Totals;
   kind: Lot['kind'];
   symbol: string;
   name: string;
@@ -40,9 +49,18 @@ export interface GroupTotals extends Totals {
 /** Stands for the missing group; shown translated. */
 export const NO_GROUP = 'No group';
 
-export function totals(lots: Lot[]): Totals {
+/**
+ * The price that was paid, in US dollars of today: the money pipe turns it into what it cost in the main currency
+ * at the rate of the purchase day.
+ */
+export function costPrice(lot: Lot): number {
+  return lot.price * dollarOn(lot.purchaseDate);
+}
+
+/** Follows the main currency: called in a computed signal, it is worked out again when the rates change. */
+export function totals(lots: Lot[], priceOf: (lot: Lot) => number = costPrice): Totals {
   const value = lots.reduce((sum, lot) => sum + lot.quantity * lot.currentPrice, 0);
-  const cost = lots.reduce((sum, lot) => sum + lot.quantity * lot.price, 0);
+  const cost = lots.reduce((sum, lot) => sum + lot.quantity * priceOf(lot), 0);
   return {value, cost, gain: value - cost, percent: cost ? (value - cost) / cost * 100 : 0};
 }
 
@@ -55,6 +73,7 @@ export function byAsset(lots: Lot[]): Holding[] {
       const quantity = purchases.reduce((total, lot) => total + lot.quantity, 0);
       return {
         ...sum,
+        inDollars: totals(purchases, lot => lot.price),
         kind: first.kind,
         symbol: first.symbol.toUpperCase(),
         name: first.name,
