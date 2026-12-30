@@ -109,6 +109,8 @@
             <p class="failure">{{ 'upload.sameAccount' | t }}</p>
           } @else if (!hasNew) {
             <p>{{ 'upload.nothingNew' | t }}</p>
+          } @else if (missing) {
+            <p>{{ missing | t }}</p>
           }
           @if (broken && hasNew) {
             <label class="check">

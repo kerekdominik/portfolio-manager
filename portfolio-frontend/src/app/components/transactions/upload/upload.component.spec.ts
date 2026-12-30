@@ -125,6 +125,30 @@ describe('UploadComponent', () => {
     expect(page.querySelector('.done a')!.getAttribute('href')).toBe('/transactions');
   });
 
+  it('says what is missing before it can be saved', () => {
+    choose();
+    preview(current(1, row('Bean Cafe')), savings);
+    expect(text('.actions')).toContain('Choose an account for each part of the statement');
+
+    pick('new', 1);
+    preview(current(1, row('Bean Cafe')), savings);
+    expect(text('.actions')).toContain('Give each new account a name');
+    type('.name', '  ');
+    expect(text('.actions')).toContain('Give each new account a name');
+
+    type('.name', 'Pocket');
+    expect(text('.actions')).toBe('Save');
+    expect(save().disabled).toBeFalse();
+  });
+
+  it('asks for no account when there is nothing new to save', () => {
+    choose();
+    preview(current(null, row('Slow Shop', 'SKIPPED')));
+
+    expect(text('.actions')).toContain('There is nothing new to save');
+    expect(text('.actions')).not.toContain('Choose an account');
+  });
+
   it('shows that it works, and takes no other choice while it saves', () => {
     choose();
     preview(current(null, row('Bean Cafe')));
