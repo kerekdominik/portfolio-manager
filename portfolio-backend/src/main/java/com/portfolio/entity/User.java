@@ -1,5 +1,6 @@
 package com.portfolio.entity;
 
+import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.entity.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
@@ -34,6 +35,11 @@ public class User implements UserDetails {
     @Column(nullable = false)
     @Builder.Default
     private boolean enabled = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 3)
+    @Builder.Default
+    private MainCurrency mainCurrency = MainCurrency.HUF;
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private transient Portfolio portfolio; // for now, one user has one portfolio

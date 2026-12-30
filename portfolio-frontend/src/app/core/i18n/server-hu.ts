@@ -20,6 +20,7 @@ export const serverMessages: Record<string, string> = {
   'Code is mandatory': 'A kód megadása kötelező',
   'Name is required': 'A név megadása kötelező',
   'Name is too long': 'A név túl hosszú',
+  'Currency is required': 'A pénznem megadása kötelező',
   'Price is required': 'Az ár megadása kötelező',
   'Price cannot be negative': 'Az ár nem lehet negatív',
   'Quantity is required': 'A mennyiség megadása kötelező',

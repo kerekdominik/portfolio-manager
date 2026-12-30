@@ -7,6 +7,7 @@ import { WatchlistComponent } from './watchlist/watchlist.component';
 import { HoldingsService } from '../services/holdings.service';
 import { byAsset, byGroup, GroupTotals, Holding, Lot, NO_GROUP, totals, Totals } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
+import { RateNoteComponent } from '../../shared/components/rate-note/rate-note.component';
 
 interface Overview {
   total: Totals;
@@ -22,7 +23,7 @@ interface Overview {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [MoneyPipe, NumPipe, TranslatePipe, RouterLink, MatProgressSpinner, WatchlistComponent, SignedPipe],
+  imports: [MoneyPipe, NumPipe, TranslatePipe, RouterLink, MatProgressSpinner, WatchlistComponent, SignedPipe, RateNoteComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css'
 })

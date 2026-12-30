@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { forkJoin, map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { CurrencyService } from '../../core/services/currency.service';
 
 export type AssetType = 'STOCK' | 'CRYPTOCURRENCY';
 
@@ -23,10 +24,13 @@ export interface WatchedAsset {
 export class WatchlistService {
   private readonly url = `${environment.apiBaseUrl}/watchlist`;
 
-  constructor(private readonly http: HttpClient) {}
+  constructor(private readonly http: HttpClient, private readonly currencies: CurrencyService) {}
 
+  /** The followed assets, once the main currency to show them in is known. */
   list(): Observable<WatchedAsset[]> {
-    return this.http.get<WatchedAsset[]>(this.url);
+    return forkJoin([this.http.get<WatchedAsset[]>(this.url), this.currencies.load()]).pipe(
+      map(([assets]) => assets)
+    );
   }
 
   add(type: AssetType, externalId: string): Observable<WatchedAsset> {

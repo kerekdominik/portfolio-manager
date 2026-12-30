@@ -2,17 +2,21 @@ import { TestBed } from '@angular/core/testing';
 import { en } from './en';
 import { hu } from './hu';
 import { LanguageDateAdapter } from './calendar';
-import { day, money, num } from './i18n.pipes';
+import { day, money, num, showCurrency } from './i18n.pipes';
 import { fromServer, preferredLanguage, setLanguage, t } from './i18n';
 
 // Angular separates thousands and currency signs with a no-break space in Hungarian
 const plain = (text: string) => text.replace(/\s/g, ' ');
 
 describe('i18n', () => {
-  beforeEach(() => setLanguage('en'));
+  beforeEach(() => {
+    setLanguage('en');
+    showCurrency('USD', 1);
+  });
 
   afterAll(() => {
     setLanguage('en');
+    showCurrency('USD', 1);
     localStorage.removeItem('language');
   });
 
@@ -55,6 +59,21 @@ describe('i18n', () => {
     expect(plain(money(1234.5))).toBe('1 234,50 $');
     expect(plain(num(12345.5))).toBe('12 345,5');
     expect(plain(day('2026-12-29'))).toBe('2026. dec. 29.');
+  });
+
+  it('converts dollars and writes them the way the language does', () => {
+    showCurrency('HUF', 300);
+    expect(plain(money(10.5))).toBe('Ft 3,150.00');
+    showCurrency('CHF', 0.9);
+    expect(plain(money(10))).toBe('CHF 9.00');
+    showCurrency('EUR', 0.94);
+    expect(money(10)).toBe('€9.40');
+
+    setLanguage('hu');
+
+    expect(plain(money(10))).toBe('9,40 €');
+    showCurrency('HUF', 300);
+    expect(plain(money(10.5, '1.0-0'))).toBe('3 150 Ft');
   });
 
   it('translates the reasons of the backend', () => {

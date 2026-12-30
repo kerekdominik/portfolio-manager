@@ -15,6 +15,7 @@ import { Stock, StockListItem, StockService } from '../services/stock.service';
 import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
 import { byAsset, Holding, Lot } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
+import { RateNoteComponent } from '../../shared/components/rate-note/rate-note.component';
 
 type Filter = 'all' | Lot['kind'];
 
@@ -25,7 +26,7 @@ const FORM_DIALOG: MatDialogConfig = {width: '400px', maxWidth: '100vw', panelCl
   selector: 'app-portfolio',
   standalone: true,
   imports: [MoneyPipe, DayPipe, NumPipe, TranslatePipe, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner,
-    GroupsTableComponent, SignedPipe],
+    GroupsTableComponent, SignedPipe, RateNoteComponent],
   templateUrl: './portfolio.component.html',
   styleUrl: './portfolio.component.css'
 })

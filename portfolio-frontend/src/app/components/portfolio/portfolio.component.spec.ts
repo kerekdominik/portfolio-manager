@@ -7,6 +7,8 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { PortfolioComponent } from './portfolio.component';
+import { DOLLARS, respondCurrency } from '../../core/services/currency.testing';
+import { MainCurrency } from '../../core/services/currency.service';
 import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 
@@ -40,7 +42,9 @@ describe('PortfolioComponent', () => {
     open.and.returnValue({afterClosed: () => of(result)} as MatDialogRef<unknown>);
   }
 
-  function respond(stocks: object[] = [apple, moreApple], cryptos: object[] = [bitcoin]) {
+  function respond(stocks: object[] = [apple, moreApple], cryptos: object[] = [bitcoin],
+                   currency: MainCurrency = DOLLARS) {
+    respondCurrency(http, currency);
     http.expectOne('/api/stock').flush(stocks);
     http.expectOne('/api/crypto').flush(cryptos);
     fixture.detectChanges();
@@ -93,6 +97,20 @@ describe('PortfolioComponent', () => {
 
     expect(open).toHaveBeenCalledWith(StockDialogComponent,
       jasmine.objectContaining({data: jasmine.objectContaining({element: jasmine.objectContaining({id: 1})})}));
+  });
+
+  it('shows the main currency but edits the price in dollars, as it is stored', () => {
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: '2026-12-29'});
+    rows()[0].click();
+    fixture.detectChanges();
+
+    expect(rows()[0].textContent!.replace(/\s+/g, ' ')).toContain('Ft 450,000');
+    expect(page.querySelector('.purchase')!.textContent!.replace(/\s+/g, ' ')).toContain('10 at Ft 30,000.00');
+    expect(page.querySelector('app-rate-note')!.textContent).toContain('ECB rate of Dec 29');
+
+    click('.purchase .edit');
+
+    expect(open.calls.mostRecent().args[1].data.element).toEqual(jasmine.objectContaining({id: 1, price: 100}));
   });
 
   it('keeps the purchase when the deletion is not confirmed', () => {

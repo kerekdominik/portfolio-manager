@@ -1,5 +1,6 @@
 package com.portfolio.entity;
 
+import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.entity.enums.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,7 +38,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
-                true,
+                true, MainCurrency.HUF,
                 mockPortfolio,
                 null // Groups initialized as null in constructor
         );
@@ -137,7 +138,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
-                true,
+                true, MainCurrency.HUF,
                 mockPortfolio,
                 null
         );
@@ -150,7 +151,7 @@ class UserTest {
                 "John",
                 "Doe",
                 Role.USER,
-                true,
+                true, MainCurrency.HUF,
                 mockPortfolio,
                 null
         );
@@ -163,7 +164,7 @@ class UserTest {
                 "Jane",
                 "Smith",
                 Role.ADMIN,
-                true,
+                true, MainCurrency.HUF,
                 mockPortfolio,
                 null
         );

@@ -17,6 +17,16 @@ export const hu: Record<Key, string> = {
   'common.logOut': 'Kijelentkezés',
   'language.label': 'Nyelv',
 
+  'currency.label': 'Fő pénznem',
+  'currency.hint': 'Minden összeg ebben látszik. A vételárakat továbbra is amerikai dollárban kell megadni.',
+  'currency.loading': 'A fő pénznem betöltése',
+  'currency.loadFailed': 'A fő pénznemet nem sikerült betölteni.',
+  'currency.saveFailed': 'A fő pénznemet nem sikerült menteni. Próbáld újra.',
+
+  'rate.day': 'Átváltva az EKB árfolyamán, dátuma: {date}',
+  'rate.old': 'Átváltva az EKB árfolyamán, dátuma: {date} ({days} napos). Frissebbet nem sikerült lekérni.',
+  'rate.none': 'Az összegek amerikai dollárban vannak, mert még nem sikerült árfolyamot lekérni.',
+
   'nav.main': 'Fő navigáció',
   'nav.overview': 'Áttekintés',
   'nav.holdings': 'Portfólió',
@@ -118,7 +128,7 @@ export const hu: Record<Key, string> = {
   'form.saveFailed': 'Nem sikerült menteni. Próbáld újra.',
   'form.symbol': 'Ticker',
   'form.exchange': 'Tőzsde',
-  'form.price': 'Ár',
+  'form.price': 'Ár (USD)',
   'form.quantity': 'Mennyiség',
   'form.purchaseDate': 'Vásárlás dátuma',
   'form.group': 'Csoport',
