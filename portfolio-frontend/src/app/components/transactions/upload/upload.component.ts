@@ -4,11 +4,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { Subscription } from 'rxjs';
+import { forkJoin, Subscription } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { Key, t } from '../../../core/i18n/i18n';
-import { AccountChoice, BankAccount, StatementPart, StatementRow, StatementSection, StatementService } from '../../services/statement.service';
+import { AccountChoice, BankAccount, RowCategory, StatementPart, StatementRow, StatementSection, StatementService } from '../../services/statement.service';
+import { Category, CategoryService } from '../../services/category.service';
 import { reason } from '../../services/reason';
+import { SAME_LABELS } from '../categories/category-name';
+import { CategorySelectComponent } from '../categories/category-select.component';
 
 /** The server takes a little more, but the form around the file counts as well. */
 const MAX_BYTES = 1_000_000;
@@ -30,7 +33,7 @@ interface Section extends StatementSection {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [AmountPipe, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
   templateUrl: './upload.component.html',
   styleUrls: ['../transactions.component.css', './upload.component.css']
 })
@@ -53,10 +56,18 @@ export class UploadComponent implements OnInit {
     NEW: 'upload.isNew', SAVED: 'upload.isSaved', SKIPPED: 'upload.isSkipped'
   };
 
+  categories: Category[] = [];
+  readonly sameLabels = SAME_LABELS;
+  /** what the user chose, by the number of the row */
+  private readonly chosen = new Map<number, { categoryId: number; all: boolean }>();
+  /** the category each row gets, by its number */
+  private categoryByRow = new Map<number, number>();
+
   private accounts: BankAccount[] = [];
   private file?: File;
   private request?: Subscription;
   private readonly statements = inject(StatementService);
+  private readonly categoryService = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
@@ -65,9 +76,10 @@ export class UploadComponent implements OnInit {
 
   load(): void {
     this.state = 'loading';
-    this.statements.accounts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: accounts => {
+    forkJoin([this.statements.accounts(), this.categoryService.list()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ([accounts, categories]) => {
         this.accounts = accounts;
+        this.categories = categories;
         this.state = 'ready';
       },
       error: err => {
@@ -86,6 +98,7 @@ export class UploadComponent implements OnInit {
     this.busy = false;
     this.sections = [];
     this.shownInFull.clear();
+    this.chosen.clear();
     this.confirmed = false;
     this.rowsMayBeMissing = false;
     this.errorMessage = '';
@@ -111,7 +124,7 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.saving = true;
     this.errorMessage = '';
-    this.request = this.statements.save(this.file, this.choices(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
         this.saving = false;
@@ -120,6 +133,28 @@ export class UploadComponent implements OnInit {
       },
       error: err => this.fail(err, 'upload.saveFailed')
     });
+  }
+
+  categoryOf(row: StatementRow): number | null {
+    return this.categoryByRow.get(row.number) ?? null;
+  }
+
+  /** @returns whether the choice for the row counts for all of the same shop, partner or kind, null if none was made */
+  forAll(row: StatementRow): boolean | null {
+    return this.chosen.get(row.number)?.all ?? null;
+  }
+
+  categorise(row: StatementRow, categoryId: number, all = row.same !== null): void {
+    if (all) {
+      // the last choice counts for all of them
+      this.allRows().filter(({same}) => same === row.same).forEach(({number}) => this.chosen.delete(number));
+    }
+    this.chosen.set(row.number, {categoryId, all});
+    this.assignCategories();
+  }
+
+  get uncategorised(): number {
+    return this.allRows().filter(row => row.categorisable && this.categoryOf(row) === null).length;
   }
 
   accountsFor(section: Section): BankAccount[] {
@@ -193,6 +228,36 @@ export class UploadComponent implements OnInit {
     return this.sections.some(section => section.balanceDay && !isAmount(section.balance)) ? 'upload.missingBalance' : null;
   }
 
+  private allRows(): StatementRow[] {
+    return this.allParts().flatMap(part => part.rows);
+  }
+
+  private assignCategories(): void {
+    const rows = this.allRows().filter(row => row.categorisable);
+    const forAll = new Map<number, number>();
+    for (const {number, same} of rows) {
+      const choice = this.chosen.get(number);
+      if (choice?.all && same !== null) {
+        forAll.set(same, choice.categoryId);
+      }
+    }
+    this.categoryByRow = new Map();
+    for (const {number, same, categoryId} of rows) {
+      const category = this.chosen.get(number)?.categoryId ?? (same === null ? undefined : forAll.get(same)) ?? categoryId;
+      if (category !== null) {
+        this.categoryByRow.set(number, category);
+      }
+    }
+  }
+
+  /** Of rows that are saved already by now, the server takes no category. */
+  private chosenCategories(): RowCategory[] {
+    return this.allRows().flatMap(({number, categorisable}) => {
+      const choice = this.chosen.get(number);
+      return categorisable && choice ? [{row: number, ...choice}] : [];
+    });
+  }
+
   private allParts(): StatementPart[] {
     return this.sections.flatMap(section => section.parts);
   }
@@ -206,6 +271,7 @@ export class UploadComponent implements OnInit {
         this.busy = false;
         this.rowsMayBeMissing = rowsMayBeMissing;
         this.sections = sections.map(section => this.withChoice(section));
+        this.assignCategories();
       },
       error: err => {
         this.forgetUncompared();

@@ -67,6 +67,11 @@ public class BankTransaction {
     @Column(nullable = false)
     private boolean confirmed;
 
+    /** Null if it has none yet, and for money moved to or from a pocket. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
+
     /** Recognises the row when it is uploaded again. */
     @Column(nullable = false, length = 64)
     private String fingerprint;

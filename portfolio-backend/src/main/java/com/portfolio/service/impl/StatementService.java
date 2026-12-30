@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.StatementPreviewDto.PartDto;
@@ -8,6 +9,7 @@ import com.portfolio.dto.statement.StatementPreviewDto.RowStatus;
 import com.portfolio.dto.statement.StatementPreviewDto.SectionDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
@@ -33,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -55,11 +58,37 @@ public class StatementService {
     private final StatementImportRepository imports;
     private final PocketService pockets;
     private final ConfirmedBalanceService balances;
+    private final CategoryService categories;
+    private final CategoryRuleService categoryRules;
     private final StatementHasher hasher;
     private final Clock clock;
 
-    /** @param fingerprint null for a row that is not completed, which is never saved */
-    private record MarkedRow(StatementRow row, String fingerprint) {
+    /**
+     * @param number      its place in the file
+     * @param fingerprint null for a row that is not completed, which is never saved
+     * @param shop        for card payments only
+     * @param partnerHash for transfers only
+     * @param move        money moved to, from or between pockets
+     */
+    private record MarkedRow(int number, StatementRow row, String fingerprint, String shop, String partnerHash, boolean move) {
+
+        /** @return null if it has no category, or if nothing tells which others are the same */
+        CategoryKey categoryKey() {
+            return move ? null : CategoryKey.of(row.kind(), shop, partnerHash);
+        }
+    }
+
+    /** The categories remembered before, and which rows are the same. */
+    private record Remembered(Map<CategoryKey, Category> rules, Map<CategoryKey, Integer> numbers) {
+
+        Long categoryId(CategoryKey key) {
+            Category category = key == null ? null : rules.get(key);
+            return category == null ? null : category.getId();
+        }
+
+        Integer number(CategoryKey key) {
+            return key == null ? null : numbers.computeIfAbsent(key, added -> numbers.size());
+        }
     }
 
     /**
@@ -82,6 +111,7 @@ public class StatementService {
         Map<String, AccountChoiceDto> chosen = byCurrency(choices);
         List<SectionDto> sections = new ArrayList<>();
         MarkedStatement statement = read(user, file);
+        Remembered remembered = new Remembered(categoryRules.rules(user), new HashMap<>());
         statement.sections().forEach((currency, rows) -> {
             AccountChoiceDto choice = chosen.get(currency);
             Optional<BankAccount> account = choice == null ? recognised(statement, rows, currency, user)
@@ -91,7 +121,7 @@ public class StatementService {
             }
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
             List<PartDto> parts = byProduct(rows).entrySet().stream()
-                    .map(part -> toPart(statement, part.getKey(), part.getValue(), saved, account)).toList();
+                    .map(part -> toPart(statement, part.getKey(), part.getValue(), saved, account, remembered)).toList();
             sections.add(new SectionDto(statement.bank(), currency, account.map(BankAccount::getId).orElse(null),
                     statement.balanceDay(), statement.dayOver(), expectedBalance(statement, rows, saved, account), parts));
         });
@@ -112,21 +142,23 @@ public class StatementService {
     }
 
     private PartDto toPart(MarkedStatement statement, String product, List<MarkedRow> rows, Set<String> saved,
-                           Optional<BankAccount> account) {
+                           Optional<BankAccount> account, Remembered remembered) {
+        List<RowDto> shown = rows.stream().map(row -> toDto(row, saved, remembered)).toList();
         if (!statement.hasBalances()) {
-            return new PartDto(product, null, true, rows.stream().map(row -> toDto(row, saved)).toList());
+            return new PartDto(product, null, true, shown);
         }
         BalanceCheck check = check(rows);
         return new PartDto(product, check.brokenAt(), account.map(found -> continues(check, rows, saved, found)).orElse(true),
-                rows.stream().map(row -> toDto(row, saved)).toList());
+                shown);
     }
 
     /**
+     * @param chosenCategories for rows of the file
      * @param confirmed the user wants to save it although its balances do not add up
      * @return how many transactions were added
      */
     @Transactional
-    public int save(User user, byte[] file, List<AccountChoiceDto> choices, boolean confirmed) {
+    public int save(User user, byte[] file, List<AccountChoiceDto> choices, List<RowCategoryDto> chosenCategories, boolean confirmed) {
         // two uploads at once would not see each other's rows
         users.lock(user.getId());
         MarkedStatement statement = read(user, file);
@@ -140,6 +172,8 @@ public class StatementService {
             throw new InvalidStatementException(
                     "The balances in the statement do not add up. Confirm that you want to save it");
         }
+        Map<Integer, Category> categoryByRow = remember(user, sections, chosenCategories);
+        Map<CategoryKey, Category> rules = categoryRules.rules(user);
         int added = 0;
         for (Map.Entry<String, List<MarkedRow>> section : sections.entrySet()) {
             AccountChoiceDto choice = chosen.get(section.getKey());
@@ -149,7 +183,8 @@ public class StatementService {
                 ConfirmedBalanceService.validate(choice.balance());
             }
             BankAccount account = chosenAccount.orElseGet(() -> create(statement, choice, user));
-            Optional<StatementImport> statementImport = addNew(section.getValue(), account, user);
+            Optional<StatementImport> statementImport = addNew(section.getValue(), account,
+                    row -> row.move() ? null : categoryByRow.getOrDefault(row.number(), rules.get(row.categoryKey())));
             if (!statement.hasBalances()) {
                 statementImport.ifPresent(saved -> balances.save(saved, statement.balanceDay(), statement.dayOver(), choice.balance()));
             }
@@ -157,6 +192,25 @@ public class StatementService {
             pockets.giveOthersRowsToTheSharedPocket(account);
         }
         return added;
+    }
+
+    /** @return the category chosen for each row. Those for all rows of a shop, partner or kind are remembered */
+    private Map<Integer, Category> remember(User user, Map<String, List<MarkedRow>> sections, List<RowCategoryDto> choices) {
+        Map<Integer, MarkedRow> rows = sections.values().stream().flatMap(List::stream)
+                .collect(Collectors.toMap(MarkedRow::number, Function.identity()));
+        Map<Integer, Category> chosen = new HashMap<>();
+        for (RowCategoryDto choice : choices) {
+            if (choice == null || choice.categoryId() == null || !rows.containsKey(choice.row())) {
+                throw new InvalidStatementException("A category was chosen for a row that is not in the statement");
+            }
+            Category category = categories.available(user, choice.categoryId());
+            chosen.put(choice.row(), category);
+            CategoryKey key = rows.get(choice.row()).categoryKey();
+            if (Boolean.TRUE.equals(choice.all()) && key != null) {
+                categoryRules.remember(user, key, category);
+            }
+        }
+        return chosen;
     }
 
     /** The bank keeps a balance for each product: Current, and Savings for all pockets together. */
@@ -187,9 +241,12 @@ public class StatementService {
                 : hasher.hash("account", String.valueOf(user.getId()), statement.bank().name(), statement.accountNumber());
         Map<String, List<MarkedRow>> sections = new LinkedHashMap<>();
         Map<String, Integer> seen = new HashMap<>();
-        for (StatementRow row : statement.rows()) {
+        Set<Integer> moves = PocketMoves.in(statement.rows());
+        for (int number = 0; number < statement.rows().size(); number++) {
+            StatementRow row = statement.rows().get(number);
             String fingerprint = row.completed() ? fingerprint(row, numberHash, user, seen) : null;
-            sections.computeIfAbsent(row.currency(), currency -> new ArrayList<>()).add(new MarkedRow(row, fingerprint));
+            sections.computeIfAbsent(row.currency(), currency -> new ArrayList<>())
+                    .add(new MarkedRow(number, row, fingerprint, shop(row), partnerHash(row, user), moves.contains(number)));
         }
         return new MarkedStatement(statement.bank(), numberHash, statement.lastDay(), statement.dayOver(), statement.rowsMayBeMissing(), sections);
     }
@@ -294,7 +351,7 @@ public class StatementService {
     }
 
     /** @return empty if every row was saved before */
-    private Optional<StatementImport> addNew(List<MarkedRow> rows, BankAccount account, User user) {
+    private Optional<StatementImport> addNew(List<MarkedRow> rows, BankAccount account, Function<MarkedRow, Category> category) {
         Set<String> saved = transactions.findFingerprints(account);
         List<MarkedRow> added = rows.stream().filter(row -> status(row, saved) == RowStatus.NEW).toList();
         if (added.isEmpty()) {
@@ -304,11 +361,24 @@ public class StatementService {
                 .map(row -> row.row().completedAt().toLocalDate()).sorted().toList();
         StatementImport statementImport = imports.save(new StatementImport(account, clock.instant(),
                 days.get(0), days.get(days.size() - 1), added.size()));
-        transactions.saveAll(added.stream().map(row -> toTransaction(row, statementImport, user)).toList());
+        transactions.saveAll(added.stream().map(row -> toTransaction(row, statementImport, category.apply(row))).toList());
         return Optional.of(statementImport);
     }
 
-    private BankTransaction toTransaction(MarkedRow marked, StatementImport statementImport, User user) {
+    /** The description of anything but a card payment can be the name of a person. */
+    private static String shop(StatementRow row) {
+        String description = PocketService.clean(row.description());
+        return row.kind() != TransactionKind.CARD || description.isEmpty() ? null
+                : description.substring(0, Math.min(description.length(), LONGEST_SHOP));
+    }
+
+    private String partnerHash(StatementRow row, User user) {
+        String description = PocketService.clean(row.description());
+        return row.kind() != TransactionKind.TRANSFER || description.isEmpty() ? null
+                : hasher.hash("partner", String.valueOf(user.getId()), DIRECTION.matcher(description).replaceFirst("").toLowerCase());
+    }
+
+    private BankTransaction toTransaction(MarkedRow marked, StatementImport statementImport, Category category) {
         StatementRow row = marked.row();
         BankTransaction transaction = new BankTransaction(statementImport, marked.fingerprint());
         transaction.setKind(row.kind());
@@ -317,14 +387,10 @@ public class StatementService {
         transaction.setAmount(row.amount());
         transaction.setFee(row.fee());
         transaction.setBalanceAfter(row.balance());
-        // the description of anything but a card payment can be the name of a person
+        transaction.setShop(marked.shop());
+        transaction.setPartnerHash(marked.partnerHash());
+        transaction.setCategory(category);
         String description = PocketService.clean(row.description());
-        if (row.kind() == TransactionKind.CARD) {
-            transaction.setShop(description.isEmpty() ? null : description.substring(0, Math.min(description.length(), LONGEST_SHOP)));
-        } else if (row.kind() == TransactionKind.TRANSFER && !description.isEmpty()) {
-            transaction.setPartnerHash(hasher.hash("partner", String.valueOf(user.getId()),
-                    DIRECTION.matcher(description).replaceFirst("").toLowerCase()));
-        }
         transaction.setInPockets(row.inPockets());
         transaction.setMadeByOther(row.inPockets() && PocketText.addedBySomeoneElse(description));
         if (row.kind() == TransactionKind.TRANSFER && statementImport.getAccount().getBank() == Bank.REVOLUT) {
@@ -341,9 +407,13 @@ public class StatementService {
         return saved.contains(row.fingerprint()) ? RowStatus.SAVED : RowStatus.NEW;
     }
 
-    private static RowDto toDto(MarkedRow marked, Set<String> saved) {
+    private static RowDto toDto(MarkedRow marked, Set<String> saved, Remembered remembered) {
         StatementRow row = marked.row();
         LocalDate day = (row.completed() ? row.completedAt() : row.startedAt()).toLocalDate();
-        return new RowDto(day, row.shown(), row.amount(), row.fee(), status(marked, saved));
+        RowStatus status = status(marked, saved);
+        boolean categorisable = status == RowStatus.NEW && !marked.move();
+        CategoryKey key = categorisable ? marked.categoryKey() : null;
+        return new RowDto(marked.number(), day, row.shown(), row.amount(), row.fee(), status, categorisable,
+                remembered.categoryId(key), key == null ? null : key.by(), remembered.number(key));
     }
 }

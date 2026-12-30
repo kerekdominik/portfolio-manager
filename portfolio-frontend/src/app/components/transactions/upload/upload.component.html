@@ -42,7 +42,7 @@
           <h2>{{ section.currency }}</h2>
           <div class="target">
             <label class="field">{{ 'upload.account' | t }}
-              <select #account [disabled]="saving" (change)="choose(section, account.value)">
+              <select #account class="account-choice" [disabled]="saving" (change)="choose(section, account.value)">
                 <option value="" disabled [selected]="section.choice === ''">{{ 'upload.choose' | t }}</option>
                 @for (option of accountsFor(section); track option.id) {
                   <option [value]="option.id" [selected]="section.choice === '' + option.id">{{ option.name }}</option>
@@ -110,7 +110,25 @@
                 @for (row of rowsOf(section, part); track $index) {
                   <tr [class.unsaved]="row.status !== 'NEW'" [class.broken-row]="$index === part.brokenRow">
                     <td class="date">{{ row.day | day }}</td>
-                    <td class="text">{{ row.text }}</td>
+                    <td class="text">
+                      {{ row.text }}
+                      @if (row.categorisable) {
+                        @let category = categoryOf(row);
+                        <div class="category">
+                          @if (category === null) {
+                            <small class="needs-category">{{ 'upload.needsCategory' | t }}</small>
+                          }
+                          <app-category-select [categories]="categories" [value]="category" [disabled]="saving"
+                                               [label]="'upload.categoryOf' | t:{text: row.text}" (chosen)="categorise(row, $event)"></app-category-select>
+                          @if (row.rememberedBy && category !== null && forAll(row) !== null) {
+                            <label class="check">
+                              <input #same class="all-same" type="checkbox" [disabled]="saving" [checked]="forAll(row)" (change)="categorise(row, category, same.checked)">
+                              {{ sameLabels[row.rememberedBy] | t }}
+                            </label>
+                          }
+                        </div>
+                      }
+                    </td>
                     <td class="numbers">
                       {{ row.amount | amount:section.currency }}
                       @if (row.fee) {
@@ -145,6 +163,9 @@
                      (change)="confirmed = confirm.checked">
               {{ 'upload.confirmBalances' | t }}
             </label>
+          }
+          @if (uncategorised) {
+            <p class="uncategorised">{{ (uncategorised === 1 ? 'upload.uncategorisedOne' : 'upload.uncategorisedMany') | t:{count: uncategorised} }}</p>
           }
           <button type="button" class="save primary" [disabled]="!canSave" (click)="save()">{{ 'upload.save' | t }}</button>
         </div>

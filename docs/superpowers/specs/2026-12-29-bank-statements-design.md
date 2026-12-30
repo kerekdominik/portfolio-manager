@@ -170,7 +170,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
 | `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, OTP's own id or a fingerprint |
-| `category`, `category_rule` | per user; a rule is for a shop name or for a partner hash |
+| `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
 | `manual_sale` | holding, date, quantity, price |
 

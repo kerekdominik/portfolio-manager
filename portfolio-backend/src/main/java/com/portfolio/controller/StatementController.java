@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
@@ -58,9 +59,10 @@ public class StatementController {
     @Operation(summary = "Save a statement", description = "Needs an account for the currency. Rows saved before are left out. "
             + "Balances that do not add up have to be confirmed. An OTP statement has none, so its choice needs the balance.")
     public SavedStatementDto save(@RequestPart MultipartFile file, @RequestPart List<AccountChoiceDto> choices,
+                                  @RequestPart(required = false) List<RowCategoryDto> categories,
                                   @RequestParam(defaultValue = "false") boolean confirmed,
                                   @AuthenticationPrincipal User user) throws IOException {
-        return new SavedStatementDto(statements.save(user, file.getBytes(), choices, confirmed));
+        return new SavedStatementDto(statements.save(user, file.getBytes(), choices, categories == null ? List.of() : categories, confirmed));
     }
 
     @GetMapping("/statements")
@@ -105,10 +107,11 @@ public class StatementController {
     }
 
     @GetMapping("/transactions")
-    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all.")
+    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all, or only those that need a category.")
     public TransactionPageDto transactions(@RequestParam(required = false) Long account,
+                                           @RequestParam(defaultValue = "false") boolean withoutCategory,
                                            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
                                            @AuthenticationPrincipal User user) {
-        return transactions.transactions(user, account, page);
+        return transactions.transactions(user, account, withoutCategory, page);
     }
 }

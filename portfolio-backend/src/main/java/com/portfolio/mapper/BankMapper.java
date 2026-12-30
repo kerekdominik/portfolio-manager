@@ -8,6 +8,7 @@ import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
+import com.portfolio.entity.enums.RememberedBy;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -29,5 +30,6 @@ public interface BankMapper {
     @Mapping(target = "currency", source = "transaction.account.currency")
     @Mapping(target = "accountName", source = "transaction.account.name")
     @Mapping(target = "pocket", source = "transaction.pocket.name")
-    TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move);
+    @Mapping(target = "categoryId", source = "transaction.category.id")
+    TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, RememberedBy rememberedBy);
 }

@@ -5,17 +5,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.Category;
+import com.portfolio.entity.CategoryRule;
 import com.portfolio.entity.ConfirmedBalance;
 import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.entity.enums.Role;
 import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.CategoryRepository;
+import com.portfolio.repository.CategoryRuleRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
@@ -69,6 +75,10 @@ class AdminApiTest {
     private PocketRepository pockets;
     @Autowired
     private ConfirmedBalanceRepository confirmedBalances;
+    @Autowired
+    private CategoryRepository categories;
+    @Autowired
+    private CategoryRuleRepository categoryRules;
     @Autowired
     private StatementImportRepository imports;
     @Autowired
@@ -133,6 +143,9 @@ class AdminApiTest {
         transaction.setAmount(BigDecimal.TEN);
         transaction.setFee(BigDecimal.ZERO);
         transaction.setPocket(pockets.save(new Pocket(bankAccount, "Holiday")));
+        Category category = categories.save(new Category(bankAccount.getUser(), "Pets", CategoryType.SPENDING, false));
+        categoryRules.save(new CategoryRule(bankAccount.getUser(), RememberedBy.SHOP, "Shop", category));
+        transaction.setCategory(category);
         return transactions.save(transaction);
     }
 
@@ -233,6 +246,8 @@ class AdminApiTest {
         assertEquals(1, bankAccounts.count());
         assertEquals(1, pockets.count());
         assertEquals(1, confirmedBalances.count());
+        assertEquals(1, categoryRules.count());
+        assertEquals(1, categories.findAll().stream().filter(category -> category.getUser() != null).count());
         assertEquals(1, imports.count());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
     }

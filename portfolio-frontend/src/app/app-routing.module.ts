@@ -29,6 +29,11 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   {
+    path: 'transactions/categories',
+    loadComponent: () => import('./components/transactions/categories/categories.component').then(m => m.CategoriesComponent),
+    canActivate: [AuthGuard]
+  },
+  {
     path: 'transactions/accounts',
     loadComponent: () => import('./components/transactions/bank-accounts/bank-accounts.component').then(m => m.BankAccountsComponent),
     canActivate: [AuthGuard]

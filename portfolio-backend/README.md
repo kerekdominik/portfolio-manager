@@ -33,6 +33,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
 - Upload Revolut (CSV) and OTP (Excel, HUF only) statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Pockets are shown inside their account: moves to and from them, which ones are shared, and what someone else put in. The balances in the file are checked. OTP files have none, so the user gives the balance and later confirms the expected one; a difference stays visible. An import can be undone, and a bank account deleted with its transactions. Names of people and account numbers are never saved.
+- Give bank transactions a category, in the preview of a statement or later. A correction can be remembered for the shop, the partner or the kind of transaction, past and future. Everyone has the default categories and can add their own.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
@@ -206,15 +207,19 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
-| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV or an OTP Excel file (`.xlsx`), with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. The rows are grouped by currency, then by `Current` and `Savings` (the pockets), which have a balance each. Multipart: `file` and optionally `choices`, a JSON list with the account for the currency. An OTP file has no balances: `balanceDay` is the day whose balance has to be given, `dayOver` whether the file was exported after that day (otherwise the balance at the export is meant), `expectedBalance` what it should be (`null` for the first statement), and `rowsMayBeMissing` says that the file was filtered |
-| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up. OTP needs `"balance"` as well, and goes only to the account with the same number. Without new rows nothing is saved, not even the balance |
+| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV or an OTP Excel file (`.xlsx`), with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. The rows are grouped by currency, then by `Current` and `Savings` (the pockets), which have a balance each. Multipart: `file` and optionally `choices`, a JSON list with the account for the currency. An OTP file has no balances: `balanceDay` is the day whose balance has to be given, `dayOver` whether the file was exported after that day (otherwise the balance at the export is meant), `expectedBalance` what it should be (`null` for the first statement), and `rowsMayBeMissing` says that the file was filtered. A `categorisable` row without a `categoryId` needs a category; rows with the same number in `same` are of the same shop, partner or kind |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up. OTP needs `"balance"` as well, and goes only to the account with the same number. Optionally `categories`, `[{"row": 3, "categoryId": 5, "all": true}]`: the `number` of a row in the preview, and whether the category is remembered for the same shop, partner or kind. Without new rows nothing is saved, not even the balance |
 | | `GET /api/statements` | Your imports: account, time, period and number of rows |
 | | `DELETE /api/statements/{id}` | Undo an import: removes exactly the rows it added |
 | | `GET /api/bank-accounts` | Your bank accounts with the last balance outside the pockets (`available`), of all pockets together (`inPockets`), the pockets, and the `differences` between confirmed and expected balances (OTP) |
 | | `DELETE /api/bank-accounts/{id}` | Delete one with all its transactions |
 | | `PUT /api/pockets/{id}` | `{"shared": true}` if others use the pocket too. The only shared pocket of an account gets the money added by others |
-| | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time. A move to or from a pocket is listed once, with `move` |
+| | `GET /api/transactions?account=&page=&withoutCategory=` | Your saved transactions, newest first, 100 at a time, with `withoutCategory=true` only those that need a category. A move to or from a pocket is listed once, with `move` |
 | | `PUT /api/transactions/{id}/pocket` | `{"name": "Holiday", "madeByOther": false}`: which pocket it belongs to, by a new or existing name or `null`, and whether someone else made it. Kept when the statement is uploaded again |
+| | `PUT /api/transactions/{id}/category` | `{"categoryId": 5, "all": true}`: with `all` also for all others of the same shop, partner or kind (`rememberedBy`), past and future. Answers with the ids of the `changed` ones |
+| **Categories** | `GET /api/categories` | The default categories and your own, with the number of your transactions. A default one has a `standard` key instead of a name |
+| | `POST /api/categories`, `PUT /api/categories/{id}` | Your own: `{"name": "Pets", "type": "SPENDING", "fixed": false}`, type `INCOME`, `SPENDING`, `INVESTING` or `TRANSFER`; 409 for a default one or a name you already have |
+| | `DELETE /api/categories/{id}?moveTo=` | Delete one of your own. If it is in use, `moveTo` is the category its transactions get, otherwise 409 |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |
 | | `GET /api/dashboard/group-pnl` | PnL per group |
@@ -306,6 +311,8 @@ erDiagram
     STATEMENT_IMPORT ||--o| CONFIRMED_BALANCE : "confirmed with"
     BANK_ACCOUNT ||--o{ POCKET : "sets aside in"
     POCKET |o--o{ BANK_TRANSACTION : "known for"
+    CATEGORY |o--o{ BANK_TRANSACTION : "chosen for"
+    CATEGORY ||--o{ CATEGORY_RULE : "remembered in"
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -321,6 +328,7 @@ erDiagram
 - `ConfirmedBalance` is the balance the user gave with an OTP statement, for its last day. The other balances and the differences are worked out from it and the rows (`AccountBalances`) and never saved, so a difference goes away once a missing statement is uploaded.
 - `Pocket` is money set aside inside a `BankAccount`. A statement names it only when money is put in (`PocketText`), so `BankTransaction.pocket` is empty for money taken out until the user names it. A move to or from a pocket has two rows with opposite amounts that started at the same time; only the one outside the pockets is listed.
 - `BankTransaction` is a completed row of a bank statement. Names of people, account numbers and transfer messages are not saved: a card payment keeps its shop, a transfer a keyed hash of the partner (`StatementHasher`). A second keyed hash, unique per account, recognises a row that is uploaded again, also when it is saved to another account by mistake. For OTP it is a hash of the bank's own id.
+- `Category` is income, spending (fixed or flexible), investing or a transfer. The default ones have no user; they are listed in `StandardCategory`, and `StandardCategories` adds missing ones when the app starts. `CategoryRule` is what a correction is remembered for: a shop, the keyed hash of a partner, or the kind of a transaction that names neither, such as a bank fee. Money moved to or from a pocket has no category.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.
