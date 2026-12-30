@@ -18,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, Long> {
+    List<BankTransaction> findByAccount(BankAccount account);
+
     /** The other row of a move to, from or between pockets: opposite amount, started at the same time. */
     String OTHER_SIDE = """
              o.account = t.account and o.id <> t.id and o.startedAt = t.startedAt and o.amount = -t.amount

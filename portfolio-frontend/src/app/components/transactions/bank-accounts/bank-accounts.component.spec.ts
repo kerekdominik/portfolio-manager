@@ -12,8 +12,8 @@ describe('BankAccountsComponent', () => {
   let page: HTMLElement;
   let open: jasmine.Spy;
 
-  const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 9100, inPockets: null, pockets: []};
-  const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: null, inPockets: null, pockets: []};
+  const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 9100, inPockets: null, pockets: [], differences: []};
+  const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: null, inPockets: null, pockets: [], differences: []};
   const december = {id: 10, accountId: 1, importedAt: '2026-12-30T10:15:00Z', firstDay: '2026-12-01', lastDay: '2026-12-29', rowCount: 42};
   const november = {id: 9, accountId: 1, importedAt: '2026-12-01T10:15:00Z', firstDay: '2026-11-01', lastDay: '2026-11-30', rowCount: 1};
 
@@ -165,5 +165,14 @@ describe('BankAccountsComponent', () => {
     fixture.detectChanges();
     expect(shared.checked).toBeTrue();
     expect(page.querySelector('[role="alert"]')!.textContent).toContain('could not be changed');
+  });
+
+  it('shows where the confirmed balance was not the expected one', () => {
+    respond([{...everyday, bank: 'OTP', differences: [{day: '2026-12-20', amount: -300}]}, ours], []);
+
+    const difference = page.querySelector('.difference')!.textContent!;
+    expect(difference).toContain('Dec 20, 2026');
+    expect(difference).toMatch(/-.*300/);
+    expect(cards()[1]).not.toContain('Difference');
   });
 });

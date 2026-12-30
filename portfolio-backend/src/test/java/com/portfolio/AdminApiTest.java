@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.ConfirmedBalance;
 import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
@@ -15,6 +16,7 @@ import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.StockRepository;
@@ -65,6 +67,8 @@ class AdminApiTest {
     private BankAccountRepository bankAccounts;
     @Autowired
     private PocketRepository pockets;
+    @Autowired
+    private ConfirmedBalanceRepository confirmedBalances;
     @Autowired
     private StatementImportRepository imports;
     @Autowired
@@ -121,6 +125,7 @@ class AdminApiTest {
                 new BankAccount(users.findById(account.id()).orElseThrow(), Bank.REVOLUT, "HUF", "Everyday", false));
         LocalDateTime time = LocalDateTime.of(2026, 12, 1, 8, 0);
         StatementImport statement = imports.save(new StatementImport(bankAccount, Instant.EPOCH, time.toLocalDate(), time.toLocalDate(), 1));
+        confirmedBalances.save(new ConfirmedBalance(statement, time.toLocalDate(), BigDecimal.TEN));
         BankTransaction transaction = new BankTransaction(statement, "fingerprint");
         transaction.setKind(TransactionKind.TRANSFER);
         transaction.setStartedAt(time);
@@ -227,6 +232,7 @@ class AdminApiTest {
                 transactions.findAll().stream().map(BankTransaction::getId).toList());
         assertEquals(1, bankAccounts.count());
         assertEquals(1, pockets.count());
+        assertEquals(1, confirmedBalances.count());
         assertEquals(1, imports.count());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
     }

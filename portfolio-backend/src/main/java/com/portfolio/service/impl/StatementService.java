@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -53,6 +54,7 @@ public class StatementService {
     private final BankTransactionRepository transactions;
     private final StatementImportRepository imports;
     private final PocketService pockets;
+    private final ConfirmedBalanceService balances;
     private final StatementHasher hasher;
     private final Clock clock;
 
@@ -60,27 +62,51 @@ public class StatementService {
     private record MarkedRow(StatementRow row, String fingerprint) {
     }
 
+    /**
+     * @param numberHash null if the statement does not say which account it is of
+     * @param balanceDay null if the statement has balances
+     * @param sections   the rows by currency, because an account has only one
+     */
+    private record MarkedStatement(Bank bank, String numberHash, LocalDate balanceDay, boolean rowsMayBeMissing,
+                                   Map<String, List<MarkedRow>> sections) {
+
+        boolean hasBalances() {
+            return balanceDay == null;
+        }
+    }
+
     /** @param choices the accounts picked so far; without a choice the rows get the account that already has some of them */
     @Transactional(readOnly = true)
     public StatementPreviewDto preview(User user, byte[] file, List<AccountChoiceDto> choices) {
         Map<String, AccountChoiceDto> chosen = byCurrency(choices);
         List<SectionDto> sections = new ArrayList<>();
-        read(user, file).forEach((currency, rows) -> {
+        MarkedStatement statement = read(user, file);
+        statement.sections().forEach((currency, rows) -> {
             AccountChoiceDto choice = chosen.get(currency);
-            Optional<BankAccount> account = choice == null ? accountsWith(rows, currency, user).stream().findFirst()
-                    : Optional.ofNullable(choice.accountId()).map(id -> existing(id, currency, user));
+            Optional<BankAccount> account = choice == null ? recognised(statement, rows, currency, user)
+                    : chosenAccount(statement, choice, user);
             if (choice != null) {
                 refuseIfSavedElsewhere(rows, choice.accountId(), currency, user);
             }
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
             List<PartDto> parts = byProduct(rows).entrySet().stream()
-                    .map(part -> toPart(part.getKey(), part.getValue(), saved, account)).toList();
-            sections.add(new SectionDto(currency, account.map(BankAccount::getId).orElse(null), parts));
+                    .map(part -> toPart(statement, part.getKey(), part.getValue(), saved, account)).toList();
+            sections.add(new SectionDto(statement.bank(), currency, account.map(BankAccount::getId).orElse(null),
+                    statement.balanceDay(), statement.hasBalances() ? null
+                    : account.map(found -> balances.expected(found, statement.balanceDay(), unsaved(rows, saved))).orElse(null), parts));
         });
-        return new StatementPreviewDto(sections);
+        return new StatementPreviewDto(statement.rowsMayBeMissing(), sections);
     }
 
-    private PartDto toPart(String product, List<MarkedRow> rows, Set<String> saved, Optional<BankAccount> account) {
+    private static List<StatementRow> unsaved(List<MarkedRow> rows, Set<String> saved) {
+        return rows.stream().filter(row -> status(row, saved) == RowStatus.NEW).map(MarkedRow::row).toList();
+    }
+
+    private PartDto toPart(MarkedStatement statement, String product, List<MarkedRow> rows, Set<String> saved,
+                           Optional<BankAccount> account) {
+        if (!statement.hasBalances()) {
+            return new PartDto(product, null, true, rows.stream().map(row -> toDto(row, saved)).toList());
+        }
         BalanceCheck check = check(rows);
         return new PartDto(product, check.brokenAt(), account.map(found -> continues(check, rows, saved, found)).orElse(true),
                 rows.stream().map(row -> toDto(row, saved)).toList());
@@ -94,12 +120,13 @@ public class StatementService {
     public int save(User user, byte[] file, List<AccountChoiceDto> choices, boolean confirmed) {
         // two uploads at once would not see each other's rows
         users.lock(user.getId());
-        Map<String, List<MarkedRow>> sections = read(user, file);
+        MarkedStatement statement = read(user, file);
+        Map<String, List<MarkedRow>> sections = statement.sections();
         Map<String, AccountChoiceDto> chosen = byCurrency(choices);
         if (!chosen.keySet().containsAll(sections.keySet())) {
             throw unclearChoice();
         }
-        if (!confirmed && sections.values().stream().flatMap(rows -> byProduct(rows).values().stream())
+        if (statement.hasBalances() && !confirmed && sections.values().stream().flatMap(rows -> byProduct(rows).values().stream())
                 .anyMatch(rows -> check(rows).brokenAt() != null)) {
             throw new InvalidStatementException(
                     "The balances in the statement do not add up. Confirm that you want to save it");
@@ -107,9 +134,17 @@ public class StatementService {
         int added = 0;
         for (Map.Entry<String, List<MarkedRow>> section : sections.entrySet()) {
             AccountChoiceDto choice = chosen.get(section.getKey());
+            Optional<BankAccount> chosenAccount = chosenAccount(statement, choice, user);
             refuseIfSavedElsewhere(section.getValue(), choice.accountId(), section.getKey(), user);
-            BankAccount account = accountFor(choice, section.getKey(), user);
-            added += addNew(section.getValue(), account, user);
+            if (!statement.hasBalances()) {
+                ConfirmedBalanceService.validate(choice.balance());
+            }
+            BankAccount account = chosenAccount.orElseGet(() -> create(statement, choice, user));
+            Optional<StatementImport> statementImport = addNew(section.getValue(), account, user);
+            if (!statement.hasBalances()) {
+                statementImport.ifPresent(saved -> balances.save(saved, statement.balanceDay(), choice.balance()));
+            }
+            added += statementImport.map(StatementImport::getRowCount).orElse(0);
             pockets.giveOthersRowsToTheSharedPocket(account);
         }
         return added;
@@ -137,20 +172,23 @@ public class StatementService {
                         account, inPockets, check.last().completedAt()));
     }
 
-    /** @return the rows by currency, because an account has only one */
-    private Map<String, List<MarkedRow>> read(User user, byte[] file) {
+    private MarkedStatement read(User user, byte[] file) {
+        Statement statement = Statement.read(file);
+        String numberHash = statement.accountNumber() == null ? null
+                : hasher.hash("account", String.valueOf(user.getId()), statement.bank().name(), statement.accountNumber());
         Map<String, List<MarkedRow>> sections = new LinkedHashMap<>();
         Map<String, Integer> seen = new HashMap<>();
-        for (StatementRow row : RevolutParser.parse(file)) {
-            String fingerprint = row.completed() ? fingerprint(row, user, seen) : null;
+        for (StatementRow row : statement.rows()) {
+            String fingerprint = row.completed() ? fingerprint(row, numberHash, user, seen) : null;
             sections.computeIfAbsent(row.currency(), currency -> new ArrayList<>()).add(new MarkedRow(row, fingerprint));
         }
-        return sections;
+        return new MarkedStatement(statement.bank(), numberHash, statement.lastDay(), statement.rowsMayBeMissing(), sections);
     }
 
     /** Identical completed rows in one file are numbered, because they are separate payments. */
-    private String fingerprint(StatementRow row, User user, Map<String, Integer> seen) {
-        String content = hasher.hash("row", String.valueOf(user.getId()), row.kind().name(), row.product(),
+    private String fingerprint(StatementRow row, String numberHash, User user, Map<String, Integer> seen) {
+        // both sides of a transfer between two own accounts can have the same id, so the account is part of it
+        String content = row.bankId() != null ? hasher.hash("id", numberHash, row.bankId()) : hasher.hash("row", String.valueOf(user.getId()), row.kind().name(), row.product(),
                 row.startedAt().toString(), row.completedAt().toString(), row.description(), plain(row.amount()), plain(row.fee()), row.currency());
         int number = seen.merge(content, 1, Integer::sum);
         return hasher.hash(content, String.valueOf(number));
@@ -196,10 +234,26 @@ public class StatementService {
                 });
     }
 
-    private BankAccount accountFor(AccountChoiceDto choice, String currency, User user) {
+    /** The account the statement names, or else one that already has some of the rows. */
+    private Optional<BankAccount> recognised(MarkedStatement statement, List<MarkedRow> rows, String currency, User user) {
+        return statement.numberHash() != null ? accounts.findByUserAndNumberHash(user, statement.numberHash())
+                : accountsWith(rows, currency, user).stream().findFirst();
+    }
+
+    /** @return empty if a new account is to be created */
+    private Optional<BankAccount> chosenAccount(MarkedStatement statement, AccountChoiceDto choice, User user) {
         if (choice.accountId() != null) {
-            return existing(choice.accountId(), currency, user);
+            return Optional.of(existing(statement, choice.accountId(), choice.currency(), user));
         }
+        if (statement.numberHash() != null) {
+            accounts.findByUserAndNumberHash(user, statement.numberHash()).ifPresent(account -> {
+                throw new InvalidStatementException("This account is already saved as " + account.getName());
+            });
+        }
+        return Optional.empty();
+    }
+
+    private BankAccount create(MarkedStatement statement, AccountChoiceDto choice, User user) {
         String name = choice.newName() == null ? "" : choice.newName().strip();
         if (name.isEmpty()) {
             throw new InvalidStatementException("Name is required");
@@ -207,31 +261,37 @@ public class StatementService {
         if (name.length() > LONGEST_NAME) {
             throw new InvalidStatementException("Name is too long");
         }
-        return accounts.save(new BankAccount(user, Bank.REVOLUT, currency, name,
-                Boolean.TRUE.equals(choice.joint())));
+        BankAccount account = new BankAccount(user, statement.bank(), choice.currency(), name,
+                Boolean.TRUE.equals(choice.joint()));
+        account.setNumberHash(statement.numberHash());
+        return accounts.save(account);
     }
 
-    private BankAccount existing(Long id, String currency, User user) {
+    private BankAccount existing(MarkedStatement statement, Long id, String currency, User user) {
         BankAccount account = accounts.findByIdAndUser(id, user)
                 .orElseThrow(() -> new NotFoundException("Bank account not found"));
         if (!account.getCurrency().equals(currency)) {
             throw new InvalidStatementException("The account has another currency");
         }
+        if (account.getBank() != statement.bank() || !Objects.equals(account.getNumberHash(), statement.numberHash())) {
+            throw new InvalidStatementException("This statement is of another account");
+        }
         return account;
     }
 
-    private int addNew(List<MarkedRow> rows, BankAccount account, User user) {
+    /** @return empty if every row was saved before */
+    private Optional<StatementImport> addNew(List<MarkedRow> rows, BankAccount account, User user) {
         Set<String> saved = transactions.findFingerprints(account);
         List<MarkedRow> added = rows.stream().filter(row -> status(row, saved) == RowStatus.NEW).toList();
         if (added.isEmpty()) {
-            return 0;
+            return Optional.empty();
         }
         List<LocalDate> days = rows.stream().filter(row -> row.row().completed())
                 .map(row -> row.row().completedAt().toLocalDate()).sorted().toList();
         StatementImport statementImport = imports.save(new StatementImport(account, clock.instant(),
                 days.get(0), days.get(days.size() - 1), added.size()));
         transactions.saveAll(added.stream().map(row -> toTransaction(row, statementImport, user)).toList());
-        return added.size();
+        return Optional.of(statementImport);
     }
 
     private BankTransaction toTransaction(MarkedRow marked, StatementImport statementImport, User user) {
@@ -246,14 +306,14 @@ public class StatementService {
         // the description of anything but a card payment can be the name of a person
         String description = PocketService.clean(row.description());
         if (row.kind() == TransactionKind.CARD) {
-            transaction.setShop(description.substring(0, Math.min(description.length(), LONGEST_SHOP)));
-        } else if (row.kind() == TransactionKind.TRANSFER) {
+            transaction.setShop(description.isEmpty() ? null : description.substring(0, Math.min(description.length(), LONGEST_SHOP)));
+        } else if (row.kind() == TransactionKind.TRANSFER && !description.isEmpty()) {
             transaction.setPartnerHash(hasher.hash("partner", String.valueOf(user.getId()),
                     DIRECTION.matcher(description).replaceFirst("").toLowerCase()));
         }
         transaction.setInPockets(row.inPockets());
         transaction.setMadeByOther(row.inPockets() && PocketText.addedBySomeoneElse(description));
-        if (row.kind() == TransactionKind.TRANSFER) {
+        if (row.kind() == TransactionKind.TRANSFER && statementImport.getAccount().getBank() == Bank.REVOLUT) {
             Optional.ofNullable(PocketText.pocketName(description))
                     .ifPresent(name -> transaction.setPocket(pockets.named(statementImport.getAccount(), name)));
         }
@@ -270,6 +330,6 @@ public class StatementService {
     private static RowDto toDto(MarkedRow marked, Set<String> saved) {
         StatementRow row = marked.row();
         LocalDate day = (row.completed() ? row.completedAt() : row.startedAt()).toLocalDate();
-        return new RowDto(day, row.description(), row.amount(), row.fee(), status(marked, saved));
+        return new RowDto(day, row.shown(), row.amount(), row.fee(), status(marked, saved));
     }
 }

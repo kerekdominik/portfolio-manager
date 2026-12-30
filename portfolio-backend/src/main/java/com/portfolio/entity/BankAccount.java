@@ -36,6 +36,10 @@ public class BankAccount {
     @Column(nullable = false)
     private boolean joint;
 
+    /** A keyed hash, null if the bank's statements do not say which account they are of. */
+    @Column(length = 64)
+    private String numberHash;
+
     public BankAccount(User user, Bank bank, String currency, String name, boolean joint) {
         this.user = user;
         this.bank = bank;

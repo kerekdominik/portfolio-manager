@@ -14,6 +14,8 @@ public interface BankAccountRepository extends JpaRepository<BankAccount, Long> 
 
     Optional<BankAccount> findByIdAndUser(Long id, User user);
 
+    Optional<BankAccount> findByUserAndNumberHash(User user, String numberHash);
+
     @Modifying
     @Query("delete from BankAccount a where a.user = :user")
     void deleteByUser(User user);

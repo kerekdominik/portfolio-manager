@@ -1,11 +1,17 @@
 package com.portfolio.dto.statement;
 
+import com.portfolio.entity.enums.Bank;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** What is in a statement. It holds names and messages that are only shown, never saved. */
-public record StatementPreviewDto(List<SectionDto> sections) {
+/**
+ * What is in a statement. It holds names and messages that are only shown, never saved.
+ *
+ * @param rowsMayBeMissing the file was filtered by more than its dates
+ */
+public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sections) {
 
     public enum RowStatus {
         NEW,
@@ -18,9 +24,12 @@ public record StatementPreviewDto(List<SectionDto> sections) {
     /**
      * The rows of one account.
      *
-     * @param accountId the account they were compared with, null if none was chosen or recognised
+     * @param accountId       the account they were compared with, null if none was chosen or recognised
+     * @param balanceDay      the day whose closing balance the user has to give, null if the statement has balances
+     * @param expectedBalance what that balance should be after saving the rows, null if it cannot be known
      */
-    public record SectionDto(String currency, Long accountId, List<PartDto> parts) {
+    public record SectionDto(Bank bank, String currency, Long accountId, LocalDate balanceDay, BigDecimal expectedBalance,
+                             List<PartDto> parts) {
     }
 
     /**

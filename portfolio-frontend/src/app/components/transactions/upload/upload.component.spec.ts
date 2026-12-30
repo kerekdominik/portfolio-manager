@@ -14,7 +14,10 @@ describe('UploadComponent', () => {
   const row = (text: string, status = 'NEW') => ({day: '2026-12-02', text, amount: -900, fee: 0, status});
   const part = (...rows: object[]) => ({product: 'Current', brokenRow: null as number | null, continues: true, rows});
   const pockets = {...part(row('Pocket Withdrawal')), product: 'Savings'};
-  const current = (accountId: number | null, ...rows: object[]) => ({currency: 'HUF', accountId, parts: [part(...rows)]});
+  const current = (accountId: number | null, ...rows: object[]) => ({bank: 'REVOLUT', currency: 'HUF', accountId, balanceDay: null, expectedBalance: null, parts: [part(...rows)]});
+  const salary = {id: 3, bank: 'OTP', currency: 'HUF', name: 'Salary', joint: false};
+  const otp = (accountId: number | null, expectedBalance: number | null) =>
+    ({...current(accountId, row('Bean Cafe'), row('Old Shop', 'SAVED')), bank: 'OTP', balanceDay: '2026-12-10', expectedBalance});
   const inEuros = {...current(null, row('Paris Shop')), currency: 'EUR'};
 
   beforeEach(async () => {
@@ -34,7 +37,7 @@ describe('UploadComponent', () => {
   const save = () => page.querySelector<HTMLButtonElement>('.save')!;
 
   function choose(file = new File(['x'], 'statement.csv')) {
-    http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros]));
+    http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros, salary]));
     fixture.detectChanges();
     const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
     const files = new DataTransfer();
@@ -294,5 +297,64 @@ describe('UploadComponent', () => {
 
     expect(text('.wrong-account')).toContain('Everyday');
     expect(save().disabled).toBeFalse();
+  });
+
+  it('saves the first OTP statement to a new account with the balance the user gives', async () => {
+    choose();
+    preview(otp(null, null));
+
+    // an account at OTP is recognised by its number, so no other one is offered
+    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', 'new']);
+    expect(page.querySelector('select')!.value).toBe('new');
+    expect(text()).toContain('Balance at the end of Dec 10, 2026');
+    type('.name', 'Salary');
+    expect(save().disabled).toBeTrue();
+    expect(text('.actions')).toContain('Type in the balance');
+
+    type('.balance', '12000.5');
+    // both rows of the file took 900
+    expect(text('.start')).toMatch(/13,800\.5/);
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await choices(request)).toEqual([{currency: 'HUF', newName: 'Salary', joint: false, balance: 12000.5}]);
+    request.flush({saved: 1});
+  });
+
+  it('shows the expected OTP balance to confirm or correct', async () => {
+    choose();
+    preview(otp(3, 11500));
+
+    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', '3']);
+    expect(page.querySelector<HTMLInputElement>('.balance')!.value).toBe('11500');
+    expect(page.querySelector('.difference')).toBeNull();
+    expect(save().disabled).toBeFalse();
+
+    type('.balance', '');
+    expect(save().disabled).toBeTrue();
+    type('.balance', '11200');
+    expect(text('.difference')).toMatch(/-.*300/);
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await choices(request)).toEqual([{currency: 'HUF', accountId: 3, balance: 11200}]);
+    request.flush({saved: 1});
+  });
+
+  it('offers no OTP account for a Revolut statement and asks for no balance', () => {
+    choose();
+    preview(current(null, row('Bean Cafe')));
+
+    expect(Array.from(page.querySelectorAll('option'), option => option.value)).toEqual(['', '1', 'new']);
+    expect(page.querySelector('.balance')).toBeNull();
+  });
+
+  it('warns when the file was filtered', () => {
+    choose();
+    http.expectOne('/api/statements/preview').flush({rowsMayBeMissing: true, sections: [otp(null, null)]});
+    fixture.detectChanges();
+    expect(text('.filtered')).toContain('rows may be missing');
+
+    choose();
+    preview(otp(null, null));
+    expect(page.querySelector('.filtered')).toBeNull();
   });
 });

@@ -8,10 +8,12 @@ import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
+import com.portfolio.entity.enums.Bank;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.UserRepository;
@@ -37,11 +39,21 @@ public class BankTransactionService {
     private final StatementImportRepository imports;
     private final BankTransactionRepository transactions;
     private final PocketRepository pockets;
+    private final ConfirmedBalanceRepository givenBalances;
+    private final ConfirmedBalanceService confirmedBalances;
     private final BankMapper mapper;
 
     public List<BankAccountDto> accounts(User user) {
-        return accounts.findByUserOrderById(user).stream().map(account -> mapper.toDto(account,
-                lastBalance(account, false), lastBalance(account, true), pockets.findByAccountOrderByName(account))).toList();
+        return accounts.findByUserOrderById(user).stream().map(this::toDto).toList();
+    }
+
+    private BankAccountDto toDto(BankAccount account) {
+        if (account.getBank() == Bank.OTP) {
+            AccountBalances balances = confirmedBalances.of(account);
+            return mapper.toDto(account, balances.last(), null, List.of(), balances.differences());
+        }
+        return mapper.toDto(account, lastBalance(account, false), lastBalance(account, true),
+                pockets.findByAccountOrderByName(account), List.of());
     }
 
     private BigDecimal lastBalance(BankAccount account, boolean inPockets) {
@@ -76,6 +88,7 @@ public class BankTransactionService {
         StatementImport statementImport = imports.findByIdAndUser(importId, user)
                 .orElseThrow(() -> new NotFoundException("Import not found"));
         transactions.deleteByImport(statementImport);
+        givenBalances.deleteByImport(statementImport);
         imports.delete(statementImport);
         pockets.deleteUnused(statementImport.getAccount());
     }
@@ -86,6 +99,7 @@ public class BankTransactionService {
         BankAccount account = account(user, accountId);
         transactions.deleteByAccount(account);
         pockets.deleteByAccount(account);
+        givenBalances.deleteByAccount(account);
         imports.deleteByAccount(account);
         accounts.delete(account);
     }

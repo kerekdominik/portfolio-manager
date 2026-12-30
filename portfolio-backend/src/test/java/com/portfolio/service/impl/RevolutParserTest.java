@@ -21,7 +21,7 @@ class RevolutParserTest {
             "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance\n";
 
     private static List<StatementRow> parse(String text) {
-        return RevolutParser.parse(text.getBytes(StandardCharsets.UTF_8));
+        return RevolutParser.parse(text.getBytes(StandardCharsets.UTF_8)).rows();
     }
 
     private static String refusal(String text) {
@@ -75,7 +75,7 @@ class RevolutParserTest {
 
     @Test
     void refusesOtherFiles() {
-        String reason = "This is not a Revolut statement. Upload the CSV file exported from Revolut";
+        String reason = "This is not a statement from Revolut (CSV) or OTP (Excel)";
         assertEquals(reason, refusal(""));
         assertEquals(reason, refusal("Date,Amount\n2026-12-01,5\n"));
         assertEquals(reason, assertThrows(InvalidStatementException.class,

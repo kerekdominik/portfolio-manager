@@ -12,6 +12,7 @@ import com.portfolio.mapper.AdminUserMapper;
 import com.portfolio.repository.AssetPriceRepository;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.PocketRepository;
@@ -48,6 +49,7 @@ public class AdminService {
     private final BankAccountRepository bankAccountRepository;
     private final BankTransactionRepository bankTransactionRepository;
     private final PocketRepository pocketRepository;
+    private final ConfirmedBalanceRepository confirmedBalanceRepository;
     private final StatementImportRepository statementImportRepository;
     private final PasswordEncoder passwordEncoder;
     private final AdminUserMapper mapper;
@@ -97,6 +99,7 @@ public class AdminService {
         holdingSnapshotRepository.deleteByUser(user);
         bankTransactionRepository.deleteByUser(user);
         pocketRepository.deleteByUser(user);
+        confirmedBalanceRepository.deleteByUser(user);
         statementImportRepository.deleteByUser(user);
         bankAccountRepository.deleteByUser(user);
         portfolioRepository.findByUser(user).ifPresent(portfolio -> {
