@@ -1,5 +1,6 @@
 package com.portfolio.entity;
 
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.entity.enums.TransactionKind;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -71,6 +72,11 @@ public class BankTransaction {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
+
+    /** For an investing category. Null if the user was not asked yet. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private InvestmentAccount investedIn;
 
     /** Recognises the row when it is uploaded again. */
     @Column(nullable = false, length = 64)

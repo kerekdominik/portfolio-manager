@@ -13,8 +13,9 @@ describe('UploadComponent', () => {
   const euros = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Euros', joint: false};
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
   const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', text, amount: -900, fee: 0, status, categorisable: false,
-    categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null});
+    categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null});
   const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
     ({...row(text), number, categorisable: true, rememberedBy: 'SHOP', same, categoryId});
   const part = (...rows: object[]) => ({product: 'Current', brokenRow: null as number | null, continues: true, rows});
@@ -43,7 +44,7 @@ describe('UploadComponent', () => {
 
   function choose(file = new File(['x'], 'statement.csv')) {
     http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros, salary]));
-    http.match('/api/categories').forEach(request => request.flush([groceries, pets]));
+    http.match('/api/categories').forEach(request => request.flush([groceries, pets, investing]));
     fixture.detectChanges();
     const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
     const files = new DataTransfer();
@@ -121,6 +122,8 @@ describe('UploadComponent', () => {
     preview(both);
     type('.name', 'Ours');
     page.querySelector<HTMLInputElement>('.joint')!.click();
+    // it changes what a pair on the account is
+    expect(await choices(preview(both))).toEqual([{currency: 'HUF', newName: 'Ours', joint: true}]);
 
     save().click();
     const request = http.expectOne('/api/statements');
@@ -407,7 +410,7 @@ describe('UploadComponent', () => {
     save().click();
 
     const request = http.expectOne('/api/statements');
-    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 21, all: true}, {row: 5, categoryId: 22, all: false}]);
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 21, all: true, investedIn: null}, {row: 5, categoryId: 22, all: false, investedIn: null}]);
     request.flush({saved: 3});
   });
 
@@ -422,7 +425,7 @@ describe('UploadComponent', () => {
     save().click();
 
     const request = http.expectOne('/api/statements');
-    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 22, all: false}]);
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 22, all: false, investedIn: null}]);
     request.flush({saved: 2});
   });
 
@@ -466,5 +469,56 @@ describe('UploadComponent', () => {
 
     expect(categories()).toEqual(['21', '']);
     expect(page.querySelector<HTMLInputElement>('.all-same')!.checked).toBeFalse();
+  });
+
+  const undone = async (request: TestRequest) => JSON.parse(await (request.request.body.get('undonePairs') as Blob).text());
+
+  it('shows a transfer between own accounts and lets the user undo it', async () => {
+    const paired = {...row('From someone'), number: 4, amount: 900,
+      pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-02', transactionId: 77, row: null}};
+    choose();
+    preview(current(1, paired));
+    expect(text('.pair')).toContain('Own transfer from Salary');
+
+    page.querySelector<HTMLButtonElement>('.undo-pair')!.click();
+    let request = http.expectOne('/api/statements/preview');
+    expect(await undone(request)).toEqual([{row: 4, transactionId: 77}]);
+    request.flush({rowsMayBeMissing: false, sections: [current(1, {...shop(4, 'From someone', 0), rememberedBy: 'PARTNER'})]});
+    fixture.detectChanges();
+    expect(page.querySelector('.pair')).toBeNull();
+    expect(categories()).toEqual(['']);
+
+    save().click();
+    request = http.expectOne('/api/statements');
+    expect(await undone(request)).toEqual([{row: 4, transactionId: 77}]);
+    request.flush({saved: 1});
+  });
+
+  it('keeps a pair that could not be undone', async () => {
+    choose();
+    preview(current(1, {...row('To someone'), pair: {type: 'JOINT_ACCOUNT', accountName: 'Ours', day: '2026-12-02', transactionId: null, row: 3}}));
+    expect(text('.pair')).toContain('To the joint account Ours');
+    page.querySelector<HTMLButtonElement>('.undo-pair')!.click();
+    http.expectOne('/api/statements/preview').flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await undone(request)).toEqual([]);
+    request.flush({saved: 1});
+  });
+
+  it('asks where an investment went before saving', async () => {
+    choose();
+    preview(current(1, {...shop(3, 'Invented Broker', 0), rememberedBy: 'PARTNER'}));
+    categorise(0, '23');
+    expect(save().disabled).toBeTrue();
+    expect(text('.actions')).toContain('IBKR or to Manual');
+
+    categorise(1, 'IBKR');
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 23, all: false, investedIn: 'IBKR'}]);
+    request.flush({saved: 1});
   });
 });

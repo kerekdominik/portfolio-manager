@@ -1,0 +1,134 @@
+package com.portfolio.service.impl;
+
+import com.portfolio.dto.statement.TransferPairDto;
+import com.portfolio.dto.statement.TransferPairDto.PairType;
+import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
+import com.portfolio.entity.TransferPair;
+import com.portfolio.entity.User;
+import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.entity.enums.TransactionKind;
+import com.portfolio.exception.NotFoundException;
+import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.CategoryRepository;
+import com.portfolio.repository.TransferPairRepository;
+import com.portfolio.repository.UserRepository;
+import com.portfolio.service.impl.TransferMatcher.Pair;
+import com.portfolio.service.impl.TransferMatcher.Side;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Recognises money moved between the accounts of a user. A pair says what its two transactions are, whatever category
+ * they have. That category counts again once the pair is undone.
+ */
+@Service
+@RequiredArgsConstructor
+public class OwnTransferService {
+
+    private final UserRepository users;
+    private final BankTransactionRepository transactions;
+    private final TransferPairRepository pairs;
+    private final CategoryRepository categories;
+
+    /** Pairs what is not paired yet. Exchanges and payments to Revolut are own transfers also without their other side. */
+    @Transactional
+    public void recognise(User user) {
+        users.lock(user.getId());
+        pairs.saveAll(match(user, List.of(), (one, other) -> false).stream()
+                .map(pair -> new TransferPair((BankTransaction) pair.outgoing().id(), (BankTransaction) pair.incoming().id(), false))
+                .toList());
+        transactions.categoriseOwnTransfers(user, standard(StandardCategory.OWN_TRANSFER));
+    }
+
+    /** The two are not paired again, but each of them can be with another one. */
+    @Transactional
+    public void undo(User user, long transactionId) {
+        users.lock(user.getId());
+        TransferPair pair = transactions.findByIdAndUser(transactionId, user)
+                .flatMap(transaction -> pairs.findPairsOf(List.of(transaction)).stream().findFirst())
+                .orElseThrow(() -> new NotFoundException("Transfer not found"));
+        pair.setUndone(true);
+        pairs.saveAndFlush(pair);
+        recognise(user);
+    }
+
+    /** Remembers that the user does not want them to be paired. */
+    void keepApart(BankTransaction one, BankTransaction other) {
+        boolean outgoing = one.getAmount().signum() < 0;
+        pairs.save(new TransferPair(outgoing ? one : other, outgoing ? other : one, true));
+    }
+
+    /**
+     * @param added  what is not saved yet
+     * @param undone what the user has undone among those
+     * @return the pairs with what is saved, which has the transaction as its id, and among the added ones
+     */
+    List<Pair> match(User user, List<Side> added, BiPredicate<Side, Side> undone) {
+        Set<List<Long>> undoneBefore = pairs.findUndone(user).stream()
+                .map(pair -> List.of(pair.getOutgoing().getId(), pair.getIncoming().getId())).collect(Collectors.toSet());
+        List<Side> sides = Stream.concat(transactions.findPairable(user).stream().map(OwnTransferService::toSide), added.stream()).toList();
+        return TransferMatcher.match(sides, (outgoing, incoming) -> undone.test(outgoing, incoming)
+                || outgoing.id() instanceof BankTransaction one && incoming.id() instanceof BankTransaction other
+                && undoneBefore.contains(List.of(one.getId(), other.getId())));
+    }
+
+    /** @return the other side by the id of the transaction */
+    Map<Long, TransferPairDto> pairsOf(List<BankTransaction> among) {
+        Map<Long, TransferPairDto> found = new HashMap<>();
+        if (!among.isEmpty()) {
+            for (TransferPair pair : pairs.findPairsOf(among)) {
+                Stream.of(pair.getOutgoing(), pair.getIncoming()).forEach(side ->
+                        found.put(side.getId(), toDto(side.getAccount().isJoint(), pair.otherSideOf(side))));
+            }
+        }
+        return found;
+    }
+
+    static TransferPairDto toDto(boolean joint, BankTransaction otherSide) {
+        BankAccount account = otherSide.getAccount();
+        return new TransferPairDto(PairType.of(joint, account.isJoint()), account.getName(),
+                otherSide.getCompletedAt().toLocalDate(), otherSide.getId(), null);
+    }
+
+    /** @return null for a joint account, where money paid in or taken out has no category */
+    Category categoryOf(PairType type) {
+        return switch (type) {
+            case OWN_TRANSFER -> standard(StandardCategory.OWN_TRANSFER);
+            case JOINT_ACCOUNT -> standard(StandardCategory.JOINT_ACCOUNT);
+            case CONTRIBUTION -> null;
+        };
+    }
+
+    Category standard(StandardCategory key) {
+        return categories.findByStandard(key).orElseThrow(() -> new IllegalStateException("The default category is missing: " + key));
+    }
+
+    /** Whether it can be a side of a pair. The query for the saved ones says the same. */
+    static boolean canBePaired(Bank bank, TransactionKind kind, String shop) {
+        return kind == TransactionKind.TRANSFER || isAlwaysOwn(bank, kind, shop);
+    }
+
+    /** Whether it is an own transfer also without its other side. */
+    static boolean isAlwaysOwn(Bank bank, TransactionKind kind, String shop) {
+        return kind == TransactionKind.EXCHANGE
+                || kind == TransactionKind.CARD && bank == Bank.OTP && shop != null && shop.toLowerCase().startsWith("revolut");
+    }
+
+    private static Side toSide(BankTransaction transaction) {
+        BankAccount account = transaction.getAccount();
+        return new Side(transaction, account.getId(), account.getBank(), account.getCurrency(), transaction.getStartedAt(),
+                transaction.getAmount(), transaction.getKind(), transaction.isInPockets());
+    }
+}

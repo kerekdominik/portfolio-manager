@@ -5,6 +5,9 @@ import { environment } from '../../../environments/environment';
 
 export const CATEGORY_TYPES = ['INCOME', 'SPENDING', 'INVESTING', 'TRANSFER'] as const;
 export type CategoryType = typeof CATEGORY_TYPES[number];
+/** Where money that was invested went. */
+export const INVESTMENT_ACCOUNTS = ['IBKR', 'MANUAL'] as const;
+export type InvestmentAccount = typeof INVESTMENT_ACCOUNTS[number];
 export type StandardCategory = 'SALARY' | 'OTHER_INCOME' | 'HOUSING' | 'GROCERIES' | 'EATING_OUT' | 'TRANSPORT' | 'SHOPPING'
   | 'SUBSCRIPTIONS' | 'HEALTH' | 'OTHER' | 'JOINT_ACCOUNT' | 'INVESTING' | 'OWN_TRANSFER';
 
@@ -54,10 +57,11 @@ export class CategoryService {
 
   /**
    * @param all also for all others of the same shop, partner or kind, past and future
+   * @param investedIn for an investing category only
    * @returns the ids of the transactions that have the category now
    */
-  correct(transactionId: number, categoryId: number, all: boolean): Observable<number[]> {
-    return this.http.put<{ changed: number[] }>(`${this.url}/transactions/${transactionId}/category`, {categoryId, all}).pipe(
+  correct(transactionId: number, categoryId: number, all: boolean, investedIn: InvestmentAccount | null): Observable<number[]> {
+    return this.http.put<{ changed: number[] }>(`${this.url}/transactions/${transactionId}/category`, {categoryId, all, investedIn}).pipe(
       map(({changed}) => changed)
     );
   }

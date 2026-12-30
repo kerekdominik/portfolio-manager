@@ -18,6 +18,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     @Query("select c from Category c where c.id = :id and (c.user is null or c.user = :user)")
     Optional<Category> findAvailable(Long id, User user);
 
+    Optional<Category> findByStandard(StandardCategory standard);
+
     boolean existsByStandard(StandardCategory standard);
 
     @Modifying

@@ -12,6 +12,9 @@ import java.util.Optional;
 public interface BankAccountRepository extends JpaRepository<BankAccount, Long> {
     List<BankAccount> findByUserOrderById(User user);
 
+    @Query("select distinct a.user from BankAccount a")
+    List<User> findOwners();
+
     Optional<BankAccount> findByIdAndUser(Long id, User user);
 
     Optional<BankAccount> findByUserAndNumberHash(User user, String numberHash);

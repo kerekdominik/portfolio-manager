@@ -1,6 +1,7 @@
 package com.portfolio.dto.statement;
 
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.entity.enums.RememberedBy;
 
 import java.math.BigDecimal;
@@ -46,12 +47,15 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
 
     /**
      * @param number        its place in the file, to choose a category for it
-     * @param categorisable it is new and not a move to or from a pocket
+     * @param categorisable it is new, not a move to or from a pocket and not paired
      * @param categoryId    the category remembered for it. Without one, the user has to choose
      * @param same          rows with the same number are of the same shop, partner or kind. Null if it is not known
+     * @param investedIn    remembered with an investing category
+     * @param pair          the other side of a transfer between the user's accounts, null if none was found
      */
     public record RowDto(int number, LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status,
-                         boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same) {
+                         boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same,
+                         InvestmentAccount investedIn, TransferPairDto pair) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

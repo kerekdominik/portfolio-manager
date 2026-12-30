@@ -57,7 +57,7 @@
                 <input #name class="name" type="text" maxlength="100" [disabled]="saving" [value]="section.newName" (input)="section.newName = name.value">
               </label>
               <label class="check">
-                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="section.joint" (change)="section.joint = joint.checked">
+                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="section.joint" (change)="setJoint(section, joint.checked)">
                 {{ 'upload.joint' | t }}
               </label>
             }
@@ -112,6 +112,13 @@
                     <td class="date">{{ row.day | day }}</td>
                     <td class="text">
                       {{ row.text }}
+                      @if (row.pair) {
+                        <div class="pair">
+                          <small>{{ pairLabel(row.pair, row.amount) }}, {{ row.pair.day | day }}</small>
+                          <button type="button" class="undo-pair" [disabled]="busy" (click)="undoPair(row, row.pair)"
+                                  [attr.aria-label]="'transfers.undoOf' | t:{day: (row.day | day)}">{{ 'transfers.undo' | t }}</button>
+                        </div>
+                      }
                       @if (row.categorisable) {
                         @let category = categoryOf(row);
                         <div class="category">
@@ -119,10 +126,11 @@
                             <small class="needs-category">{{ 'upload.needsCategory' | t }}</small>
                           }
                           <app-category-select [categories]="categories" [value]="category" [disabled]="saving"
-                                               [label]="'upload.categoryOf' | t:{text: row.text}" (chosen)="categorise(row, $event)"></app-category-select>
+                                               [label]="'upload.categoryOf' | t:{text: row.text}" (chosen)="categorise(row, $event)"
+                                               [investedIn]="investedIn(row)" (invested)="category !== null && categorise(row, category, forAll(row) ?? false, $event)"></app-category-select>
                           @if (row.rememberedBy && category !== null && forAll(row) !== null) {
                             <label class="check">
-                              <input #same class="all-same" type="checkbox" [disabled]="saving" [checked]="forAll(row)" (change)="categorise(row, category, same.checked)">
+                              <input #same class="all-same" type="checkbox" [disabled]="saving" [checked]="forAll(row)" (change)="categorise(row, category, same.checked, investedIn(row))">
                               {{ sameLabels[row.rememberedBy] | t }}
                             </label>
                           }

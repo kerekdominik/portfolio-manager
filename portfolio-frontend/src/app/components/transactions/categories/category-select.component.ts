@@ -1,8 +1,8 @@
 import '../texts';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
-import { CATEGORY_TYPES, Category, CategoryType } from '../../services/category.service';
-import { CategoryNamePipe, TYPE_NAMES } from './category-name';
+import { CATEGORY_TYPES, Category, CategoryType, INVESTMENT_ACCOUNTS, InvestmentAccount } from '../../services/category.service';
+import { CategoryNamePipe, INVESTMENT_NAMES, TYPE_NAMES } from './category-name';
 
 /** Picks one of the categories, grouped by their type. */
 @Component({
@@ -19,8 +19,20 @@ import { CategoryNamePipe, TYPE_NAMES } from './category-name';
           }
         </optgroup>
       }
-    </select>`,
+    </select>
+    @if (investedIn !== undefined && isInvesting) {
+      <select #place class="invested-in" [attr.aria-label]="'categories.investedIn' | t" [disabled]="disabled" (change)="invest(place.value)">
+        <option value="" disabled [selected]="investedIn === null">{{ 'categories.investedIn' | t }}</option>
+        @for (account of investmentAccounts; track account) {
+          <option [value]="account" [selected]="account === investedIn">{{ investmentNames[account] | t }}</option>
+        }
+      </select>
+    }`,
   styles: `
+    .invested-in {
+      margin-top: 8px;
+    }
+
     select {
       box-sizing: border-box;
       width: 100%;
@@ -39,9 +51,22 @@ export class CategorySelectComponent {
   @Input({required: true}) label = '';
   @Input() value: number | null = null;
   @Input() disabled = false;
+  /** where an investment went, null if it is not said yet. Left out where it is not asked */
+  @Input() investedIn?: InvestmentAccount | null;
+  @Output() readonly invested = new EventEmitter<InvestmentAccount>();
+  readonly investmentAccounts = INVESTMENT_ACCOUNTS;
+  readonly investmentNames = INVESTMENT_NAMES;
   @Output() readonly chosen = new EventEmitter<number>();
   readonly typeNames = TYPE_NAMES;
   groups: { type: CategoryType; categories: Category[] }[] = [];
+
+  get isInvesting(): boolean {
+    return this.groups.some(({type, categories}) => type === 'INVESTING' && categories.some(({id}) => id === this.value));
+  }
+
+  invest(account: string): void {
+    this.invested.emit(account as InvestmentAccount);
+  }
 
   @Input({required: true}) set categories(categories: Category[]) {
     this.groups = CATEGORY_TYPES.map(type => ({type, categories: categories.filter(category => category.type === type)}))

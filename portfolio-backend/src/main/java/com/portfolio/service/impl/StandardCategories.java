@@ -6,12 +6,14 @@ import com.portfolio.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
 
 /** Adds the default categories that are not in the database yet. A new one needs the enum and a name in the texts of the frontend. */
 @Component
+@Order(1)
 @RequiredArgsConstructor
 public class StandardCategories implements ApplicationRunner {
 

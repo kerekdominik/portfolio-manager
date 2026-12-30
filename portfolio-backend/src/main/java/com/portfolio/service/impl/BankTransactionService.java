@@ -2,13 +2,17 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.StatementImportDto;
+import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionDto.Move;
 import com.portfolio.dto.statement.TransactionPageDto;
+import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.CategoryType;
 import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
@@ -26,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** The saved transactions of a user, the bank accounts they are on and the imports they came with. */
@@ -42,6 +47,7 @@ public class BankTransactionService {
     private final PocketRepository pockets;
     private final ConfirmedBalanceRepository confirmedBalanceRepository;
     private final ConfirmedBalanceService confirmedBalances;
+    private final OwnTransferService ownTransfers;
     private final BankMapper mapper;
 
     public List<BankAccountDto> accounts(User user) {
@@ -70,9 +76,26 @@ public class BankTransactionService {
                 : List.of(account(user, accountId));
         Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
         Set<Long> moves = transactions.findMoves(found.getContent());
-        return new TransactionPageDto(found.map(transaction -> moves.contains(transaction.getId())
-                ? mapper.toDto(transaction, move(transaction), null)
-                : mapper.toDto(transaction, null, rememberedBy(transaction))).getContent(), found.hasNext());
+        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found.getContent());
+        return new TransactionPageDto(found.map(transaction -> {
+            TransferPairDto pair = pairs.get(transaction.getId());
+            if (pair != null) {
+                Category category = ownTransfers.categoryOf(pair.type());
+                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, false);
+            }
+            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, false)
+                    : unpaired(transaction);
+        }).getContent(), found.hasNext());
+    }
+
+    private TransactionDto unpaired(BankTransaction transaction) {
+        Category category = transaction.getCategory();
+        if (category == null) {
+            return mapper.toDto(transaction, null, rememberedBy(transaction), null, null, null, false);
+        }
+        return mapper.toDto(transaction, null, rememberedBy(transaction), category.getId(),
+                category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null, null,
+                category.getType() == CategoryType.TRANSFER);
     }
 
     private static RememberedBy rememberedBy(BankTransaction transaction) {

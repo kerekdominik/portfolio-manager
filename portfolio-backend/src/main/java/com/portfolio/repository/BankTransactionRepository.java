@@ -28,13 +28,29 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
              and o.kind = TRANSFER and t.kind = TRANSFER and (o.inPockets = true or t.inPockets = true)
             """;
 
+    String PAIRED = " exists (select p from TransferPair p where p.undone = false and (p.outgoing = t or p.incoming = t)) ";
+
     /** Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out. */
     @EntityGraph(attributePaths = {"account", "pocket", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
             + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
-            + "and (:withoutCategory = false or t.category is null and not exists (select o from BankTransaction o where "
+            + "and (:withoutCategory = false or t.category is null and not " + PAIRED + "and not exists (select o from BankTransaction o where "
             + OTHER_SIDE + ")) order by t.completedAt desc, t.id desc")
     Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
+
+    /** What can be a side of an own transfer and is not yet: transfers, exchanges and payments by card from OTP to Revolut. */
+    @EntityGraph(attributePaths = "account")
+    @Query("select t from BankTransaction t where t.account.user = :user and (t.kind = TRANSFER or t.kind = EXCHANGE "
+            + "or t.kind = CARD and t.account.bank = OTP and lower(t.shop) like 'revolut%') and not " + PAIRED
+            + "and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") order by t.id")
+    List<BankTransaction> findPairable(User user);
+
+    /** Exchanges and payments by card from OTP to Revolut, unless they have a category. */
+    @Modifying
+    @Query("update BankTransaction t set t.category = :ownTransfer where t.category is null and t.account in ("
+            + "select a from BankAccount a where a.user = :user and (t.kind = EXCHANGE "
+            + "or t.kind = CARD and a.bank = OTP and lower(t.shop) like 'revolut%'))")
+    void categoriseOwnTransfers(User user, Category ownTransfer);
 
     @Query("select t from BankTransaction t where t.account.user = :user and t.shop = :shop")
     List<BankTransaction> findByShop(User user, String shop);

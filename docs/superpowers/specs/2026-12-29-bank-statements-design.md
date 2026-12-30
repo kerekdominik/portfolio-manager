@@ -169,8 +169,9 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, OTP's own id or a fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, OTP's own id or a fingerprint |
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
+| `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
 | `manual_sale` | holding, date, quantity, price |
 
@@ -187,6 +188,7 @@ All limited to the signed-in user.
 | `POST /api/statements` | the same file again plus the choices from the preview; nothing is kept in between |
 | `DELETE /api/statements/{id}` | undo |
 | `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
+| `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `GET /api/cashflow?from=&to=&account=` | all figures of the screen, converted on the server |
 | `GET`, `POST`, `PUT`, `DELETE /api/categories` | |
 | `PUT /api/user/me/currency` | |

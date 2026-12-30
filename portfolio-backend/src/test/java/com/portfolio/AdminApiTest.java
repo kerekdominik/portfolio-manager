@@ -10,6 +10,7 @@ import com.portfolio.entity.CategoryRule;
 import com.portfolio.entity.ConfirmedBalance;
 import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
+import com.portfolio.entity.TransferPair;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.enums.Bank;
@@ -26,6 +27,7 @@ import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.StockRepository;
+import com.portfolio.repository.TransferPairRepository;
 import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import com.portfolio.service.ExternalStockService;
@@ -79,6 +81,8 @@ class AdminApiTest {
     private CategoryRepository categories;
     @Autowired
     private CategoryRuleRepository categoryRules;
+    @Autowired
+    private TransferPairRepository transferPairs;
     @Autowired
     private StatementImportRepository imports;
     @Autowired
@@ -146,7 +150,9 @@ class AdminApiTest {
         Category category = categories.save(new Category(bankAccount.getUser(), "Pets", CategoryType.SPENDING, false));
         categoryRules.save(new CategoryRule(bankAccount.getUser(), RememberedBy.SHOP, "Shop", category));
         transaction.setCategory(category);
-        return transactions.save(transaction);
+        BankTransaction saved = transactions.save(transaction);
+        transferPairs.save(new TransferPair(saved, saved, false));
+        return saved;
     }
 
     private int login(String email, String password) throws Exception {
@@ -247,6 +253,7 @@ class AdminApiTest {
         assertEquals(1, pockets.count());
         assertEquals(1, confirmedBalances.count());
         assertEquals(1, categoryRules.count());
+        assertEquals(1, transferPairs.count());
         assertEquals(1, categories.findAll().stream().filter(category -> category.getUser() != null).count());
         assertEquals(1, imports.count());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());

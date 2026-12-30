@@ -9,8 +9,10 @@ import com.portfolio.dto.statement.SharedPocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.TransactionPageDto;
+import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.BankTransactionService;
+import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,13 +48,15 @@ public class StatementController {
     private final StatementService statements;
     private final BankTransactionService transactions;
     private final PocketService pockets;
+    private final OwnTransferService ownTransfers;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
     public StatementPreviewDto preview(@RequestPart MultipartFile file,
                                        @RequestPart(required = false) List<AccountChoiceDto> choices,
+                                       @RequestPart(required = false) List<UndonePairDto> undonePairs,
                                        @AuthenticationPrincipal User user) throws IOException {
-        return statements.preview(user, file.getBytes(), choices == null ? List.of() : choices);
+        return statements.preview(user, file.getBytes(), orEmpty(choices), orEmpty(undonePairs));
     }
 
     @PostMapping(path = "/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -60,9 +64,14 @@ public class StatementController {
             + "Balances that do not add up have to be confirmed. An OTP statement has none, so its choice needs the balance.")
     public SavedStatementDto save(@RequestPart MultipartFile file, @RequestPart List<AccountChoiceDto> choices,
                                   @RequestPart(required = false) List<RowCategoryDto> categories,
+                                  @RequestPart(required = false) List<UndonePairDto> undonePairs,
                                   @RequestParam(defaultValue = "false") boolean confirmed,
                                   @AuthenticationPrincipal User user) throws IOException {
-        return new SavedStatementDto(statements.save(user, file.getBytes(), choices, categories == null ? List.of() : categories, confirmed));
+        return new SavedStatementDto(statements.save(user, file.getBytes(), choices, orEmpty(categories), orEmpty(undonePairs), confirmed));
+    }
+
+    private static <T> List<T> orEmpty(List<T> part) {
+        return part == null ? List.of() : part;
     }
 
     @GetMapping("/statements")
@@ -104,6 +113,14 @@ public class StatementController {
     @Operation(summary = "Say which pocket a transaction belongs to and who made it")
     public void correct(@PathVariable long id, @RequestBody PocketCorrectionDto correction, @AuthenticationPrincipal User user) {
         pockets.correct(user, id, correction.name(), Boolean.TRUE.equals(correction.madeByOther()));
+    }
+
+    @DeleteMapping("/transactions/{id}/pair")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say that a transaction and its other side are not a transfer between your accounts",
+            description = "The two are not paired again. Each of them can be paired with another one.")
+    public void undoPair(@PathVariable long id, @AuthenticationPrincipal User user) {
+        ownTransfers.undo(user, id);
     }
 
     @GetMapping("/transactions")
