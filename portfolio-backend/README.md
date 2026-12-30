@@ -138,6 +138,7 @@ Settings live in [`application.properties`](src/main/resources/application.prope
 | `GOOGLE_CLIENT_SECRET` | Google OAuth2 client secret | |
 | `ALPHAVANTAGE_API_KEY` | Alpha Vantage API key | Optional. If it is not set, the stock list import is skipped (with a warning) and stock price lookups fail with a clear error. Crypto works without it. |
 | `APP_FRONTEND_URL` | Public URL of the web app (`app.frontend-url`) | Optional, default `http://localhost:4200`. Where the browser is sent after a Google sign-in. |
+| `APP_HOLDING_SNAPSHOT_CRON` | When the holdings are saved each night (`app.holding-snapshot.cron`) | Optional, default `0 30 23 * * *`: 23:30 in the time zone of the server, UTC in the containers. `-` turns it off. |
 | `APP_CORS_ALLOWED_ORIGINS` | Allowed CORS origins, comma separated | Optional, default `http://localhost:4200`. Not needed when the frontend and the API share one origin (nginx proxy in the containers). |
 
 Fixed settings:
@@ -280,6 +281,8 @@ erDiagram
     COMMON_ASSET ||--|| STOCK : "is a"
     COMMON_ASSET ||--|| CRYPTOCURRENCY : "is a"
     USER ||--o{ WATCHLIST_ITEM : follows
+    USER ||--o{ HOLDING_SNAPSHOT : "had each day"
+    COMMON_ASSET ||--o{ HOLDING_SNAPSHOT : "was held as"
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -291,6 +294,7 @@ erDiagram
 - A user currently has **one portfolio**.
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
 - `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
+- `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.
 
 ## External data sources
@@ -298,7 +302,7 @@ erDiagram
 | Source | Used for | Notes |
 |---|---|---|
 | [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). All coins needed are fetched in one request and saved; the 1 January price of watched coins is fetched once a year. If CoinGecko fails, the last saved price is used. |
-| [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. |
+| [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. The nightly job asks through the same path, once per stock for all users together. The saved price date is the day of the lookup, so a price looked up at the weekend is Friday's close. |
 
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.

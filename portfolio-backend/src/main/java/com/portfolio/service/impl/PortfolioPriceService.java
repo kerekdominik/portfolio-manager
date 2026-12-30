@@ -44,11 +44,11 @@ public class PortfolioPriceService {
         return assets;
     }
 
-    private static AssetCategory category(PortfolioAsset asset) {
+    static AssetCategory category(PortfolioAsset asset) {
         return asset.getAsset() instanceof Crypto ? AssetCategory.CRYPTOCURRENCY : AssetCategory.STOCK;
     }
 
-    private static String externalId(PortfolioAsset asset) {
+    static String externalId(PortfolioAsset asset) {
         return asset.getAsset() instanceof Crypto crypto ? crypto.getExternalId() : asset.getAsset().getSymbol();
     }
 }
