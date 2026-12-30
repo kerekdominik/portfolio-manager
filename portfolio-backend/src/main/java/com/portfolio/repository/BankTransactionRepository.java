@@ -2,6 +2,7 @@ package com.portfolio.repository;
 
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import org.springframework.data.domain.Pageable;
@@ -13,22 +14,52 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, Long> {
-    @EntityGraph(attributePaths = "account")
-    Slice<BankTransaction> findByAccountInOrderByCompletedAtDescIdDesc(List<BankAccount> accounts, Pageable page);
+    /** The other row of a move to, from or between pockets: opposite amount, started at the same time. */
+    String OTHER_SIDE = """
+             o.account = t.account and o.id <> t.id and o.startedAt = t.startedAt and o.amount = -t.amount
+             and o.kind = TRANSFER and t.kind = TRANSFER and (o.inPockets = true or t.inPockets = true)
+            """;
+
+    /** Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out. */
+    @EntityGraph(attributePaths = {"account", "pocket"})
+    @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
+            + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
+            + "order by t.completedAt desc, t.id desc")
+    Slice<BankTransaction> findListed(List<BankAccount> accounts, Pageable page);
+
+    /** Which of the transactions are moves to, from or between pockets. */
+    @Query("select t.id from BankTransaction t where t in :among and exists (select o from BankTransaction o where "
+            + OTHER_SIDE + ")")
+    Set<Long> findMoves(List<BankTransaction> among);
+
+    @Query("select o from BankTransaction o, BankTransaction t where t = :transaction and " + OTHER_SIDE)
+    List<BankTransaction> findOtherSides(BankTransaction transaction);
+
+    @Query("select t from BankTransaction t where t.id = :id and t.account.user = :user")
+    Optional<BankTransaction> findByIdAndUser(Long id, User user);
+
+    List<BankTransaction> findFirst10ByAccountAndInPocketsOrderByCompletedAtDescIdDesc(BankAccount account, boolean inPockets);
+
+    /** Leaves out what the user has confirmed. Null takes back the pocket they were given. */
+    @Modifying
+    @Query("update BankTransaction t set t.pocket = :pocket where t.account = :account and t.madeByOther = true "
+            + "and t.confirmed = false")
+    void giveOthersRowsTo(Pocket pocket, BankAccount account);
 
     @Query("select t.fingerprint from BankTransaction t where t.account = :account")
     Set<String> findFingerprints(BankAccount account);
 
     /** The last ones before or at that time. */
-    List<BankTransaction> findFirst10ByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
-            BankAccount account, LocalDateTime time);
+    List<BankTransaction> findFirst10ByAccountAndInPocketsAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
+            BankAccount account, boolean inPockets, LocalDateTime time);
 
     /** The first ones after or at that time. */
-    List<BankTransaction> findFirst10ByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
-            BankAccount account, LocalDateTime time);
+    List<BankTransaction> findFirst10ByAccountAndInPocketsAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
+            BankAccount account, boolean inPockets, LocalDateTime time);
 
     @Modifying
     @Query("delete from BankTransaction t where t.statementImport = :statementImport")

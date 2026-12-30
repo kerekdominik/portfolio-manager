@@ -19,3 +19,13 @@ h2 {
 .delete {
   color: var(--app-loss);
 }
+
+h3 {
+  margin: 16px 0 0;
+  font: 700 14px var(--app-heading-font);
+}
+
+.total {
+  margin: 8px 0 0;
+  font-size: 20px;
+}

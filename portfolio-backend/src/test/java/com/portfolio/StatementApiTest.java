@@ -56,10 +56,20 @@ class StatementApiTest {
     private static final String PENDING =
             "Card Payment,Current,2026-12-04 09:00:00,,Slow Shop,-100.00,0.00,HUF,PENDING,\n";
     private static final String SAVED_UP =
-            "Transfer,Savings,2026-12-05 09:00:00,2026-12-05 09:00:00,To pocket,2000.00,0.00,HUF,COMPLETED,2000.00\n";
+            "Transfer,Savings,2026-12-05 09:00:00,2026-12-05 09:00:00,To pocket HUF Holiday from HUF,2000.00,0.00,HUF,COMPLETED,2000.00\n";
+    private static final String TO_HOLIDAY =
+            "Transfer,Current,2026-12-05 09:00:00,2026-12-05 09:00:00,To pocket HUF Holiday from HUF,-2000.00,0.00,HUF,COMPLETED,2075.00\n";
+    private static final String TAKEN_OUT =
+            "Transfer,Savings,2026-12-06 09:00:00,2026-12-06 09:00:00,Pocket Withdrawal,-500.00,0.00,HUF,COMPLETED,1500.00\n";
+    private static final String BACK =
+            "Transfer,Current,2026-12-06 09:00:00,2026-12-06 09:00:00,Pocket Withdrawal,500.00,0.00,HUF,COMPLETED,2575.00\n";
+    private static final String FROM_FRIEND =
+            "Transfer,Savings,2026-12-07 09:00:00,2026-12-07 09:00:00,Transfer from Invented Person,300.00,0.00,HUF,COMPLETED,1800.00\n";
+    private static final String WITH_POCKETS =
+            HEADER + COFFEE + RENT + TO_HOLIDAY + BACK + SAVED_UP + TAKEN_OUT + FROM_FRIEND;
 
     private static final String NEW_CURRENT = """
-            [{"product":"Current","currency":"HUF","newName":"Everyday","joint":false}]""";
+            [{"currency":"HUF","newName":"Everyday","joint":false}]""";
 
     @LocalServerPort
     private int port;
@@ -139,7 +149,13 @@ class StatementApiTest {
     }
 
     private static String into(long account) {
-        return "[{\"product\":\"Current\",\"currency\":\"HUF\",\"accountId\":" + account + "}]";
+        return "[{\"currency\":\"HUF\",\"accountId\":" + account + "}]";
+    }
+
+    /** Current or Savings of a statement in one currency. */
+    private static JsonNode part(JsonNode sections, int number) {
+        assertEquals(1, sections.size());
+        return sections.get(0).path("parts").get(number);
     }
 
     private static List<String> statuses(JsonNode section) {
@@ -154,12 +170,11 @@ class StatementApiTest {
 
         JsonNode sections = preview(HEADER + COFFEE + SAVED_UP + RENT + PENDING, null, token);
 
-        assertEquals(2, sections.size());
-        assertEquals("Current", sections.get(0).path("product").asText());
         assertEquals("HUF", sections.get(0).path("currency").asText());
-        assertEquals(List.of("NEW", "NEW", "SKIPPED"), statuses(sections.get(0)));
-        assertEquals("To Invented Person", sections.get(0).path("rows").get(1).path("text").asText());
-        assertEquals("Savings", sections.get(1).path("product").asText());
+        assertEquals("Current", part(sections, 0).path("product").asText());
+        assertEquals(List.of("NEW", "NEW", "SKIPPED"), statuses(part(sections, 0)));
+        assertEquals("To Invented Person", part(sections, 0).path("rows").get(1).path("text").asText());
+        assertEquals("Savings", part(sections, 1).path("product").asText());
         assertTrue(sections.get(0).path("accountId").isNull());
         assertEquals(before, accounts.count() + transactions.count() + imports.count());
     }
@@ -187,25 +202,179 @@ class StatementApiTest {
     }
 
     @Test
-    void currentAndSavingsAreTwoAccounts() throws Exception {
+    void currentAndPocketsAreOneAccount() throws Exception {
         String token = signUp();
-        String file = HEADER + COFFEE + SAVED_UP;
 
-        assertEquals("Choose an account for each part of the statement", error(upload("/api/statements", file, NEW_CURRENT, token)));
-        assertEquals(0, get("/api/bank-accounts", token).size());
+        assertEquals(7, save(WITH_POCKETS, NEW_CURRENT, token));
 
-        assertEquals(2, save(file, """
-                [{"product":"Current","currency":"HUF","newName":"Ours","joint":true},
-                 {"product":"Savings","currency":"HUF","newName":"Pocket"}]""", token));
-        JsonNode list = get("/api/bank-accounts", token);
-        assertEquals(2, list.size());
-        assertTrue(list.get(0).path("joint").asBoolean());
-        long first = list.get(0).path("id").asLong();
-        assertEquals(1, get("/api/transactions?account=" + first, token).path("transactions").size());
+        JsonNode account = get("/api/bank-accounts", token).get(0);
+        assertEquals(account.path("id").asLong(), onlyAccount(token));
+        assertEquals(2575.0, account.path("available").asDouble());
+        assertEquals(1800.0, account.path("inPockets").asDouble());
+        assertEquals(1, account.path("pockets").size());
+        JsonNode pocket = account.path("pockets").get(0);
+        assertEquals("Holiday", pocket.path("name").asText());
+        assertFalse(pocket.path("shared").asBoolean());
+        assertEquals(1, get("/api/statements", token).size());
+        assertEquals(0, save(WITH_POCKETS, into(onlyAccount(token)), token));
+    }
 
-        assertEquals("Choose a different account for each part of the statement", error(upload("/api/statements", file, """
-                [{"product":"Current","currency":"HUF","accountId":%1$d},{"product":"Savings","currency":"HUF","accountId":%1$d}]"""
-                .formatted(first), token)));
+    @Test
+    void anAccountWithoutPocketsHasNoPocketBalance() throws Exception {
+        String token = signUp();
+        save(HEADER + COFFEE, NEW_CURRENT, token);
+
+        JsonNode account = get("/api/bank-accounts", token).get(0);
+        assertEquals(9100.0, account.path("available").asDouble());
+        assertTrue(account.path("inPockets").isNull());
+        assertEquals(0, account.path("pockets").size());
+    }
+
+    @Test
+    void aMoveToOrFromAPocketIsListedOnce() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+
+        JsonNode list = get("/api/transactions", token).path("transactions");
+        assertEquals(5, list.size());
+        JsonNode added = list.get(0);
+        assertTrue(added.path("inPockets").asBoolean());
+        assertTrue(added.path("move").isNull());
+        assertTrue(added.path("madeByOther").asBoolean());
+        assertTrue(added.path("pocket").isNull());
+        assertEquals("FROM_POCKET", list.get(1).path("move").asText());
+        assertEquals(500.0, list.get(1).path("amount").asDouble());
+        assertTrue(list.get(1).path("pocket").isNull());
+        assertEquals("TO_POCKET", list.get(2).path("move").asText());
+        assertEquals(-2000.0, list.get(2).path("amount").asDouble());
+        assertEquals("Holiday", list.get(2).path("pocket").asText());
+        assertFalse(list.get(2).path("madeByOther").asBoolean());
+        assertTrue(list.get(3).path("move").isNull());
+        assertFalse(list.get(3).path("inPockets").asBoolean());
+    }
+
+    @Test
+    void moneyFromAJointAccountIsNotMarkedAsSomeoneElses() throws Exception {
+        String token = signUp();
+        save(HEADER + SAVED_UP + FROM_FRIEND.replace("Invented Person", "Invented Person & Other Person")
+                .replace("1800.00", "2300.00"), NEW_CURRENT, token);
+
+        assertFalse(get("/api/transactions", token).path("transactions").get(0).path("madeByOther").asBoolean());
+    }
+
+    @Test
+    void anUnnamedPocketRowCanBeNamed() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long withdrawal = get("/api/transactions", token).path("transactions").get(1).path("id").asLong();
+        String path = "/api/transactions/" + withdrawal + "/pocket";
+
+        assertEquals(204, put(path, """
+                {"name":" Car  service ","madeByOther":true}""", token).statusCode());
+        JsonNode named = get("/api/transactions", token).path("transactions").get(1);
+        assertEquals("Car service", named.path("pocket").asText());
+        // a move has a row on the user's own account, so they made it
+        assertFalse(named.path("madeByOther").asBoolean());
+        // both rows of the move get the name
+        assertEquals(2, jdbc.queryForObject("select count(*) from bank_transaction t join pocket p on p.id = t.pocket_id "
+                + "where p.name = 'Car service' and t.account_id = " + onlyAccount(token), Integer.class));
+        assertEquals(2, get("/api/bank-accounts", token).get(0).path("pockets").size());
+
+        // uploading again keeps it, and a pocket nothing belongs to any more is gone
+        assertEquals(0, save(WITH_POCKETS, into(onlyAccount(token)), token));
+        assertEquals("Car service", get("/api/transactions", token).path("transactions").get(1).path("pocket").asText());
+        assertEquals(204, put(path, "{\"name\":null}", token).statusCode());
+        assertEquals(1, get("/api/bank-accounts", token).get(0).path("pockets").size());
+
+        assertEquals("Name is too long", error(put(path, "{\"name\":\"" + "x".repeat(101) + "\"}", token)));
+        assertEquals(404, put(path, "{\"name\":\"Mine\"}", signUp()).statusCode());
+        long rent = get("/api/transactions", token).path("transactions").get(3).path("id").asLong();
+        assertEquals("This transaction is not from a pocket",
+                error(put("/api/transactions/" + rent + "/pocket", "{\"name\":\"Holiday\"}", token)));
+    }
+
+    @Test
+    void whoMadeAPocketRowCanBeCorrected() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long added = get("/api/transactions", token).path("transactions").get(0).path("id").asLong();
+
+        assertEquals(204, put("/api/transactions/" + added + "/pocket", """
+                {"name":"Holiday","madeByOther":false}""", token).statusCode());
+
+        JsonNode corrected = get("/api/transactions", token).path("transactions").get(0);
+        assertFalse(corrected.path("madeByOther").asBoolean());
+        assertEquals("Holiday", corrected.path("pocket").asText());
+    }
+
+    @Test
+    void aCorrectionSurvivesTheNextUpload() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long pocket = get("/api/bank-accounts", token).get(0).path("pockets").get(0).path("id").asLong();
+        put("/api/pockets/" + pocket, "{\"shared\":true}", token);
+        JsonNode added = get("/api/transactions", token).path("transactions").get(0);
+        assertFalse(added.path("confirmed").asBoolean());
+
+        put("/api/transactions/" + added.path("id").asLong() + "/pocket", "{\"name\":null,\"madeByOther\":true}", token);
+        save(WITH_POCKETS, into(onlyAccount(token)), token);
+
+        JsonNode corrected = get("/api/transactions", token).path("transactions").get(0);
+        assertTrue(corrected.path("pocket").isNull());
+        assertTrue(corrected.path("madeByOther").asBoolean());
+        assertTrue(corrected.path("confirmed").asBoolean());
+    }
+
+    @Test
+    void unsharingAPocketTakesBackWhatOthersAdded() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long withdrawal = get("/api/transactions", token).path("transactions").get(1).path("id").asLong();
+        put("/api/transactions/" + withdrawal + "/pocket", "{\"name\":\"Car\"}", token);
+        JsonNode pockets = get("/api/bank-accounts", token).get(0).path("pockets");
+        String car = "/api/pockets/" + pockets.get(0).path("id").asLong();
+        String holiday = "/api/pockets/" + pockets.get(1).path("id").asLong();
+
+        put(car, "{\"shared\":true}", token);
+        assertEquals("Car", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
+        put(car, "{\"shared\":false}", token);
+        assertTrue(get("/api/transactions", token).path("transactions").get(0).path("pocket").isNull());
+        put(holiday, "{\"shared\":true}", token);
+        assertEquals("Holiday", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
+    }
+
+    @Test
+    void identicalMovesAreNamedOneByOne() throws Exception {
+        String token = signUp();
+        String car = "Holiday from";
+        String file = HEADER + COFFEE + RENT + TO_HOLIDAY + TO_HOLIDAY.replace(car, "Car from").replace("2075.00", "75.00")
+                + SAVED_UP + SAVED_UP.replace(car, "Car from").replace(",2000.00\n", ",4000.00\n");
+        save(file, NEW_CURRENT, token);
+        long account = onlyAccount(token);
+        for (JsonNode row : get("/api/transactions", token).path("transactions")) {
+            if ("Holiday".equals(row.path("pocket").asText())) {
+                put("/api/transactions/" + row.path("id").asLong() + "/pocket", "{\"name\":\"Trip\"}", token);
+            }
+        }
+
+        assertEquals(List.of("Car", "Trip"), jdbc.queryForList("select p.name from bank_transaction t join pocket p on p.id = t.pocket_id "
+                + "where t.in_pockets = true and t.account_id = " + account + " order by p.name", String.class));
+    }
+
+    @Test
+    void theOnlySharedPocketGetsWhatOthersAdd() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        long pocket = get("/api/bank-accounts", token).get(0).path("pockets").get(0).path("id").asLong();
+
+        assertEquals(404, put("/api/pockets/" + pocket, "{\"shared\":true}", signUp()).statusCode());
+        assertEquals(204, put("/api/pockets/" + pocket, "{\"shared\":true}", token).statusCode());
+
+        assertTrue(get("/api/bank-accounts", token).get(0).path("pockets").get(0).path("shared").asBoolean());
+        assertEquals("Holiday", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
+        // later uploads as well
+        save(WITH_POCKETS + FROM_FRIEND.replace("12-07", "12-08").replace("1800.00", "2100.00"), into(onlyAccount(token)), token);
+        assertEquals("Holiday", get("/api/transactions", token).path("transactions").get(0).path("pocket").asText());
     }
 
     @Test
@@ -214,9 +383,9 @@ class StatementApiTest {
         save(HEADER + COFFEE, NEW_CURRENT, token);
         long account = onlyAccount(token);
 
-        JsonNode suggested = preview(HEADER + COFFEE + RENT, null, token).get(0);
-        assertEquals(account, suggested.path("accountId").asLong());
-        assertEquals(List.of("SAVED", "NEW"), statuses(suggested));
+        JsonNode suggested = preview(HEADER + COFFEE + RENT, null, token);
+        assertEquals(account, suggested.get(0).path("accountId").asLong());
+        assertEquals(List.of("SAVED", "NEW"), statuses(part(suggested, 0)));
 
         assertEquals(1, save(HEADER + COFFEE + RENT, into(account), token));
         assertEquals(0, save(HEADER + COFFEE + RENT, into(account), token));
@@ -286,6 +455,17 @@ class StatementApiTest {
         assertTrue(partners.stream().anyMatch(hash -> hash != null && hash.matches("[0-9a-f]{64}")));
         assertFalse(output.getAll().contains("Invented Person"));
         assertFalse(output.getAll().contains("Bean Cafe"));
+
+        String other = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, other);
+        get("/api/bank-accounts", other);
+        put("/api/transactions/" + get("/api/transactions", other).path("transactions").get(1).path("id").asLong() + "/pocket",
+                "{\"name\":\"Secret plan\"}", other);
+        assertFalse(output.getAll().contains("Holiday"));
+        assertFalse(output.getAll().contains("Secret plan"));
+        for (Map<String, Object> row : jdbc.queryForList("select * from pocket")) {
+            assertFalse(row.toString().contains("Invented Person"), row.toString());
+        }
     }
 
     @Test
@@ -329,7 +509,7 @@ class StatementApiTest {
         assertEquals("This is not a Revolut statement. Upload the CSV file exported from Revolut",
                 error(upload("/api/statements", "a,b\n1,2\n", NEW_CURRENT, token)));
         for (String unclear : List.of("[null]", "[" + NEW_CURRENT.strip().substring(1, NEW_CURRENT.length() - 1) + "," + NEW_CURRENT.strip().substring(1))) {
-            assertEquals("Choose an account for each part of the statement",
+            assertEquals("Choose an account for the statement",
                     error(upload("/api/statements", HEADER + RENT, unclear, token)));
         }
         assertEquals("The account has another currency", error(upload("/api/statements",
@@ -366,6 +546,10 @@ class StatementApiTest {
         assertFalse(second.path("more").asBoolean());
     }
 
+    private HttpResponse<String> put(String path, String body, String token) throws Exception {
+        return send(to(path).header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(body)), token);
+    }
+
     private HttpResponse<String> delete(String path, String token) throws Exception {
         return send(to(path).DELETE(), token);
     }
@@ -376,16 +560,13 @@ class StatementApiTest {
         String broken = HEADER + COFFEE + SAVED_UP + PENDING + RENT.replace("4075.00", "4000.00");
 
         JsonNode sections = preview(broken, null, token);
-        assertEquals(2, sections.get(0).path("brokenRow").asInt());
-        assertTrue(sections.get(1).path("brokenRow").isNull());
+        assertEquals(2, part(sections, 0).path("brokenRow").asInt());
+        assertTrue(part(sections, 1).path("brokenRow").isNull());
 
-        String both = """
-                [{"product":"Current","currency":"HUF","newName":"Everyday"},
-                 {"product":"Savings","currency":"HUF","newName":"Pocket"}]""";
         assertEquals("The balances in the statement do not add up. Confirm that you want to save it",
-                error(upload("/api/statements", broken, both, token)));
+                error(upload("/api/statements", broken, NEW_CURRENT, token)));
         assertEquals(0, get("/api/bank-accounts", token).size());
-        HttpResponse<String> confirmed = upload("/api/statements?confirmed=true", broken, both, token);
+        HttpResponse<String> confirmed = upload("/api/statements?confirmed=true", broken, NEW_CURRENT, token);
         assertEquals(200, confirmed.statusCode());
         assertEquals(3, json.readTree(confirmed.body()).path("saved").asInt());
     }
@@ -397,16 +578,16 @@ class StatementApiTest {
         String into = into(onlyAccount(token));
         String unrelated = RENT.replace("4075.00", "70000.00");
 
-        assertTrue(preview(HEADER + RENT, into, token).get(0).path("continues").asBoolean());
-        assertFalse(preview(HEADER + unrelated, into, token).get(0).path("continues").asBoolean());
+        assertTrue(part(preview(HEADER + RENT, into, token), 0).path("continues").asBoolean());
+        assertFalse(part(preview(HEADER + unrelated, into, token), 0).path("continues").asBoolean());
         // older than what is saved
         String before = COFFEE.replace("2026-12-0", "2026-11-0");
-        assertTrue(preview(HEADER + before.replace("9100.00", "10000.00"), into, token).get(0).path("continues").asBoolean());
-        assertFalse(preview(HEADER + before, into, token).get(0).path("continues").asBoolean());
+        assertTrue(part(preview(HEADER + before.replace("9100.00", "10000.00"), into, token), 0).path("continues").asBoolean());
+        assertFalse(part(preview(HEADER + before, into, token), 0).path("continues").asBoolean());
         // a row that is saved already proves the account
-        assertTrue(preview(HEADER + COFFEE + unrelated, into, token).get(0).path("continues").asBoolean());
+        assertTrue(part(preview(HEADER + COFFEE + unrelated, into, token), 0).path("continues").asBoolean());
         // no account to compare with
-        assertTrue(preview(HEADER + unrelated, null, token).get(0).path("continues").asBoolean());
+        assertTrue(part(preview(HEADER + unrelated, null, token), 0).path("continues").asBoolean());
         // only a warning
         assertEquals(1, save(HEADER + unrelated, into, token));
     }
@@ -418,7 +599,7 @@ class StatementApiTest {
         save(HEADER + COFFEE + completedFirst, NEW_CURRENT, token);
 
         String next = COFFEE.replace("2026-12-0", "2026-12-1").replace("9100.00", "3175.00");
-        assertTrue(preview(HEADER + next, into(onlyAccount(token)), token).get(0).path("continues").asBoolean());
+        assertTrue(part(preview(HEADER + next, into(onlyAccount(token)), token), 0).path("continues").asBoolean());
     }
 
     @Test
@@ -451,17 +632,29 @@ class StatementApiTest {
     }
 
     @Test
+    void undoingAnImportRemovesItsPockets() throws Exception {
+        String token = signUp();
+        save(WITH_POCKETS, NEW_CURRENT, token);
+
+        assertEquals(204, delete("/api/statements/" + get("/api/statements", token).get(0).path("id").asLong(), token).statusCode());
+
+        JsonNode account = get("/api/bank-accounts", token).get(0);
+        assertEquals(0, account.path("pockets").size());
+        assertTrue(account.path("available").isNull());
+    }
+
+    @Test
     void deletingAnAccountDeletesItsTransactionsOnly() throws Exception {
         String token = signUp();
-        save(HEADER + COFFEE + SAVED_UP, """
-                [{"product":"Current","currency":"HUF","newName":"Everyday"},
-                 {"product":"Savings","currency":"HUF","newName":"Pocket"}]""", token);
+        save(WITH_POCKETS, NEW_CURRENT, token);
+        save(HEADER + COFFEE.replace("HUF", "EUR"), """
+                [{"currency":"EUR","newName":"Euros"}]""", token);
         String everyday = "/api/bank-accounts/" + get("/api/bank-accounts", token).get(0).path("id").asLong();
 
         assertEquals(404, delete(everyday, signUp()).statusCode());
         assertEquals(204, delete(everyday, token).statusCode());
 
-        assertEquals("Pocket", get("/api/bank-accounts", token).get(0).path("name").asText());
+        assertEquals("Euros", get("/api/bank-accounts", token).get(0).path("name").asText());
         assertEquals(1, get("/api/transactions", token).path("transactions").size());
         assertEquals(1, get("/api/statements", token).size());
         assertEquals(401, delete(everyday, null).statusCode());

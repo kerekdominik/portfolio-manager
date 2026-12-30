@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.StatementImportDto;
+import com.portfolio.dto.statement.TransactionDto.Move;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -11,6 +12,7 @@ import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +21,9 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 
 /** The saved transactions of a user, the bank accounts they are on and the imports they came with. */
 @Service
@@ -32,19 +36,33 @@ public class BankTransactionService {
     private final BankAccountRepository accounts;
     private final StatementImportRepository imports;
     private final BankTransactionRepository transactions;
+    private final PocketRepository pockets;
     private final BankMapper mapper;
 
     public List<BankAccountDto> accounts(User user) {
-        return accounts.findByUserOrderById(user).stream().map(mapper::toDto).toList();
+        return accounts.findByUserOrderById(user).stream().map(account -> mapper.toDto(account,
+                lastBalance(account, false), lastBalance(account, true), pockets.findByAccountOrderByName(account))).toList();
+    }
+
+    private BigDecimal lastBalance(BankAccount account, boolean inPockets) {
+        return LastBalance.of(transactions.findFirst10ByAccountAndInPocketsOrderByCompletedAtDescIdDesc(account, inPockets));
     }
 
     /** @param accountId null for all accounts */
     public TransactionPageDto transactions(User user, Long accountId, int page) {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
-        Slice<BankTransaction> found = transactions.findByAccountInOrderByCompletedAtDescIdDesc(
-                chosen, PageRequest.of(page, PAGE_SIZE));
-        return new TransactionPageDto(found.map(mapper::toDto).getContent(), found.hasNext());
+        Slice<BankTransaction> found = transactions.findListed(chosen, PageRequest.of(page, PAGE_SIZE));
+        Set<Long> moves = transactions.findMoves(found.getContent());
+        return new TransactionPageDto(found.map(transaction -> mapper.toDto(transaction,
+                moves.contains(transaction.getId()) ? move(transaction) : null)).getContent(), found.hasNext());
+    }
+
+    private static Move move(BankTransaction transaction) {
+        if (transaction.isInPockets()) {
+            return Move.BETWEEN_POCKETS;
+        }
+        return transaction.getAmount().signum() < 0 ? Move.TO_POCKET : Move.FROM_POCKET;
     }
 
     public List<StatementImportDto> imports(User user) {
@@ -59,6 +77,7 @@ public class BankTransactionService {
                 .orElseThrow(() -> new NotFoundException("Import not found"));
         transactions.deleteByImport(statementImport);
         imports.delete(statementImport);
+        pockets.deleteUnused(statementImport.getAccount());
     }
 
     @Transactional
@@ -66,6 +85,7 @@ public class BankTransactionService {
         waitForUploads(user);
         BankAccount account = account(user, accountId);
         transactions.deleteByAccount(account);
+        pockets.deleteByAccount(account);
         imports.deleteByAccount(account);
         accounts.delete(account);
     }

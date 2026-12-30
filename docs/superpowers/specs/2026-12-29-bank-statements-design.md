@@ -64,7 +64,10 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] The bank is recognised from the header. An unknown file is refused with a reason and nothing is saved.
 - [ ] A Revolut file names neither its account nor its owner, and a joint one looks like a personal one. The user picks the account at upload; if the balances do not continue those already saved for it, the preview warns that it may be the wrong one.
-- [ ] Current and Savings in one Revolut file are two accounts, each with its own balance.
+- [ ] Current and Savings in one Revolut file are one account. Savings are its pockets. Each of the two has its own balance, which is checked on its own.
+- [ ] A pocket gets its name from the rows that put money in. Money taken out does not say from which pocket, so it is shown as not named and the user can name it. Only the balance of all pockets together is exact.
+- [ ] A move to or from a pocket is shown once and is neither income nor spending.
+- [ ] The user can mark a pocket as shared. Money added by someone else is marked, without their name, and the user can correct it.
 - [ ] OTP gives the period and the filter above the table. If the filter holds more than the dates, the preview warns that rows may be missing.
 - [ ] An Excel file is read with a limit on its unpacked size, and formulas and links in it are ignored.
 - [ ] The preview shows each row as new, already saved, skipped, or needing a category.
@@ -193,9 +196,10 @@ Uploads stay under 1 MB, the current default of both nginx and Spring. A larger 
 ## Privacy
 
 - Administrators see no transactions, balances or categories; the admin API does not change.
-- **Stored:** dates, amounts, currencies, balances, categories, and the shop name of card payments.
+- **Stored:** dates, amounts, currencies, balances, categories, the shop name of card payments, and the names of pockets.
 - **Not stored:** names of people, account numbers, card numbers, and the message of a transfer. A transfer is shown as "Transfer" with its category. A keyed hash of the partner lets a corrected category and the recurring payments work without keeping the name. Its key is an environment variable, so it is not in the database or its backups.
 - If a row cannot be told apart as a card payment, it is treated as a transfer and its text is dropped.
+- Whether someone else added money to a pocket is stored, but not who.
 - Nothing from a statement is ever logged.
 - Tests use invented statements. The repository is public, so a real one must never be committed.
 - The database backups stay unencrypted. Decided on 2026-12-29, given that no personal data is taken from the statements.
@@ -221,6 +225,7 @@ Checked on 2026-12-30 with real exports, which stay outside the repository.
 | Fee | a row of its own | not included in the amount: balance = previous + amount − fee |
 | Card payments | type `VÁSÁRLÁS KÁRTYÁVAL`, shop in `Ellenoldali név`, card number in `Közlemény` | type `Card Payment`, shop in `Description` |
 | Transfers | names, account numbers and free text | name in `Description` |
+| Pockets | none | product `Savings`: `To pocket HUF <name> from HUF`, `Pocket Withdrawal`, `Transfer from <person>` for money others add, `Transfer from <person> & <person>` from a joint account, currency exchanges, card payments. The first two have an opposite `Current` row with the same start time |
 
 OTP is supported in HUF only. A file in another currency is refused with a reason.
 

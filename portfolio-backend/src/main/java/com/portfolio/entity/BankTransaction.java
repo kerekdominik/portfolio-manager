@@ -53,6 +53,20 @@ public class BankTransaction {
     @Column(length = 64)
     private String partnerHash;
 
+    /** It changes the balance of the pockets, which is kept apart from the rest of the account. */
+    @Column(nullable = false)
+    private boolean inPockets;
+    /** Null if it is not known which one, or if it has nothing to do with pockets. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pocket_id")
+    private Pocket pocket;
+    /** Someone else moved the money, in a shared pocket. */
+    @Column(nullable = false)
+    private boolean madeByOther;
+    /** The user said which pocket it is and who made it, so neither is worked out again. */
+    @Column(nullable = false)
+    private boolean confirmed;
+
     /** Recognises the row when it is uploaded again. */
     @Column(nullable = false, length = 64)
     private String fingerprint;

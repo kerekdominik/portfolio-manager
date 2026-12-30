@@ -12,7 +12,14 @@ _Avoid_: Account, profile
 A bank account or an investment account, when either is meant.
 
 **Bank account**:
-An account at OTP or Revolut, in exactly one currency. Revolut's Current and Savings are two bank accounts.
+An account at OTP or Revolut, in exactly one currency.
+
+**Pocket**:
+Money set aside inside a bank account, with a name. Revolut calls all pockets of an account together Savings and gives one balance for them.
+_Avoid_: Vault, savings account
+
+**Shared pocket**:
+A pocket that others put money into and take it out of as well. The rest of its bank account stays the user's own.
 
 **Joint account**:
 A bank account the user shares with someone else. It has its own view and is not part of any personal figure.

@@ -12,8 +12,8 @@ describe('BankAccountsComponent', () => {
   let page: HTMLElement;
   let open: jasmine.Spy;
 
-  const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false};
-  const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true};
+  const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 9100, inPockets: null, pockets: []};
+  const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: null, inPockets: null, pockets: []};
   const december = {id: 10, accountId: 1, importedAt: '2026-12-30T10:15:00Z', firstDay: '2026-12-01', lastDay: '2026-12-29', rowCount: 42};
   const november = {id: 9, accountId: 1, importedAt: '2026-12-01T10:15:00Z', firstDay: '2026-11-01', lastDay: '2026-11-30', rowCount: 1};
 
@@ -132,5 +132,38 @@ describe('BankAccountsComponent', () => {
     respond([everyday], []);
 
     expect(cards()).toHaveSize(1);
+  });
+
+  const withPockets = () => ({...everyday, inPockets: 1800, pockets: [{id: 5, name: 'Holiday', shared: false}]});
+
+  it('shows what is available and what is in pockets', () => {
+    respond([withPockets(), everyday, {...everyday, id: 3, available: 0}, ours], []);
+
+    expect(cards()[0]).toContain('Ft 10,900.00');
+    expect(cards()[0]).toContain('Available Ft 9,100.00');
+    expect(cards()[0]).toContain('In pockets Ft 1,800.00');
+    expect(cards()[0]).toContain('Holiday');
+    expect(cards()[1]).toContain('Ft 9,100.00');
+    expect(cards()[1]).not.toContain('ocket');
+    expect(cards()[2]).toContain('Ft 0.00');
+    expect(page.querySelectorAll('.total')).toHaveSize(3);
+  });
+
+  it('marks a pocket as shared, and takes it back when that fails', () => {
+    respond([withPockets()], []);
+    const shared = page.querySelector<HTMLInputElement>('.pocket input')!;
+
+    shared.click();
+    const request = http.expectOne({method: 'PUT', url: '/api/pockets/5'});
+    expect(request.request.body).toEqual({shared: true});
+    request.flush(null);
+    fixture.detectChanges();
+    expect(shared.checked).toBeTrue();
+
+    shared.click();
+    http.expectOne('/api/pockets/5').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+    expect(shared.checked).toBeTrue();
+    expect(page.querySelector('[role="alert"]')!.textContent).toContain('could not be changed');
   });
 });

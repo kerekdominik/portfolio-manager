@@ -1,23 +1,32 @@
 package com.portfolio.mapper;
 
 import com.portfolio.dto.statement.BankAccountDto;
+import com.portfolio.dto.statement.PocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Mapper(componentModel = "spring")
 public interface BankMapper {
-    BankAccountDto toDto(BankAccount account);
+    BankAccountDto toDto(BankAccount account, BigDecimal available, BigDecimal inPockets, List<Pocket> pockets);
+
+    PocketDto toDto(Pocket pocket);
 
     @Mapping(target = "accountId", source = "account.id")
     StatementImportDto toDto(StatementImport statementImport);
 
+    @Mapping(target = "id", source = "transaction.id")
     @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")
-    @Mapping(target = "currency", source = "account.currency")
-    @Mapping(target = "accountName", source = "account.name")
-    TransactionDto toDto(BankTransaction transaction);
+    @Mapping(target = "currency", source = "transaction.account.currency")
+    @Mapping(target = "accountName", source = "transaction.account.name")
+    @Mapping(target = "pocket", source = "transaction.pocket.name")
+    TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move);
 }

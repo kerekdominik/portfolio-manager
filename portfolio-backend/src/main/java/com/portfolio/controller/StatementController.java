@@ -2,15 +2,19 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
+import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
+import com.portfolio.dto.statement.SharedPocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.BankTransactionService;
+import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +24,8 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
@@ -38,6 +44,7 @@ public class StatementController {
 
     private final StatementService statements;
     private final BankTransactionService transactions;
+    private final PocketService pockets;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -48,7 +55,7 @@ public class StatementController {
     }
 
     @PostMapping(path = "/statements", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @Operation(summary = "Save a statement", description = "Needs an account for each part. Rows saved before are left out. "
+    @Operation(summary = "Save a statement", description = "Needs an account for the currency. Rows saved before are left out. "
             + "Balances that do not add up have to be confirmed.")
     public SavedStatementDto save(@RequestPart MultipartFile file, @RequestPart List<AccountChoiceDto> choices,
                                   @RequestParam(defaultValue = "false") boolean confirmed,
@@ -80,6 +87,21 @@ public class StatementController {
     @Operation(summary = "Delete a bank account with all its transactions")
     public void deleteAccount(@PathVariable long id, @AuthenticationPrincipal User user) {
         transactions.deleteAccount(user, id);
+    }
+
+    @PutMapping("/pockets/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say whether others use a pocket as well",
+            description = "The only shared pocket of an account gets the money added by others.")
+    public void share(@PathVariable long id, @Valid @RequestBody SharedPocketDto pocket, @AuthenticationPrincipal User user) {
+        pockets.share(user, id, pocket.shared());
+    }
+
+    @PutMapping("/transactions/{id}/pocket")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say which pocket a transaction belongs to and who made it")
+    public void correct(@PathVariable long id, @RequestBody PocketCorrectionDto correction, @AuthenticationPrincipal User user) {
+        pockets.correct(user, id, correction.name(), Boolean.TRUE.equals(correction.madeByOther()));
     }
 
     @GetMapping("/transactions")
