@@ -24,7 +24,7 @@ describe('holdings', () => {
   it('keeps two coins that share a symbol apart', () => {
     const other = lot({kind: 'crypto', key: 'bitcoin-clone', symbol: 'btc', name: 'Clone'});
 
-    expect(byAsset([bitcoin, other]).length).toBe(2);
+    expect(byAsset([bitcoin, other])).toHaveSize(2);
   });
 
   it('adds up value and gain', () => {

@@ -18,6 +18,10 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 
 Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
 
+`npm test -- --watch=false` runs the tests of both apps. In watch mode name the app: `npx ng test portfolio-frontend` or `npx ng test admin`.
+
+Add `--code-coverage` for a coverage report in `coverage/<app>/index.html`. CI does so, and SonarCloud reads the coverage from the `lcov.info` next to it.
+
 ## Running end-to-end tests
 
 Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.

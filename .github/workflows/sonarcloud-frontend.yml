@@ -39,7 +39,7 @@ jobs:
         working-directory: portfolio-frontend
 
       - name: Test
-        run: npm test -- --watch=false --browsers=ChromeHeadless
+        run: npm test -- --watch=false --browsers=ChromeHeadless --code-coverage
         working-directory: portfolio-frontend
 
       # Project key, organization, sources and exclusions live in portfolio-frontend/sonar-project.properties

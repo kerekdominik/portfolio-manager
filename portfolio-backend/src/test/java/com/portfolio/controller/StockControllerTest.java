@@ -95,7 +95,7 @@ class StockControllerTest {
     }
 
     @Test
-    void addStock_savesAssetWithCurrentPriceTodayAndGroup() throws Exception {
+    void addStock_savesAssetWithCurrentPriceTodayAndGroup() {
         Group group = new Group("Tech", user);
         givenListedStock("AAPL");
         givenCurrentPrice("AAPL", 190.0);
@@ -122,7 +122,7 @@ class StockControllerTest {
     }
 
     @Test
-    void addStock_keepsGivenPurchaseDateWithoutGroup() throws Exception {
+    void addStock_keepsGivenPurchaseDateWithoutGroup() {
         LocalDate purchaseDate = LocalDate.of(2025, 6, 1);
         givenListedStock("AAPL");
         givenCurrentPrice("AAPL", 190.0);
@@ -275,7 +275,7 @@ class StockControllerTest {
     }
 
     @Test
-    void addStock_ignoresAnotherUsersGroup() throws Exception {
+    void addStock_ignoresAnotherUsersGroup() {
         givenListedStock("AAPL");
         givenCurrentPrice("AAPL", 190.0);
         Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());

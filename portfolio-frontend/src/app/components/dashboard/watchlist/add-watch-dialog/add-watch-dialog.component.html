@@ -1,10 +1,10 @@
 <h1 mat-dialog-title>{{ 'addWatch.title' | t }}</h1>
 <mat-dialog-content>
-  <div class="types" role="group" [attr.aria-label]="'addWatch.kind' | t">
+  <fieldset class="types" [attr.aria-label]="'addWatch.kind' | t">
     <button mat-stroked-button type="button" [attr.aria-pressed]="type === 'CRYPTOCURRENCY'"
             (click)="field.value = ''; select('CRYPTOCURRENCY')">{{ 'common.crypto' | t }}</button>
     <button mat-stroked-button type="button" [attr.aria-pressed]="type === 'STOCK'" (click)="field.value = ''; select('STOCK')">{{ 'common.stock' | t }}</button>
-  </div>
+  </fieldset>
 
   <mat-form-field class="full-width">
     <mat-label>{{ 'addWatch.search' | t }}</mat-label>

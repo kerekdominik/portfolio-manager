@@ -1,7 +1,9 @@
 .types {
   display: flex;
   gap: 8px;
-  margin-bottom: 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
 }
 
 .types button[aria-pressed='true'] {

@@ -79,7 +79,7 @@ describe('PortfolioComponent', () => {
 
     expect(rows()[1].getAttribute('aria-expanded')).toBe('true');
     const purchases = Array.from(page.querySelectorAll('.purchase'), p => p.textContent!.replace(/\s+/g, ' '));
-    expect(purchases.length).toBe(2);
+    expect(purchases).toHaveSize(2);
     expect(purchases[0]).toContain('Mar 14, 2025');
     expect(purchases[0]).toContain('10 at $100.00');
   });
@@ -117,7 +117,7 @@ describe('PortfolioComponent', () => {
     http.expectOne({method: 'DELETE', url: '/api/stock/1'}).flush({});
     respond([moreApple], [bitcoin]);
 
-    expect(page.querySelectorAll('.purchase').length).toBe(1);
+    expect(page.querySelectorAll('.purchase')).toHaveSize(1);
   });
 
   it('says so when a deletion fails', () => {
@@ -143,7 +143,7 @@ describe('PortfolioComponent', () => {
     click('.error button');
     respond();
 
-    expect(names().length).toBe(2);
+    expect(names()).toHaveSize(2);
   });
 
   it('tells a new user how to begin', () => {

@@ -2,12 +2,12 @@
   <h1>{{ 'holdings.title' | t }}</h1>
 
   <div class="toolbar">
-    <div class="filters" role="group" [attr.aria-label]="'holdings.show' | t">
+    <fieldset class="filters" [attr.aria-label]="'holdings.show' | t">
       @for (option of filters; track option.value) {
         <button type="button" [class]="'filter-' + option.value" [attr.aria-pressed]="filter === option.value"
                 (click)="filter = option.value">{{ option.label | t }}</button>
       }
-    </div>
+    </fieldset>
     <button type="button" class="manage" [attr.aria-expanded]="showGroups" (click)="showGroups = !showGroups">
       {{ 'holdings.manageGroups' | t }}
     </button>

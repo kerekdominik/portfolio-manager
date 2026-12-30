@@ -67,7 +67,7 @@ describe('WatchlistComponent', () => {
     http.expectOne({method: 'DELETE', url: '/api/watchlist/1'}).flush(null);
     respond([apple]);
 
-    expect(rows().length).toBe(1);
+    expect(rows()).toHaveSize(1);
   });
 
   it('says so when removing fails', () => {
@@ -79,7 +79,7 @@ describe('WatchlistComponent', () => {
     fixture.detectChanges();
 
     expect(page.querySelector('[role="alert"]')!.textContent).toContain('Bitcoin could not be removed');
-    expect(rows().length).toBe(3);
+    expect(rows()).toHaveSize(3);
   });
 
   it('reloads after something was added', () => {
@@ -90,7 +90,7 @@ describe('WatchlistComponent', () => {
     click('.watch');
     respond([bitcoin]);
 
-    expect(rows().length).toBe(1);
+    expect(rows()).toHaveSize(1);
   });
 
   it('offers a retry when loading fails', () => {
@@ -101,6 +101,6 @@ describe('WatchlistComponent', () => {
     click('.retry');
     respond([bitcoin]);
 
-    expect(rows().length).toBe(1);
+    expect(rows()).toHaveSize(1);
   });
 });
