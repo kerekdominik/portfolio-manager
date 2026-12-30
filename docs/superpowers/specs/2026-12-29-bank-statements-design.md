@@ -2,7 +2,7 @@
 
 Terms are defined in [GLOSSARY.md](../../../GLOSSARY.md).
 
-Screens: https://claude.ai/artifact/MoterYdzM33MC9YNZV55A9 (Overview, Payments of a category, Upload and review, Recurring and habits, Overview on a phone). Figures there are invented.
+Screens, drawn on a private canvas: Overview, Payments of a category, Upload and review for Revolut and for OTP, Recurring and habits, Joint account, Net worth special cases, Overview on a phone.
 
 ## Problem
 
@@ -222,7 +222,7 @@ Checked on 2026-12-30 with real exports, which stay outside the repository.
 | Card payments | type `VÁSÁRLÁS KÁRTYÁVAL`, shop in `Ellenoldali név`, card number in `Közlemény` | type `Card Payment`, shop in `Description` |
 | Transfers | names, account numbers and free text | name in `Description` |
 
-Only HUF was seen from OTP. Its accounts in other currencies need another look before they are supported.
+OTP is supported in HUF only. A file in another currency is refused with a reason.
 
 ## Delivery
 
