@@ -6,9 +6,19 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * @param day  the day it was completed
- * @param shop null for anything but a card payment
+ * @param day         the day it was completed
+ * @param shop        null for anything but a card payment
+ * @param inPockets   whether it changed the balance of the pockets only
+ * @param move        null if no money was moved to, from or between the user's pockets
+ * @param pocket      the name of the pocket, null if it is not known or there is none
+ * @param madeByOther whether someone else moved the money, in a shared pocket
  */
 public record TransactionDto(Long id, LocalDate day, TransactionKind kind, String shop, BigDecimal amount, BigDecimal fee,
-                             String currency, String accountName) {
+                             String currency, String accountName, boolean inPockets, Move move, String pocket,
+                             boolean madeByOther) {
+
+    /** Neither income nor spending. */
+    public enum Move {
+        TO_POCKET, FROM_POCKET, BETWEEN_POCKETS
+    }
 }

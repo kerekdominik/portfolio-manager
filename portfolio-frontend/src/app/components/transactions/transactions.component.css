@@ -114,6 +114,7 @@ button:disabled {
 
 .transaction {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
   padding: 12px 0;
@@ -142,4 +143,29 @@ small {
 
 .more {
   margin-top: 12px;
+}
+
+.check {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+}
+
+.correction {
+  flex-basis: 100%;
+}
+
+.correction .links {
+  margin-top: 12px;
+}
+
+/* On a phone the button goes below instead of squeezing the text */
+.transaction .who {
+  min-width: 9em;
 }

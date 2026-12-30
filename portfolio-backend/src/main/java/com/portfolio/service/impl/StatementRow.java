@@ -16,6 +16,13 @@ record StatementRow(TransactionKind kind, String product, LocalDateTime startedA
                     String description, BigDecimal amount, BigDecimal fee, String currency, boolean completed,
                     BigDecimal balance) {
 
+    private static final String CURRENT = "Current";
+
+    /** Everything but Current is kept in pockets, which Revolut calls Savings in a statement. */
+    boolean inPockets() {
+        return !CURRENT.equalsIgnoreCase(product);
+    }
+
     /** Without the content, so that it cannot get into a log. */
     @Override
     public String toString() {

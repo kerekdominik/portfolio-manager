@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
@@ -14,6 +15,7 @@ import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.StockRepository;
 import com.portfolio.repository.UserRepository;
@@ -61,6 +63,8 @@ class AdminApiTest {
     private StockRepository stockRepository;
     @Autowired
     private BankAccountRepository bankAccounts;
+    @Autowired
+    private PocketRepository pockets;
     @Autowired
     private StatementImportRepository imports;
     @Autowired
@@ -123,6 +127,7 @@ class AdminApiTest {
         transaction.setCompletedAt(time);
         transaction.setAmount(BigDecimal.TEN);
         transaction.setFee(BigDecimal.ZERO);
+        transaction.setPocket(pockets.save(new Pocket(bankAccount, "Holiday")));
         return transactions.save(transaction);
     }
 
@@ -221,6 +226,7 @@ class AdminApiTest {
         assertEquals(List.of(transactionOfSomeoneElse.getId()),
                 transactions.findAll().stream().map(BankTransaction::getId).toList());
         assertEquals(1, bankAccounts.count());
+        assertEquals(1, pockets.count());
         assertEquals(1, imports.count());
         assertEquals(404, send("DELETE", "/api/admin/users/" + user.id(), "", admin.token()).statusCode());
     }

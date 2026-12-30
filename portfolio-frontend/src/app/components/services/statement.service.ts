@@ -8,6 +8,19 @@ export interface BankAccount {
   currency: string;
   name: string;
   joint: boolean;
+  /** the last balance outside the pockets, null if nothing is saved */
+  available: number | null;
+  /** the last balance of all pockets together, null if there are none */
+  inPockets: number | null;
+  pockets: Pocket[];
+}
+
+/** Money set aside inside an account. */
+export interface Pocket {
+  id: number;
+  name: string;
+  /** others put money in and take it out as well */
+  shared: boolean;
 }
 
 /** Amounts are in the currency of the account, not in the main currency. */
@@ -21,6 +34,13 @@ export interface Transaction {
   fee: number;
   currency: string;
   accountName: string;
+  /** it changed the balance of the pockets only */
+  inPockets: boolean;
+  /** null if no money was moved to, from or between the user's pockets */
+  move: 'TO_POCKET' | 'FROM_POCKET' | 'BETWEEN_POCKETS' | null;
+  /** null if the pocket is not known or there is none */
+  pocket: string | null;
+  madeByOther: boolean;
 }
 
 export interface TransactionPage {
@@ -36,12 +56,17 @@ export interface StatementRow {
   status: 'NEW' | 'SAVED' | 'SKIPPED';
 }
 
-/** The rows of one account; a statement can hold more than one, such as Current and Savings. */
+/** The rows of one account, which has one currency. */
 export interface StatementSection {
-  product: string;
   currency: string;
   /** the account the rows were compared with, null if none was chosen or recognised */
   accountId: number | null;
+  parts: StatementPart[];
+}
+
+/** Rows with a balance of their own: Current, or Savings for the pockets. */
+export interface StatementPart {
+  product: string;
   /** the index of the first row whose balance does not follow from the row before, null if all do */
   brokenRow: number | null;
   /** false if the balances do not fit to those saved for the account */
@@ -62,7 +87,6 @@ export interface StatementImport {
 
 /** Either an existing account or the name of a new one. */
 export interface AccountChoice {
-  product: string;
   currency: string;
   accountId?: number;
   newName?: string;
@@ -115,6 +139,15 @@ export class StatementService {
 
   undo(importId: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/statements/${importId}`);
+  }
+
+  share(pocketId: number, shared: boolean): Observable<void> {
+    return this.http.put<void>(`${this.url}/pockets/${pocketId}`, {shared});
+  }
+
+  /** @param name the pocket the transaction belongs to, null if it is not known */
+  correct(transactionId: number, name: string | null, madeByOther: boolean): Observable<void> {
+    return this.http.put<void>(`${this.url}/transactions/${transactionId}/pocket`, {name, madeByOther});
   }
 
   /** Deletes its transactions as well. */

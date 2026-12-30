@@ -7,16 +7,16 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { filter, forkJoin, Observable } from 'rxjs';
 import { ConfirmDialogComponent } from '../../../shared/components/confirm-dialog/confirm-dialog.component';
-import { day, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
+import { AmountPipe, day, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { Key, t } from '../../../core/i18n/i18n';
-import { BankAccount, StatementImport, StatementService } from '../../services/statement.service';
+import { BankAccount, Pocket, StatementImport, StatementService } from '../../services/statement.service';
 import { reason } from '../../services/reason';
 
 /** The bank accounts with what was uploaded to them, to take back an import or a whole account. */
 @Component({
   selector: 'app-bank-accounts',
   standalone: true,
-  imports: [DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
   templateUrl: './bank-accounts.component.html',
   styleUrls: ['../transactions.component.css', './bank-accounts.component.css']
 })
@@ -59,6 +59,28 @@ export class BankAccountsComponent implements OnInit {
   delete(account: BankAccount): void {
     this.confirm(t('accounts.confirmDelete', {name: account.name}), 'common.delete',
       this.statements.deleteAccount(account.id), 'accounts.deleteFailed');
+  }
+
+  /** null if nothing is saved */
+  total({available, inPockets}: BankAccount): number | null {
+    return available === null && inPockets === null ? null : (available ?? 0) + (inPockets ?? 0);
+  }
+
+  share(pocket: Pocket, checkbox: HTMLInputElement): void {
+    const shared = checkbox.checked;
+    this.errorMessage = '';
+    this.busy = true;
+    this.statements.share(pocket.id, shared).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        pocket.shared = shared;
+        this.busy = false;
+      },
+      error: err => {
+        checkbox.checked = pocket.shared;
+        this.busy = false;
+        this.errorMessage = reason(err, t('accounts.shareFailed'));
+      }
+    });
   }
 
   private confirm(message: string, action: Key, request: Observable<void>, failure: Key): void {

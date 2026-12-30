@@ -30,6 +30,31 @@
             <h2>{{ entry.account.name }} ({{ entry.account.currency }}@if (entry.account.joint) {, {{ 'transactions.joint' | t }}})</h2>
             <button type="button" class="delete" [disabled]="busy" (click)="delete(entry.account)">{{ 'accounts.delete' | t }}</button>
           </div>
+          @let sum = total(entry.account);
+          @if (sum !== null) {
+            <p class="total"><b>{{ sum | amount:entry.account.currency }}</b></p>
+          }
+          @if (entry.account.inPockets !== null) {
+            <p class="hint split">
+              {{ 'accounts.available' | t:{amount: (entry.account.available ?? 0 | amount:entry.account.currency)} }} ·
+              {{ 'accounts.inPockets' | t:{amount: (entry.account.inPockets | amount:entry.account.currency)} }}
+            </p>
+          }
+          @if (entry.account.pockets.length) {
+            <h3>{{ 'accounts.pockets' | t }}</h3>
+            <p class="hint">{{ 'accounts.pocketsHint' | t }}</p>
+            @for (pocket of entry.account.pockets; track pocket.id) {
+              <div class="import pocket">
+                <span class="who">{{ pocket.name }}</span>
+                <label class="check">
+                  <input #shared type="checkbox" [checked]="pocket.shared" [disabled]="busy" (change)="share(pocket, shared)"
+                         [attr.aria-label]="'accounts.sharedPocket' | t:{name: pocket.name}">
+                  {{ 'accounts.shared' | t }}
+                </label>
+              </div>
+            }
+            <h3>{{ 'accounts.imports' | t }}</h3>
+          }
           @for (import of entry.imports; track import.id) {
             <div class="import">
               <span class="who">

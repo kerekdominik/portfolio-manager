@@ -42,6 +42,14 @@
             <span class="who">
               <b>{{ label(transaction) }}</b>
               <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+              @if (transaction.inPockets || transaction.move) {
+                <small class="pocket">
+                  {{ transaction.pocket ? ('transactions.inPocket' | t:{name: transaction.pocket}) : ('transactions.unnamedPocket' | t) }}
+                </small>
+              }
+              @if (transaction.madeByOther) {
+                <small class="other">{{ 'transactions.madeByOther' | t }}</small>
+              }
             </span>
             <span class="numbers">
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
@@ -49,6 +57,36 @@
                 <small>{{ 'transactions.fee' | t:{amount: (transaction.fee | amount:transaction.currency)} }}</small>
               }
             </span>
+            @if ((transaction.inPockets || transaction.move) && edited !== transaction.id) {
+              <button type="button" class="edit" [disabled]="correcting" (click)="edit(transaction)"
+                      [attr.aria-label]="'transactions.editPocketOf' | t:{day: (transaction.day | day)}">{{ 'transactions.editPocket' | t }}</button>
+            }
+            @if (edited === transaction.id) {
+              <form class="correction" (submit)="$event.preventDefault(); correct(transaction, pocket.value)">
+                <label class="field">{{ 'transactions.pocketName' | t }}
+                  <input #pocket class="pocket-name" type="text" maxlength="100" list="pocket-names" [value]="transaction.pocket ?? ''" [disabled]="correcting">
+                </label>
+                <datalist id="pocket-names">
+                  @for (name of pocketNames(transaction); track name) {
+                    <option [value]="name"></option>
+                  }
+                </datalist>
+                <p class="hint">{{ 'transactions.pocketHint' | t }}</p>
+                @if (!transaction.move) {
+                  <label class="check">
+                    <input #other class="made-by-other" type="checkbox" [checked]="madeByOther" [disabled]="correcting" (change)="madeByOther = other.checked">
+                    {{ 'transactions.madeByOther' | t }}
+                  </label>
+                }
+                @if (correctionError) {
+                  <p class="failure" role="alert">{{ correctionError }}</p>
+                }
+                <span class="links">
+                  <button type="submit" class="primary" [disabled]="correcting">{{ 'common.save' | t }}</button>
+                  <button type="button" [disabled]="correcting" (click)="edited = null">{{ 'common.cancel' | t }}</button>
+                </span>
+              </form>
+            }
           </li>
         }
       </ul>

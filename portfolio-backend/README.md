@@ -32,7 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
-- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. The balances in the file are checked, an import can be undone, and a bank account deleted with its transactions. Names of people are never saved.
+- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Pockets are shown inside their account: moves to and from them, which ones are shared, and what someone else put in. The balances in the file are checked, an import can be undone, and a bank account deleted with its transactions. Names of people are never saved.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
@@ -206,13 +206,15 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Watchlist** | `GET /api/watchlist` | Followed assets with price, price date and year-to-date change |
 | | `POST /api/watchlist` | Follow one: `{"type": "STOCK" or "CRYPTOCURRENCY", "externalId": symbol or CoinGecko id}`; 409 if already followed |
 | | `DELETE /api/watchlist/{id}` | Stop following |
-| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. Multipart: `file` and optionally `choices`, a JSON list with an account for each part of the file |
-| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"product": "Current", "currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up |
+| **Bank statements** | `POST /api/statements/preview` | What is in a Revolut CSV, with each row as new, already saved or skipped, the first row whose balance does not follow from the one before (`brokenRow`), and whether the balances continue those of the account (`continues`). Saves nothing. The rows are grouped by currency, then by `Current` and `Savings` (the pockets), which have a balance each. Multipart: `file` and optionally `choices`, a JSON list with the account for the currency |
+| | `POST /api/statements` | Save it: the same `file` and `choices`, `[{"currency": "HUF", "accountId": 1}]` or `"newName"` and `"joint"` instead of `accountId`. `confirmed=true` if the balances do not add up |
 | | `GET /api/statements` | Your imports: account, time, period and number of rows |
 | | `DELETE /api/statements/{id}` | Undo an import: removes exactly the rows it added |
-| | `GET /api/bank-accounts` | Your bank accounts |
+| | `GET /api/bank-accounts` | Your bank accounts with the last balance outside the pockets (`available`), of all pockets together (`inPockets`), and the pockets |
 | | `DELETE /api/bank-accounts/{id}` | Delete one with all its transactions |
-| | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time |
+| | `PUT /api/pockets/{id}` | `{"shared": true}` if others use the pocket too. The only shared pocket of an account gets the money added by others |
+| | `GET /api/transactions?account=&page=` | Your saved transactions, newest first, 100 at a time. A move to or from a pocket is listed once, with `move` |
+| | `PUT /api/transactions/{id}/pocket` | `{"name": "Holiday", "madeByOther": false}`: which pocket it belongs to, by a new or existing name or `null`, and whether someone else made it |
 | **Dashboard** | `GET /api/dashboard/pnl-summary` | Total PnL summary |
 | | `GET /api/dashboard/portfolio-composition` | Share of each asset type |
 | | `GET /api/dashboard/group-pnl` | PnL per group |
@@ -301,6 +303,8 @@ erDiagram
     USER ||--o{ BANK_ACCOUNT : has
     BANK_ACCOUNT ||--o{ STATEMENT_IMPORT : "filled by"
     STATEMENT_IMPORT ||--o{ BANK_TRANSACTION : adds
+    BANK_ACCOUNT ||--o{ POCKET : "sets aside in"
+    POCKET |o--o{ BANK_TRANSACTION : "known for"
     PORTFOLIO_ASSET {
         double quantity
         date purchaseDate
@@ -313,6 +317,7 @@ erDiagram
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
 - `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
 - `BankAccount` is an account of a user at a bank, in one currency, personal or joint. `StatementImport` is one upload into it: when, which days and how many rows, not the file.
+- `Pocket` is money set aside inside a `BankAccount`. A statement names it only when money is put in (`PocketText`), so `BankTransaction.pocket` is empty for money taken out until the user names it. A move to or from a pocket has two rows with opposite amounts that started at the same time; only the one outside the pockets is listed.
 - `BankTransaction` is a completed row of a bank statement. Names of people, account numbers and transfer messages are not saved: a card payment keeps its shop, a transfer a keyed hash of the partner (`StatementHasher`). A second keyed hash, unique per account, recognises a row that is uploaded again, also when it is saved to another account by mistake.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.

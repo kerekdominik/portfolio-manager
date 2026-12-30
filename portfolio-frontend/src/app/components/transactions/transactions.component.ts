@@ -3,10 +3,15 @@ import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
-import { forkJoin, Subscription } from 'rxjs';
+import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { t } from '../../core/i18n/i18n';
+import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
+import { reason } from '../services/reason';
+
+const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
+  TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
+};
 
 @Component({
   selector: 'app-transactions',
@@ -24,6 +29,12 @@ export class TransactionsComponent implements OnInit {
   more = false;
   loadingMore = false;
   moreFailed = false;
+
+  /** the id of the transaction whose pocket is being changed */
+  edited: number | null = null;
+  madeByOther = false;
+  correcting = false;
+  correctionError = '';
 
   private page = 0;
   private request?: Subscription;
@@ -73,7 +84,45 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
+  /** the names to pick from; those of accounts with the same name are not told apart */
+  pocketNames(transaction: Transaction): string[] {
+    return this.accounts.filter(({name, currency}) => name === transaction.accountName && currency === transaction.currency)
+      .flatMap(({pockets}) => pockets.map(({name}) => name));
+  }
+
+  edit(transaction: Transaction): void {
+    this.edited = transaction.id;
+    this.madeByOther = transaction.madeByOther;
+    this.correctionError = '';
+  }
+
+  correct(transaction: Transaction, typed: string): void {
+    const name = typed.replace(/\s+/g, ' ').trim() || null;
+    this.correcting = true;
+    this.correctionError = '';
+    this.statements.correct(transaction.id, name, this.madeByOther).pipe(
+      // the list of pockets can have changed with it
+      switchMap(() => this.statements.accounts().pipe(catchError(() => of(this.accounts)))),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: accounts => {
+        const corrected = {...transaction, pocket: name, madeByOther: this.madeByOther};
+        this.transactions = this.transactions.map(listed => listed.id === transaction.id ? corrected : listed);
+        this.accounts = accounts;
+        this.correcting = false;
+        this.edited = null;
+      },
+      error: err => {
+        this.correcting = false;
+        this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
+  }
+
   label(transaction: Transaction): string {
+    if (transaction.move) {
+      return t(MOVES[transaction.move]);
+    }
     switch (transaction.kind) {
       case 'CARD':
         return transaction.shop || t('transactions.card');
@@ -88,6 +137,7 @@ export class TransactionsComponent implements OnInit {
   private start(): void {
     this.request?.unsubscribe();
     this.state = 'loading';
+    this.edited = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }

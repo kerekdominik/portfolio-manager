@@ -33,69 +33,74 @@
         <p class="card failure" role="alert">{{ errorMessage }}</p>
       }
 
-      @for (part of parts; track part.product + part.currency) {
+      @for (section of sections; track section.currency) {
         <section class="card">
-          <h2>{{ productName(part) }} · {{ part.currency }}</h2>
+          <h2>{{ section.currency }}</h2>
           <div class="target">
             <label class="field">{{ 'upload.account' | t }}
-              <select #account [disabled]="saving" (change)="choose(part, account.value)">
-                <option value="" disabled [selected]="part.choice === ''">{{ 'upload.choose' | t }}</option>
-                @for (option of accountsFor(part); track option.id) {
-                  <option [value]="option.id" [selected]="part.choice === '' + option.id">{{ option.name }}</option>
+              <select #account [disabled]="saving" (change)="choose(section, account.value)">
+                <option value="" disabled [selected]="section.choice === ''">{{ 'upload.choose' | t }}</option>
+                @for (option of accountsFor(section); track option.id) {
+                  <option [value]="option.id" [selected]="section.choice === '' + option.id">{{ option.name }}</option>
                 }
-                <option value="new" [selected]="part.choice === 'new'">{{ 'upload.newAccount' | t }}</option>
+                <option value="new" [selected]="section.choice === 'new'">{{ 'upload.newAccount' | t }}</option>
               </select>
             </label>
-            @if (part.choice === 'new') {
+            @if (section.choice === 'new') {
               <label class="field">{{ 'upload.name' | t }}
-                <input #name class="name" type="text" maxlength="100" [disabled]="saving" [value]="part.newName" (input)="part.newName = name.value">
+                <input #name class="name" type="text" maxlength="100" [disabled]="saving" [value]="section.newName" (input)="section.newName = name.value">
               </label>
               <label class="check">
-                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="part.joint" (change)="part.joint = joint.checked">
+                <input #joint class="joint" type="checkbox" [disabled]="saving" [checked]="section.joint" (change)="section.joint = joint.checked">
                 {{ 'upload.joint' | t }}
               </label>
             }
           </div>
 
-          @let counted = counts(part);
-          <p>{{ 'upload.counts' | t:counted }}</p>
-          @if (counted.skipped) {
-            <p class="hint">{{ 'upload.skippedHint' | t }}</p>
-          }
-          @if (part.brokenRow !== null) {
-            @let row = part.rows[part.brokenRow];
-            <p class="failure broken">{{ 'upload.broken' | t:{date: (row.day | day), text: row.text} }}</p>
-          }
-          @if (!part.continues) {
-            <p class="failure wrong-account">{{ 'upload.wrongAccount' | t:{name: accountName(part)} }}</p>
-          }
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">{{ 'upload.date' | t }}</th>
-                <th scope="col">{{ 'upload.text' | t }}</th>
-                <th scope="col" class="numbers">{{ 'upload.amount' | t }}</th>
-                <th scope="col">{{ 'upload.status' | t }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of rowsOf(part); track $index) {
-                <tr [class.unsaved]="row.status !== 'NEW'" [class.broken-row]="$index === part.brokenRow">
-                  <td class="date">{{ row.day | day }}</td>
-                  <td class="text">{{ row.text }}</td>
-                  <td class="numbers">
-                    {{ row.amount | amount:part.currency }}
-                    @if (row.fee) {
-                      <small>{{ 'transactions.fee' | t:{amount: (row.fee | amount:part.currency)} }}</small>
-                    }
-                  </td>
-                  <td class="row-status">{{ statusLabels[row.status] | t }}</td>
+          @for (part of section.parts; track part.product) {
+            @if (section.parts.length > 1) {
+              <h3>{{ productName(part) }}</h3>
+            }
+            @let counted = counts(part);
+            <p>{{ 'upload.counts' | t:counted }}</p>
+            @if (counted.skipped) {
+              <p class="hint">{{ 'upload.skippedHint' | t }}</p>
+            }
+            @if (part.brokenRow !== null) {
+              @let row = part.rows[part.brokenRow];
+              <p class="failure broken">{{ 'upload.broken' | t:{date: (row.day | day), text: row.text} }}</p>
+            }
+            @if (!part.continues) {
+              <p class="failure wrong-account">{{ 'upload.wrongAccount' | t:{name: accountName(section)} }}</p>
+            }
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{{ 'upload.date' | t }}</th>
+                  <th scope="col">{{ 'upload.text' | t }}</th>
+                  <th scope="col" class="numbers">{{ 'upload.amount' | t }}</th>
+                  <th scope="col">{{ 'upload.status' | t }}</th>
                 </tr>
-              }
-            </tbody>
-          </table>
-          @if (rowsOf(part).length < part.rows.length) {
-            <button type="button" class="all" (click)="part.showAll = true">{{ 'upload.showAll' | t:{count: part.rows.length} }}</button>
+              </thead>
+              <tbody>
+                @for (row of rowsOf(section, part); track $index) {
+                  <tr [class.unsaved]="row.status !== 'NEW'" [class.broken-row]="$index === part.brokenRow">
+                    <td class="date">{{ row.day | day }}</td>
+                    <td class="text">{{ row.text }}</td>
+                    <td class="numbers">
+                      {{ row.amount | amount:section.currency }}
+                      @if (row.fee) {
+                        <small>{{ 'transactions.fee' | t:{amount: (row.fee | amount:section.currency)} }}</small>
+                      }
+                    </td>
+                    <td class="row-status">{{ statusLabels[row.status] | t }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            @if (rowsOf(section, part).length < part.rows.length) {
+              <button type="button" class="all" (click)="shownInFull.add(section.currency + part.product)">{{ 'upload.showAll' | t:{count: part.rows.length} }}</button>
+            }
           }
         </section>
       }
@@ -103,11 +108,9 @@
       @if (busy) {
         <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'upload.working' | t"></mat-spinner></div>
       }
-      @if (parts.length) {
+      @if (sections.length) {
         <div class="actions">
-          @if (sameAccountTwice) {
-            <p class="failure">{{ 'upload.sameAccount' | t }}</p>
-          } @else if (!hasNew) {
+          @if (!hasNew) {
             <p>{{ 'upload.nothingNew' | t }}</p>
           } @else if (missing) {
             <p>{{ missing | t }}</p>
