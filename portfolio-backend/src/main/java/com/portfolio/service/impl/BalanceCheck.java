@@ -50,21 +50,30 @@ final class BalanceCheck {
     }
 
     /**
-     * Whether the rows fit to what is saved. One end is enough, because rows can be missing at the other.
+     * Whether the rows fit to what is saved. One end is enough, because rows can be missing at the other. Several
+     * neighbours are given, because the last one to be completed need not be the one with the last balance.
      *
-     * @param before the last saved transaction before the rows, null if there is none
-     * @param after  the first saved transaction after the rows, null if there is none
+     * @param before the last saved transactions before the rows
+     * @param after  the first saved transactions after the rows
      */
-    boolean continues(BankTransaction before, BankTransaction after) {
-        boolean canCompareBefore = before != null && before.getBalanceAfter() != null
-                && first() != null && first().balance() != null;
-        boolean canCompareAfter = after != null && after.getBalanceAfter() != null
-                && last() != null && last().balance() != null;
-        if (!canCompareBefore && !canCompareAfter) {
+    boolean continues(List<BankTransaction> before, List<BankTransaction> after) {
+        List<BankTransaction> comparableBefore = withBalance(before, first());
+        List<BankTransaction> comparableAfter = withBalance(after, last());
+        if (comparableBefore.isEmpty() && comparableAfter.isEmpty()) {
             return true;
         }
-        return canCompareBefore && follows(before.getBalanceAfter(), first().amount(), first().fee(), first().balance())
-                || canCompareAfter && follows(last().balance(), after.getAmount(), after.getFee(), after.getBalanceAfter());
+        return comparableBefore.stream().anyMatch(saved ->
+                follows(saved.getBalanceAfter(), first().amount(), first().fee(), first().balance()))
+                || comparableAfter.stream().anyMatch(saved ->
+                follows(last().balance(), saved.getAmount(), saved.getFee(), saved.getBalanceAfter()));
+    }
+
+    /** Nothing can be compared if the row at this end has no balance itself. */
+    private static List<BankTransaction> withBalance(List<BankTransaction> neighbours, StatementRow end) {
+        if (end == null || end.balance() == null) {
+            return List.of();
+        }
+        return neighbours.stream().filter(saved -> saved.getBalanceAfter() != null).toList();
     }
 
     private static List<StatementRow> breaks(List<StatementRow> rows) {

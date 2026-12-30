@@ -32,7 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
-- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Names of people are never saved.
+- Upload Revolut statements: preview every row, save it to a personal or joint account, and see the transactions in a list. The balances in the file are checked, an import can be undone, and a bank account deleted with its transactions. Names of people are never saved.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).

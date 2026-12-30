@@ -19,6 +19,8 @@ const ROWS_AT_FIRST = 200;
 interface Part extends StatementSection {
   /** the id of an account, 'new', or empty while nothing is chosen */
   choice: string;
+  /** the choice that the rows were last compared with */
+  compared: string;
   newName: string;
   joint: boolean;
   showAll: boolean;
@@ -91,7 +93,7 @@ export class UploadComponent implements OnInit {
   choose(part: Part, choice: string): void {
     part.choice = choice;
     if (this.file) {
-      this.compare(this.file, part);
+      this.compare(this.file);
     }
   }
 
@@ -159,8 +161,7 @@ export class UploadComponent implements OnInit {
       && this.parts.every(part => part.choice === 'new' ? part.newName.trim() : part.choice);
   }
 
-  /** @param changed the part whose account was just chosen */
-  private compare(file: File, changed?: Part): void {
+  private compare(file: File): void {
     this.request?.unsubscribe();
     this.busy = true;
     this.errorMessage = '';
@@ -170,10 +171,7 @@ export class UploadComponent implements OnInit {
         this.parts = sections.map(section => this.toPart(section));
       },
       error: err => {
-        if (changed) {
-          // the rows were not compared with this account
-          changed.choice = '';
-        }
+        this.forgetUncompared();
         this.fail(err, 'upload.readFailed');
       }
     });
@@ -181,10 +179,18 @@ export class UploadComponent implements OnInit {
 
   private toPart(section: StatementSection): Part {
     const before = this.parts.find(part => part.product === section.product && part.currency === section.currency);
-    return {
-      newName: '', joint: false, showAll: false, ...before, ...section,
-      choice: before?.choice || String(section.accountId ?? '')
-    };
+    const choice = before?.choice || String(section.accountId ?? '');
+    return {newName: '', joint: false, showAll: false, ...before, ...section, choice, compared: choice};
+  }
+
+  /** After a refusal: a request that was replaced by a later one can have left more than one of these. */
+  private forgetUncompared(): void {
+    for (const part of this.parts.filter(({choice, compared}) => choice !== compared)) {
+      part.choice = '';
+      part.compared = '';
+      part.accountId = null;
+      part.continues = true;
+    }
   }
 
   private choices(): AccountChoice[] {

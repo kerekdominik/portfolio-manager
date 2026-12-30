@@ -126,10 +126,10 @@ public class StatementService {
             return true;
         }
         return check.continues(
-                transactions.findFirstByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
-                        account, check.first().completedAt()).orElse(null),
-                transactions.findFirstByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
-                        account, check.last().completedAt()).orElse(null));
+                transactions.findFirst10ByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
+                        account, check.first().completedAt()),
+                transactions.findFirst10ByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
+                        account, check.last().completedAt()));
     }
 
     private Map<Section, List<MarkedRow>> read(User user, byte[] file) {

@@ -13,7 +13,6 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 public interface BankTransactionRepository extends JpaRepository<BankTransaction, Long> {
@@ -23,12 +22,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t.fingerprint from BankTransaction t where t.account = :account")
     Set<String> findFingerprints(BankAccount account);
 
-    /** The last one before or at that time. */
-    Optional<BankTransaction> findFirstByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
+    /** The last ones before or at that time. */
+    List<BankTransaction> findFirst10ByAccountAndCompletedAtLessThanEqualOrderByCompletedAtDescIdDesc(
             BankAccount account, LocalDateTime time);
 
-    /** The first one after or at that time. */
-    Optional<BankTransaction> findFirstByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
+    /** The first ones after or at that time. */
+    List<BankTransaction> findFirst10ByAccountAndCompletedAtGreaterThanEqualOrderByCompletedAtAscIdAsc(
             BankAccount account, LocalDateTime time);
 
     @Modifying

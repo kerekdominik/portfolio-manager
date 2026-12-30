@@ -259,6 +259,21 @@ describe('UploadComponent', () => {
     expect(save().disabled).toBeTrue();
   });
 
+  it('forgets everything about a refused choice, also when it was made for another part', () => {
+    choose();
+    preview({...current(1, row('Bean Cafe')), continues: false}, savings);
+
+    pick('new', 0);
+    pick('1', 1);
+    const [cancelled, refused] = http.match('/api/statements/preview');
+    expect(cancelled.cancelled).toBeTrue();
+    refused.flush({error: 'Already saved to another account'}, {status: 400, statusText: 'Bad Request'});
+    fixture.detectChanges();
+
+    expect(Array.from(page.querySelectorAll('select'), select => select.value)).toEqual(['', '']);
+    expect(page.querySelector('.wrong-account')).toBeNull();
+  });
+
   it('warns that it may be the wrong account, without forbidding it', () => {
     choose();
     preview({...current(1, row('Bean Cafe')), continues: false});

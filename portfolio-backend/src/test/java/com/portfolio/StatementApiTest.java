@@ -412,6 +412,16 @@ class StatementApiTest {
     }
 
     @Test
+    void continuesAnAccountWhoseRowsWereNotCompletedInTheOrderOfTheBalances() throws Exception {
+        String token = signUp();
+        String completedFirst = RENT.replace("2026-12-03 09:00:05", "2026-12-01 09:00:05");
+        save(HEADER + COFFEE + completedFirst, NEW_CURRENT, token);
+
+        String next = COFFEE.replace("2026-12-0", "2026-12-1").replace("9100.00", "3175.00");
+        assertTrue(preview(HEADER + next, into(onlyAccount(token)), token).get(0).path("continues").asBoolean());
+    }
+
+    @Test
     void undoingAnImportRemovesExactlyItsRows() throws Exception {
         String token = signUp();
         save(HEADER + COFFEE, NEW_CURRENT, token);

@@ -61,20 +61,22 @@ class BalanceCheckTest {
         BalanceCheck check = new BalanceCheck(List.of(pending()));
 
         assertNull(check.brokenAt());
-        assertTrue(check.continues(saved("1", "0", "1"), null));
+        assertTrue(check.continues(List.of(saved("1", "0", "1")), List.of()));
     }
 
     @Test
     void continuesTheSavedRowBeforeOrAfter() {
         BalanceCheck check = new BalanceCheck(List.of(row(1, "-10", "1", "89"), row(2, "-9", "0", "80")));
 
-        assertTrue(check.continues(null, null));
-        assertTrue(check.continues(saved("5", "0", "100.0000"), null));
-        assertFalse(check.continues(saved("5", "0", "90"), null));
-        assertTrue(check.continues(null, saved("-20", "2", "58")));
-        assertFalse(check.continues(null, saved("-20", "0", "58")));
+        assertTrue(check.continues(List.of(), List.of()));
+        assertTrue(check.continues(List.of(saved("5", "0", "100.0000")), List.of()));
+        assertFalse(check.continues(List.of(saved("5", "0", "90")), List.of()));
+        assertTrue(check.continues(List.of(), List.of(saved("-20", "2", "58"))));
+        assertFalse(check.continues(List.of(), List.of(saved("-20", "0", "58"))));
         // fills only one end of a gap
-        assertTrue(check.continues(saved("5", "0", "100"), saved("-20", "0", "58")));
-        assertTrue(check.continues(saved("5", "0", null), null));
+        assertTrue(check.continues(List.of(saved("5", "0", "100")), List.of(saved("-20", "0", "58"))));
+        assertTrue(check.continues(List.of(saved("5", "0", null)), List.of()));
+        // the order of completion need not be the order of the balances
+        assertTrue(check.continues(List.of(saved("5", "0", "110"), saved("-10", "0", "100")), List.of()));
     }
 }

@@ -104,6 +104,18 @@ describe('BankAccountsComponent', () => {
     expect(page.querySelector<HTMLButtonElement>('.undo')!.disabled).toBeFalse();
   });
 
+  it('loads the list again when the import is already gone', () => {
+    respond([everyday], [december]);
+    answer(true);
+
+    click('.undo');
+    http.expectOne('/api/statements/10').flush({error: 'Import not found'}, {status: 404, statusText: 'Not Found'});
+    respond([everyday], []);
+
+    expect(page.querySelector('[role="alert"]')!.textContent).toContain('Import not found');
+    expect(page.querySelector('.undo')).toBeNull();
+  });
+
   it('says that there are no accounts yet', () => {
     respond([], []);
 

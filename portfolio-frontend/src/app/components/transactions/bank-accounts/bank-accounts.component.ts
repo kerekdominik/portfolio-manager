@@ -73,6 +73,10 @@ export class BankAccountsComponent implements OnInit {
         error: (err: HttpErrorResponse) => {
           this.busy = false;
           this.errorMessage = reason(err, t(failure));
+          if (err.status === 404) {
+            // already removed, for example in another tab
+            this.load();
+          }
         }
       });
     });
