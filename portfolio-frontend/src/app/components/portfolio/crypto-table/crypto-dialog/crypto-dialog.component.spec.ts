@@ -34,6 +34,10 @@ describe('CryptoDialogComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('says that the price is in dollars, whatever the main currency is', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Price in USD');
+  });
+
   it('shows why saving was refused', () => {
     spyOn(console, 'error');
     component.data.cryptoList = [];

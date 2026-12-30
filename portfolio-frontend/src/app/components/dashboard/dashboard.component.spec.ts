@@ -4,6 +4,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 
 import { DashboardComponent } from './dashboard.component';
+import { DOLLARS, respondCurrency } from '../../core/services/currency.testing';
+import { MainCurrency } from '../../core/services/currency.service';
+import { toIsoDate } from '../services/dates';
 
 describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
@@ -24,7 +27,8 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
   });
 
-  function respond(stocks: object[], cryptos: object[]) {
+  function respond(stocks: object[], cryptos: object[], currency: MainCurrency = DOLLARS) {
+    respondCurrency(http, currency);
     http.expectOne('/api/stock').flush(stocks);
     http.expectOne('/api/crypto').flush(cryptos);
     fixture.detectChanges();
@@ -80,5 +84,53 @@ describe('DashboardComponent', () => {
 
     expect(page.querySelector('.error')).toBeNull();
     expect(text('.total')).toContain('$1,500');
+  });
+
+  const daysAgo = (days: number) => toIsoDate(new Date(new Date().setDate(new Date().getDate() - days)));
+
+  it('shows every amount in the main currency, and percentages as they are', () => {
+    respond([apple], [bitcoin], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(1)});
+
+    expect(text('.total')).toContain('Ft 750,000');
+    expect(text('.total')).toContain('−Ft 450,000 (−37.5%)');
+    expect(text('.gains')).toContain('+Ft 150,000');
+    expect(text('.holdings')).toContain('Ft 30,000.00');
+    expect(text('.holdings')).toContain('Ft 45,000.00');
+    expect(page.textContent).not.toContain('$');
+  });
+
+  it('names the day of the exchange rate', () => {
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(3)});
+
+    expect(text('app-rate-note')).toContain('ECB rate of');
+    expect(page.querySelector('app-rate-note .old')).toBeNull();
+  });
+
+  it('warns when the exchange rate is older than any weekend or holiday explains', () => {
+    respond([apple], [], {currency: 'HUF', usdRate: 300, rateDay: daysAgo(8)});
+
+    expect(text('app-rate-note .old')).toContain('8 days old');
+  });
+
+  it('stays in dollars and says so while there is no exchange rate', () => {
+    respond([apple], [], {currency: 'HUF', usdRate: null, rateDay: null});
+
+    expect(text('.total')).toContain('$1,500');
+    expect(text('app-rate-note .old')).toContain('US dollars');
+  });
+
+  it('needs no exchange rate for dollars', () => {
+    respond([apple], []);
+
+    expect(text('app-rate-note')).toBe('');
+  });
+
+  it('offers a retry when the main currency cannot be loaded', () => {
+    spyOn(console, 'error');
+    http.expectOne('/api/user/me/currency').flush('', {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    expect(page.querySelector('.error button')).not.toBeNull();
+    expect(page.querySelector('.total')).toBeNull();
   });
 });

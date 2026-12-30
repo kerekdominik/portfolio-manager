@@ -6,7 +6,6 @@ import {RegisterComponent} from './components/register/register.component';
 import {Oauth2RedirectComponent} from './components/oauth2-redirect/oauth2-redirect.component';
 import {AuthGuard} from './core/guards/auth.guard';
 import {PortfolioComponent} from './components/portfolio/portfolio.component';
-import {ProfileComponent} from './components/profile/profile.component';
 import {NotFoundComponent} from './components/not-found/not-found.component';
 
 export const routes: Routes = [
@@ -19,7 +18,11 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   { path: 'portfolio', component: PortfolioComponent, canActivate: [AuthGuard] },
-  { path: 'profile', component: ProfileComponent, canActivate: [AuthGuard] },
+  {
+    path: 'profile',
+    loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
+    canActivate: [AuthGuard]
+  },
   { path: '**', component: NotFoundComponent },
 ];
 

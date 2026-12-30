@@ -5,12 +5,13 @@ import {AuthService} from '../../core/services/auth.service';
 import {ThemeMode, ThemeService} from '../../core/services/theme.service';
 import {Key} from '../../core/i18n/i18n';
 import {TranslatePipe} from '../../core/i18n/i18n.pipes';
+import {CurrencySwitchComponent} from './currency-switch/currency-switch.component';
 import {LanguageSwitchComponent} from '../../shared/components/language-switch/language-switch.component';
 
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [MatButtonModule, TranslatePipe, LanguageSwitchComponent],
+  imports: [MatButtonModule, TranslatePipe, LanguageSwitchComponent, CurrencySwitchComponent],
   templateUrl: './profile.component.html',
   styleUrls: ['./profile.component.css']
 })

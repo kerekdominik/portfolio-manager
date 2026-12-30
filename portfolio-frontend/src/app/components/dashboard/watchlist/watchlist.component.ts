@@ -48,6 +48,11 @@ export class WatchlistComponent implements OnInit {
     });
   }
 
+  /** Cheap coins need more digits; elsewhere they would only come from converting. */
+  digits(price: number): string {
+    return price >= 1 ? '1.2-2' : '1.2-8';
+  }
+
   isOld(asset: WatchedAsset): boolean {
     return !!asset.priceDate && asset.priceDate !== this.today;
   }

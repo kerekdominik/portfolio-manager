@@ -32,6 +32,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Add, list, edit and delete **stocks** and **cryptocurrencies** in your portfolio (quantity, purchase date, purchase price).
 - Browse the lists of tradable stocks and cryptocurrencies, and look up current and historical prices.
 - Organise holdings into **groups**.
+- See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
 
@@ -48,6 +49,7 @@ flowchart LR
     REPO --> DB[("PostgreSQL<br/>portfolio-manager")]
     SVC -- "stock listing and quotes" --> AV["Alpha Vantage"]
     CACHE -- "crypto prices" --> CG["CoinGecko"]
+    SVC -- "exchange rates" --> ECB["European Central Bank"]
     U -. "Google sign-in" .-> G["Google OAuth2"]
     G -. "success handler" .-> API
 ```
@@ -179,6 +181,8 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/auth/oauth2/authorize` | Start Google sign-in (redirect) |
 | | `POST /api/auth/oauth2/token` | Swap the one-time code of a Google sign-in for the token (the code works once, for one minute) |
 | **User** | `GET /api/user/me` | Current user |
+| | `GET /api/user/me/currency` | Main currency, with the rate from US dollars and the day it is from; both are null while no rate is stored |
+| | `PUT /api/user/me/currency` | Change it: `{"currency": "HUF", "EUR", "USD", "GBP" or "CHF"}` |
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |
 | | `GET /api/stock` | Your stocks |
@@ -295,6 +299,7 @@ erDiagram
 - `CommonAsset` is the abstract base (symbol, name, category). `Stock` adds `exchange`, `Crypto` adds `externalId` (the CoinGecko id). Asset categories: `STOCK`, `CRYPTOCURRENCY`.
 - `WatchlistItem` is an asset a user follows without holding it. `AssetPrice` is the last known price of a stock or coin and its price at the start of the year, shared by holdings and watchlists.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
+- `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.
 
 ## External data sources
@@ -303,6 +308,7 @@ erDiagram
 |---|---|---|
 | [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). All coins needed are fetched in one request and saved; the 1 January price of watched coins is fetched once a year. If CoinGecko fails, the last saved price is used. |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. The nightly job asks through the same path, once per stock for all users together. The trading day of a quote is stored next to the day it was looked up; the nightly job saves the trading day. |
+| [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Daily reference rates of about 30 currencies | No key. Published on working days around 16:00 CET. `ExchangeRateRefreshJob` asks right after startup and then every 6 hours (`app.rate-refresh.interval`; `app.rate-refresh.enabled=false` turns it off). The 90-day file is used, or the whole history (about 8 MB) when rates back to the earliest purchase are missing. If the ECB cannot be reached, the stored rates are used; the app shows the day of the rate and warns when it is more than 5 days old. |
 
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.

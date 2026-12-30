@@ -6,6 +6,8 @@ import { of } from 'rxjs';
 
 import { WatchlistComponent } from './watchlist.component';
 import { toIsoDate } from '../../services/dates';
+import { DOLLARS, respondCurrency } from '../../../core/services/currency.testing';
+import { MainCurrency } from '../../../core/services/currency.service';
 
 describe('WatchlistComponent', () => {
   let fixture: ComponentFixture<WatchlistComponent>;
@@ -30,7 +32,8 @@ describe('WatchlistComponent', () => {
     fixture.detectChanges();
   });
 
-  function respond(items: object[] = [bitcoin, apple, unknown]) {
+  function respond(items: object[] = [bitcoin, apple, unknown], currency: MainCurrency = DOLLARS) {
+    respondCurrency(http, currency);
     http.expectOne('/api/watchlist').flush(items);
     fixture.detectChanges();
   }
@@ -49,6 +52,15 @@ describe('WatchlistComponent', () => {
     expect(rows()[0]).toContain('$48,500.00');
     expect(rows()[0]).toContain('YTD −44.6%');
     expect(rows()[1]).toContain('YTD +8.6%');
+  });
+
+  it('shows prices in the main currency without digits that only come from converting', () => {
+    const cheap = {...bitcoin, id: 4, price: 0.00001};
+    respond([{...bitcoin, price: 100.01}, cheap, unknown], {currency: 'HUF', usdRate: 342.6655, rateDay: '2026-12-29'});
+
+    expect(rows()[0].replace(/\s/g, ' ')).toContain('Ft 34,269.98');
+    expect(rows()[1].replace(/\s/g, ' ')).toContain('Ft 0.003426');
+    expect(rows()[2]).toContain('Price not available');
   });
 
   it('dates an old price and admits to a missing one', () => {

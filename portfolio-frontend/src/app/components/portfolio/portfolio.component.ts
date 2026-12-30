@@ -15,6 +15,7 @@ import { Stock, StockListItem, StockService } from '../services/stock.service';
 import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
 import { byAsset, Holding, Lot } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
+import { RateNoteComponent } from '../../shared/components/rate-note/rate-note.component';
 
 type Filter = 'all' | Lot['kind'];
 
@@ -25,7 +26,7 @@ const FORM_DIALOG: MatDialogConfig = {width: '400px', maxWidth: '100vw', panelCl
   selector: 'app-portfolio',
   standalone: true,
   imports: [MoneyPipe, DayPipe, NumPipe, TranslatePipe, MatMenu, MatMenuItem, MatMenuTrigger, MatProgressSpinner,
-    GroupsTableComponent, SignedPipe],
+    GroupsTableComponent, SignedPipe, RateNoteComponent],
   templateUrl: './portfolio.component.html',
   styleUrl: './portfolio.component.css'
 })
@@ -99,8 +100,8 @@ export class PortfolioComponent implements OnInit {
   }
 
   edit(lot: Lot): void {
-    // a lot is the record from the API plus its kind and key, which is what the form edits
-    this.openForm(lot.kind, lot as unknown as Stock & Crypto);
+    // the form edits the stored price, which is in dollars
+    this.openForm(lot.kind, lot.purchase as Stock & Crypto);
   }
 
   delete(holding: Holding, lot: Lot): void {

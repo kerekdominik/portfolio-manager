@@ -15,6 +15,16 @@ export const en = {
   'common.logOut': 'Log out',
   'language.label': 'Language',
 
+  'currency.label': 'Main currency',
+  'currency.hint': 'Every amount is shown in it. Purchase prices are still entered in US dollars.',
+  'currency.loading': 'Loading your main currency',
+  'currency.loadFailed': 'Your main currency could not be loaded.',
+  'currency.saveFailed': 'The main currency could not be saved. Please try again.',
+
+  'rate.day': 'Converted at the ECB rate of {date}',
+  'rate.old': 'Converted at the ECB rate of {date}, which is {days} days old. No newer one could be fetched.',
+  'rate.none': 'Amounts are in US dollars, because no exchange rate could be fetched yet.',
+
   'nav.main': 'Main',
   'nav.overview': 'Overview',
   'nav.holdings': 'Holdings',
@@ -116,7 +126,7 @@ export const en = {
   'form.saveFailed': 'It could not be saved. Please try again.',
   'form.symbol': 'Symbol',
   'form.exchange': 'Exchange',
-  'form.price': 'Price',
+  'form.price': 'Price in USD',
   'form.quantity': 'Quantity',
   'form.purchaseDate': 'Purchase Date',
   'form.group': 'Group',

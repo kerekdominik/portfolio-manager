@@ -11,6 +11,7 @@ public interface UserMapper {
     @Mapping(target = "password", ignore = true)
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "role", ignore = true) // never taken from the request, see User
+    @Mapping(target = "mainCurrency", ignore = true)
     User userDtoToUser(RegisterRequestDto registerRequestDto);
 
     UserResponseDto userToUserResponseDto(User user);

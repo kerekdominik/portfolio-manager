@@ -1,6 +1,6 @@
-import { formatCurrency, formatDate, formatNumber } from '@angular/common';
-import { Pipe, PipeTransform } from '@angular/core';
-import { Key, locale, t } from './i18n';
+import { formatCurrency, formatDate, formatNumber, getCurrencySymbol } from '@angular/common';
+import { Pipe, PipeTransform, signal } from '@angular/core';
+import { Key, language, locale, t } from './i18n';
 
 /*
  * All of these are impure, so that a change of language shows at once: Angular's own number and date pipes
@@ -14,9 +14,20 @@ export class TranslatePipe implements PipeTransform {
   }
 }
 
-/** An amount in US dollars. */
+const shownCurrency = signal('USD');
+
+/** Sets the currency that {@link money} writes. It does not convert, see CurrencyService. */
+export function showCurrency(code: string): void {
+  shownCurrency.set(code);
+}
+
+/** An amount that is already in the shown currency. */
 export function money(value: number, digits?: string): string {
-  return formatCurrency(value, locale(), '$', 'USD', digits);
+  const code = shownCurrency();
+  const symbol = getCurrencySymbol(code, 'narrow', locale());
+  // English puts the symbol first, where letters would run into the number: Ft 1,234
+  const separated = language() === 'en' && /[a-z]$/i.test(symbol) ? `${symbol}\u00a0` : symbol;
+  return formatCurrency(value, locale(), separated, code, digits);
 }
 
 export function num(value: number, digits?: string): string {
