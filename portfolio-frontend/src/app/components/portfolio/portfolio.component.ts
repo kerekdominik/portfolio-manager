@@ -1,6 +1,6 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DayPipe, MoneyPipe, num, NumPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { DayPipe, MoneyPipe, num, NumPipe, showsDollars, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, t } from '../../core/i18n/i18n';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -13,7 +13,7 @@ import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/c
 import { HoldingsService } from '../services/holdings.service';
 import { Stock, StockListItem, StockService } from '../services/stock.service';
 import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
-import { byAsset, Holding, Lot } from '../services/holdings';
+import { byAsset, Holding, Lot, paidPrice } from '../services/holdings';
 import { SignedPipe } from '../services/signed.pipe';
 import { RateNoteComponent } from '../../shared/components/rate-note/rate-note.component';
 
@@ -36,11 +36,14 @@ export class PortfolioComponent implements OnInit {
   ];
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   filter: Filter = 'all';
-  holdings: Holding[] = [];
+  readonly showsDollars = showsDollars;
+  readonly paidPrice = paidPrice;
   opened = new Set<string>();
   showGroups = false;
   errorMessage = '';
 
+  private readonly lots = signal<Lot[]>([]);
+  private readonly holdings = computed(() => byAsset(this.lots()));
   private stockList: StockListItem[] = [];
   private cryptoList: CryptoListItem[] = [];
 
@@ -51,7 +54,7 @@ export class PortfolioComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   get visible(): Holding[] {
-    return this.holdings.filter(holding => this.filter === 'all' || holding.kind === this.filter);
+    return this.holdings().filter(holding => this.filter === 'all' || holding.kind === this.filter);
   }
 
   ngOnInit(): void {
@@ -74,7 +77,7 @@ export class PortfolioComponent implements OnInit {
     }
     this.holdingsService.getLots().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: lots => {
-        this.holdings = byAsset(lots);
+        this.lots.set(lots);
         this.state = lots.length ? 'ready' : 'empty';
       },
       error: err => {

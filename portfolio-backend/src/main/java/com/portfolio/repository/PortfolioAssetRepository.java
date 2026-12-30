@@ -23,4 +23,7 @@ public interface PortfolioAssetRepository extends JpaRepository<PortfolioAsset, 
 
     @Query("select min(a.purchaseDate) from PortfolioAsset a")
     Optional<LocalDate> findEarliestPurchaseDate();
+
+    @Query("select distinct a.purchaseDate from PortfolioAsset a where a.portfolio.user = :user and a.purchaseDate is not null")
+    List<LocalDate> findPurchaseDates(User user);
 }

@@ -14,8 +14,11 @@ export class TranslatePipe implements PipeTransform {
   }
 }
 
-/** One signal for both, so that an amount never gets the sign of a currency it was not converted to. */
-const shown = signal({code: 'USD', usdRate: 1});
+/** What one US dollar was worth on each purchase day; null for a day without an exchange rate. */
+export type PurchaseRates = Record<string, number | null>;
+
+/** One signal for all, so that an amount never gets the sign of a currency it was not converted to. */
+const shown = signal<{ code: string; usdRate: number; purchaseRates: PurchaseRates }>({code: 'USD', usdRate: 1, purchaseRates: {}});
 
 /** Kept until the currency or the language changes, because the formatter is slow to create. */
 const symbol = computed(() => {
@@ -28,8 +31,21 @@ const symbol = computed(() => {
 });
 
 /** @param usdRate what one US dollar is worth in that currency */
-export function showCurrency(code: string, usdRate: number): void {
-  shown.set({code, usdRate});
+export function showCurrency(code: string, usdRate: number, purchaseRates: PurchaseRates = {}): void {
+  shown.set({code, usdRate, purchaseRates});
+}
+
+export function showsDollars(): boolean {
+  return shown().code === 'USD';
+}
+
+/**
+ * What a dollar spent on that day cost in the shown currency, in dollars of today: 1.11 if the dollar has fallen
+ * from 400 to 360 forints. A day without a rate counts as today.
+ */
+export function dollarOn(day: string | undefined): number {
+  const {usdRate, purchaseRates} = shown();
+  return ((day && purchaseRates[day]) || usdRate) / usdRate;
 }
 
 export function toShownCurrency(usd: number): number {
@@ -39,6 +55,11 @@ export function toShownCurrency(usd: number): number {
 /** An amount in US dollars, converted to the shown currency. */
 export function money(usd: number, digits?: string): string {
   return formatCurrency(toShownCurrency(usd), locale(), symbol(), shown().code, digits);
+}
+
+/** An amount that stays in US dollars. */
+export function dollars(usd: number, digits?: string): string {
+  return formatCurrency(usd, locale(), '$', 'USD', digits);
 }
 
 export function num(value: number, digits?: string): string {

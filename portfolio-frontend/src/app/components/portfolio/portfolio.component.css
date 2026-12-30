@@ -123,6 +123,12 @@ small.gain.down {
   display: none;
 }
 
+.in-dollars {
+  margin: 0 0 8px;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
 .purchase {
   display: flex;
   align-items: center;

@@ -20,7 +20,7 @@
     }
   }
 
-  @if (state === 'ready' && overview) {
+  @if (state === 'ready' && summary(); as overview) {
     <div class="figures">
       <section class="card total">
         <h2>{{ 'overview.totalValue' | t }}</h2>
@@ -44,7 +44,7 @@
   <div class="columns">
     <app-watchlist class="watchlist"></app-watchlist>
 
-    @if (state === 'ready' && overview) {
+    @if (state === 'ready' && summary(); as overview) {
       <section class="card gains">
         <h2>{{ 'overview.gains' | t }}</h2>
         @for (asset of overview.gains; track asset.kind + asset.name) {
