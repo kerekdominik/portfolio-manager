@@ -12,7 +12,14 @@ _Avoid_: Account, profile
 A bank account or an investment account, when either is meant.
 
 **Bank account**:
-An account at OTP or Revolut, in exactly one currency.
+An account at OTP or Revolut, in exactly one currency. Revolut's Current and Savings are two bank accounts.
+
+**Joint account**:
+A bank account the user shares with someone else. It has its own view and is not part of any personal figure.
+_Avoid_: Shared account
+
+**Contribution**:
+Money paid into a joint account, by the user or by others.
 
 **Investment account**:
 A place where holdings are kept: an IBKR account, a TBSZ at IBKR, or Manual for everything entered by hand.
@@ -29,7 +36,7 @@ All holdings of a user, without any cash.
 _Avoid_: Investments (as a figure)
 
 **Cash**:
-The balances of all bank accounts.
+The balances of all bank accounts except joint ones.
 
 **Broker cash**:
 Uninvested money in an investment account, Manual included.
@@ -54,7 +61,7 @@ Value that appears because something already owned was added to the app. It is n
 The user's own money sent to an account that is not in the app. It is neither spending nor a loss.
 
 **Own transfer**:
-Money moved between accounts of the same user. It is neither income nor spending.
+Money moved between accounts of the same user, joint accounts excluded. It is neither income nor spending.
 
 **Invested**:
 Money moved from bank accounts to investment accounts, less what was taken back. Part of what was saved.
