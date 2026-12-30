@@ -1,5 +1,5 @@
-import { formatCurrency, formatDate, formatNumber, getCurrencySymbol } from '@angular/common';
-import { Pipe, PipeTransform, signal } from '@angular/core';
+import { formatCurrency, formatDate, formatNumber } from '@angular/common';
+import { computed, Pipe, PipeTransform, signal } from '@angular/core';
 import { Key, language, locale, t } from './i18n';
 
 /*
@@ -17,6 +17,16 @@ export class TranslatePipe implements PipeTransform {
 /** One signal for both, so that an amount never gets the sign of a currency it was not converted to. */
 const shown = signal({code: 'USD', usdRate: 1});
 
+/** Kept until the currency or the language changes, because the formatter is slow to create. */
+const symbol = computed(() => {
+  const {code} = shown();
+  const parts = new Intl.NumberFormat(locale(), {style: 'currency', currency: code, currencyDisplay: 'narrowSymbol'})
+    .formatToParts(0);
+  const sign = parts.find(part => part.type === 'currency')?.value ?? code;
+  // English puts the symbol first, where letters would run into the number: Ft 1,234
+  return language() === 'en' && /[a-z]$/i.test(sign) ? `${sign}\u00a0` : sign;
+});
+
 /** @param usdRate what one US dollar is worth in that currency */
 export function showCurrency(code: string, usdRate: number): void {
   shown.set({code, usdRate});
@@ -28,11 +38,7 @@ export function toShownCurrency(usd: number): number {
 
 /** An amount in US dollars, converted to the shown currency. */
 export function money(usd: number, digits?: string): string {
-  const {code} = shown();
-  const symbol = getCurrencySymbol(code, 'narrow', locale());
-  // English puts the symbol first, where letters would run into the number: Ft 1,234
-  const separated = language() === 'en' && /[a-z]$/i.test(symbol) ? `${symbol}\u00a0` : symbol;
-  return formatCurrency(toShownCurrency(usd), locale(), separated, code, digits);
+  return formatCurrency(toShownCurrency(usd), locale(), symbol(), shown().code, digits);
 }
 
 export function num(value: number, digits?: string): string {

@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.IOException;
@@ -82,7 +83,7 @@ public class ExternalRateServiceImpl implements ExternalRateService {
         Map<String, BigDecimal> ofDay = Map.of();
         XMLStreamReader reader = factory.createXMLStreamReader(new StringReader(xml));
         while (reader.hasNext()) {
-            if (reader.next() != XMLStreamReader.START_ELEMENT) {
+            if (reader.next() != XMLStreamConstants.START_ELEMENT) {
                 continue;
             }
             String day = reader.getAttributeValue(null, "time");

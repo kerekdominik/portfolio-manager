@@ -30,11 +30,12 @@ export class CurrencyService {
   readonly current = this.state.asReadonly();
 
   load(): Observable<MainCurrency> {
-    return this.pending ??= this.http.get<MainCurrency>(this.url).pipe(
+    this.pending ??= this.http.get<MainCurrency>(this.url).pipe(
       tap(current => this.apply(current)),
       finalize(() => this.pending = undefined),
       share()
     );
+    return this.pending;
   }
 
   change(currency: Currency): Observable<MainCurrency> {

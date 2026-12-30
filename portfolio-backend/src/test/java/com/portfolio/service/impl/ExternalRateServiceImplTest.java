@@ -1,6 +1,7 @@
 package com.portfolio.service.impl;
 
 import com.portfolio.exception.ExternalApiException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -40,6 +41,12 @@ class ExternalRateServiceImplTest {
     private HttpClient client;
     @Mock
     private HttpResponse<String> response;
+    private ExternalRateServiceImpl service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ExternalRateServiceImpl(client);
+    }
 
     private void answer(int status, String body) throws Exception {
         when(response.statusCode()).thenReturn(status);
@@ -57,7 +64,7 @@ class ExternalRateServiceImplTest {
     void readsTheRatesOfEachDay() throws Exception {
         answer(200, FILE);
 
-        var rates = new ExternalRateServiceImpl(client).recentRates();
+        var rates = service.recentRates();
 
         assertEquals(List.of(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 29)), List.copyOf(rates.keySet()));
         assertEquals(new BigDecimal("365.35"), rates.get(LocalDate.of(2026, 12, 29)).get("HUF"));
@@ -69,7 +76,7 @@ class ExternalRateServiceImplTest {
     void takesTheWholeHistoryFromItsOwnFile() throws Exception {
         answer(200, FILE);
 
-        assertEquals(2, new ExternalRateServiceImpl(client).allRates().size());
+        assertEquals(2, service.allRates().size());
         assertEquals("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml", requested());
     }
 
@@ -77,16 +84,16 @@ class ExternalRateServiceImplTest {
     void reportsAFailedRequest() throws Exception {
         answer(503, "");
 
-        assertThrows(IOException.class, () -> new ExternalRateServiceImpl(client).recentRates());
+        assertThrows(IOException.class, service::recentRates);
     }
 
     @Test
     void reportsAnAnswerThatIsNotARateFile() throws Exception {
         answer(200, "<html><body>Maintenance</body></html>");
-        assertThrows(ExternalApiException.class, () -> new ExternalRateServiceImpl(client).recentRates());
+        assertThrows(ExternalApiException.class, service::recentRates);
 
         answer(200, "not xml");
-        assertThrows(ExternalApiException.class, () -> new ExternalRateServiceImpl(client).recentRates());
+        assertThrows(ExternalApiException.class, service::recentRates);
     }
 
     @Test
@@ -95,6 +102,6 @@ class ExternalRateServiceImplTest {
                 <!DOCTYPE x [<!ENTITY secret SYSTEM "file:///etc/hostname">]>
                 <Cube><Cube time="2026-12-29"><Cube currency="USD" rate="&secret;"/></Cube></Cube>""");
 
-        assertThrows(ExternalApiException.class, () -> new ExternalRateServiceImpl(client).recentRates());
+        assertThrows(ExternalApiException.class, service::recentRates);
     }
 }
