@@ -1,6 +1,6 @@
 # Investments with IBKR import (#187)
 
-Builds on the currency work in [bank statements](2026-12-29-bank-statements-design.md) (#185). No screens drawn yet.
+Builds on the currency work in [bank statements](2026-12-29-bank-statements-design.md) (#185). No screens drawn yet. Terms are defined in [GLOSSARY.md](../../../GLOSSARY.md).
 
 ## Problem
 
@@ -10,7 +10,7 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 
 - Every IBKR holding is in the app without typing it in, with quantities equal to IBKR's own.
 - Stocks, ETFs and bonds from US and EU exchanges, each in its own currency, summed in the main currency.
-- For each TBSZ: when its three and five years end, and what closing it today would cost in tax.
+- For each TBSZ: when its three and five years end, which tax rate applies until then, and later what closing it today would cost.
 - Edits made by hand survive the next import.
 
 ## Not in scope
@@ -35,7 +35,7 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 
 1. As an investor, I upload one IBKR file and see all trades, holdings and cash before saving.
 2. As an investor, I see all accounts together and each one separately.
-3. As an investor with a TBSZ, I see how long until its tax gets lower, and what closing it now would cost.
+3. As an investor with a TBSZ, I see how long until its tax gets lower, and which rate closing it now would mean.
 4. As an investor, I can correct an imported trade, and I am asked before a later file changes it.
 5. As an investor, I still see a sensible value for an ETF or bond that has no live price.
 6. As an investor, I keep entering stocks and crypto held elsewhere by hand, as today.
@@ -75,20 +75,21 @@ Investments held at Interactive Brokers, in TBSZ and normal accounts, are missin
 
 **Value**
 
-- [ ] Gain is measured against the average cost, as today, with fees included. Sales show the realised gain.
+- [ ] Gain is measured against the average cost, as today, with fees included and exchange rate changes counted, as in #185. Sales show the realised gain.
 - [ ] The price is the newer of the one in the latest statement and the live one, always with its date.
 - [ ] Bonds are quoted in percent of the nominal value and are valued that way. Accrued interest is left out, and the screen says so.
-- [ ] Net worth in #185 counts holdings and broker cash. A bank transfer to IBKR is invested money, not spending.
+- [ ] Tracked net worth in #185 counts holdings and broker cash. A bank transfer to IBKR is invested money, not spending.
+- [ ] Holdings that appear with the first import are newly tracked, not a gain.
 
 **TBSZ**
 
-- [ ] Shows the year of the contract, the days until 31 December of the third and of the fifth year after it, and the tax if closed today.
-- [ ] Tax = rate × (value − money paid in), never below zero.
+- [ ] Shows the year of the contract, the days until 31 December of the third and of the fifth year after it, and the tax rate if closed today.
 - [ ] Warns that taking out money or securities, even part of them, ends the lock-in.
-- [ ] Labelled as an estimate, with the date the rates were checked.
+- [ ] Shows the date the rates were checked.
 
 ### P1: soon after
 
+- [ ] TBSZ tax if closed today, once NAV or IBKR has confirmed how the yield is worked out: rate × (value − money paid in), never below zero, labelled as an estimate.
 - [ ] Live prices for EU securities, once a source is chosen.
 - [ ] Split of the portfolio by type, currency and account.
 - [ ] Dividends per year.
@@ -146,13 +147,13 @@ Checked on 2026-12-29:
 | Question | Who | Blocks |
 |---|---|---|
 | A Flex Query file with changed amounts and account ids, holding at least one ETF, one bond and one sale if there are any | owner | the parser |
-| How is the yield worked out when money was paid in as EUR or USD: at the rate of that day, or of the closing day? | NAV or IBKR | tax estimate |
+| How is the yield worked out when money was paid in as EUR or USD: at the rate of that day, or of the closing day? | NAV or IBKR | the tax amount (P1), not the first version |
 | How far back does one Flex Query reach? Older years may need one file each | first real query | no |
 | Which price source for EU securities? Try one ISIN on each free key | during P1 | no |
 
 ## Delivery
 
-Needs PR 1 of #185 (exchange rates and main currency); the rest of #185 can go on alongside. One PR each:
+Comes after #185, which goes first. Technically it needs only PR 1 of #185 (exchange rates and main currency). One PR each:
 
 1. Investments section and accounts, with everything existing under Manual.
 2. Securities, trades and cash: tables, values and gains, entered by hand first.

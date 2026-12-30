@@ -1,15 +1,17 @@
 # Bank statements and cash flow (#185)
 
+Terms are defined in [GLOSSARY.md](../../../GLOSSARY.md).
+
 Screens: https://claude.ai/artifact/MoterYdzM33MC9YNZV55A9 (Overview, Payments of a category, Upload and review, Recurring and habits, Overview on a phone). Figures there are invented.
 
 ## Problem
 
-The app knows what the portfolio is worth, but not whether money is being saved, where it goes, or what the total net worth is. That information sits in OTP and Revolut statements, in several currencies, and today has to be added up by hand.
+The app knows what the portfolio is worth, but not whether money is being saved, where it goes, or what everything together is worth. That information sits in OTP and Revolut statements, in several currencies, and today has to be added up by hand.
 
 ## Goals
 
 - One screen answers for any period: how much came in, went out, was saved and was invested.
-- Total net worth, and how much it grew in the selected period, in a currency the user picks.
+- Tracked net worth, and how much it grew in the selected period, in a currency the user picks.
 - A month of statements is uploaded and categorised in a few minutes, and less each month, because corrections are remembered.
 - The figures can be trusted: every import is checked against the balances in the statement.
 
@@ -22,6 +24,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Budgets and savings goals | Separate feature, better designed once real data is in |
 | Banks other than OTP and Revolut | One more parser later |
 | Broker statements | #187 |
+| Loans, property, physical cash, accounts typed in by hand | The screen says they are not included |
 
 ## Approaches
 
@@ -52,7 +55,8 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Every amount is stored in its own currency and converted only for display.
 - [ ] Rates are the ECB daily reference rates. A transaction uses the rate of its day, a balance that of the last day of the period. On days without a rate, the last earlier one.
 - [ ] If the ECB cannot be reached, the stored rates are used and the screen says how old they are.
-- [ ] Holdings, overview and watchlist follow the main currency too. Their prices are USD today.
+- [ ] Holdings, overview and watchlist follow the main currency too. Their prices are USD today, and so are all purchase prices entered so far.
+- [ ] Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's. An opened holding also shows the gain in its own currency.
 
 **Import**
 
@@ -71,11 +75,14 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Each category is income, spending, investing or transfer; spending is also fixed or flexible.
 - [ ] Correcting a row offers to apply it to all rows of the same shop or the same partner, past and future.
 - [ ] Currency exchanges are own transfers. So is a pair of equal and opposite amounts on two own accounts within three days; the preview shows the pair and lets the user undo it.
+- [ ] An own transfer to an account that is not in the app is not spending. It is listed as moved out of tracking.
+- [ ] Incoming money can be given a spending category, for example when a friend pays back half of a dinner, and then reduces it.
+- [ ] For an investing transfer the user says which investment account it went to.
 
 **Cash flow screen**
 
 - [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears.
-- [ ] Saved and total net worth (with the gain) are large. Money in, money out, invested and runway follow in one line.
+- [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.
 - [ ] A button hides all amounts, for use where others can see the screen. The choice is remembered on the device.
@@ -83,6 +90,20 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Period: month, quarter, year or custom. Filter by account.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
+
+**Net worth**
+
+- [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
+- [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
+- [ ] Correcting a wrong quantity corrects the saved days too, from the purchase date. Their prices stay.
+- [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
+- [ ] Money that has arrived in an investment account, or paid for a manual purchase, but is not in the bank data yet is taken off cash and shown as not in the bank statement yet. The user can say that it came from a bank that is not in the app.
+
+**Manual holdings**
+
+- [ ] Deleting or reducing a holding asks whether it was sold or a mistake. A sale needs a date and a price; a mistake is corrected in the past too.
+- [ ] Manual has a cash balance: transfers to it and sales add, purchases and transfers back subtract.
+- [ ] A purchase the balance does not cover is treated as paid from a bank account until the bank data covers its date. If no transfer is found by then, the missing part is newly tracked.
 
 ### P1: soon after
 
@@ -104,20 +125,20 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Saved | Money in − money out |
 | Savings rate | Saved ÷ money in; not shown without income |
 | Invested | Investing categories, money taken back deducted. Part of what was saved, not of spending |
-| Cash runway | Balance of all accounts ÷ average money out of the last six full months, or fewer if there are fewer |
-| Total net worth | Balance of all accounts + portfolio value |
-| Net worth gained | Net worth at the end − at the start of the period |
+| Cash runway | Cash, so bank accounts only, ÷ average money out of the last six full months, or fewer if there are fewer |
+| Tracked net worth | Cash + broker cash + money on the way + portfolio, less what is not in the bank statement yet |
+| Net worth gained | Tracked net worth at the end − at the start of the period − newly tracked + moved out of tracking |
 
-**Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When more went out than came in, "From savings" is added on the left so both sides stay equal.
+**Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When money out and invested together are more than money in, "From savings" is added on the left so both sides stay equal.
 
-**Net worth in the past:** the app stores only the latest price of an asset, so past portfolio values cannot be worked out. A nightly job saves the portfolio value from the day this ships. For an earlier start the screen shows the change in cash only, and says so.
+**Net worth in the past:** the app stores only the latest price of an asset, so past portfolio values cannot be worked out. A nightly job saves every holding from the day this ships. For an earlier start the screen shows the change in cash plus what was invested, and says that market gains are missing.
 
 Example, with the job running since 10 January 2027:
 
-| Selected period | Cash | Portfolio | Shown |
-|---|---|---|---|
-| 2026 | 1,000k → 1,420k | unknown | +420k Ft, "cash only, portfolio tracked since 10 January 2027" |
-| February 2027 | 1,450k → 1,500k | 3,180k → 3,300k | +170k Ft |
+| Selected period | Cash | Invested | Portfolio | Shown |
+|---|---|---|---|---|
+| 2026 | 1,000k → 1,420k | 300k | unknown | +720k Ft, "without market gains, portfolio tracked since 10 January 2027" |
+| February 2027 | 1,450k → 1,500k | 80k | 3,180k → 3,300k | +170k Ft |
 
 ## Data
 
@@ -131,7 +152,8 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `statement_import` | account, time, period, number of rows |
 | `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, other), shop, keyed hash of the partner, balance after, category, fingerprint |
 | `category`, `category_rule` | per user; a rule is for a shop name or for a partner hash |
-| `portfolio_snapshot` | user, day, value, currency |
+| `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
+| `manual_sale` | holding, date, quantity, price |
 
 - **Fingerprint:** a keyed hash of the row's own data plus its number among identical rows in the file, unique per account. Revolut exports have no transaction id.
 - **Deleting a user** in the admin app must delete all of this too; today it knows only the existing tables.
@@ -182,11 +204,14 @@ Uploads stay under 1 MB, the current default of both nginx and Spring. A larger 
 
 One PR each, each leaving the app working:
 
-1. Exchange rates, main currency, existing screens converted, nightly portfolio snapshot. **Needs no sample files, can start now**, and the net worth history starts with it.
-2. Accounts, Revolut and OTP parsers, preview, save, undo.
-3. Categories, rules, own transfers.
-4. Cash flow screen and the payments of a category.
-5. Net worth.
-6. P1.
+1. Exchange rates, main currency, existing screens converted, nightly snapshot of each holding. **Needs no sample files, can start now**, and the net worth history starts with it.
+2. Sales and corrections of manual holdings. Needs no sample files either.
+3. Accounts, Revolut and OTP parsers, preview, save, undo.
+4. Categories, rules, own transfers.
+5. Cash flow screen and the payments of a category.
+6. Net worth, with Manual cash.
+7. P1.
+
+#187 follows after this.
 
 New screens are loaded only when opened: the start bundle is 1.04 MB, right at the limit where the build fails. Charts are plain HTML and SVG as in #122, including the Sankey, so there is no chart library.
