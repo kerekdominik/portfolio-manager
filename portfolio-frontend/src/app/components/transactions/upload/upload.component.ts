@@ -158,7 +158,15 @@ export class UploadComponent implements OnInit {
 
   get canSave(): boolean {
     return !this.busy && this.hasNew && (!this.broken || this.confirmed) && !this.sameAccountTwice
-      && this.parts.every(part => part.choice === 'new' ? part.newName.trim() : part.choice);
+      && !this.missing;
+  }
+
+  /** what the user still has to fill in */
+  get missing(): Key | null {
+    if (this.parts.some(part => !part.choice)) {
+      return 'upload.missingAccount';
+    }
+    return this.parts.some(part => part.choice === 'new' && !part.newName.trim()) ? 'upload.missingName' : null;
   }
 
   private compare(file: File): void {
