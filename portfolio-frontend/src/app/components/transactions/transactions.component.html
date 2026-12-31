@@ -45,40 +45,7 @@
       <ul class="card list">
         @for (transaction of transactions; track transaction.id) {
           <li class="transaction">
-            <span class="who">
-              <b>{{ label(transaction) }}</b>
-              <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
-              <small class="details">{{ details(transaction, transaction.currency) }}</small>
-              @let current = categoryOf(transaction);
-              @if (transaction.pair) {
-                <small class="pair">
-                  @if (current) {
-                    <app-category-label [category]="current">{{ pairLabel(transaction.pair, transaction.amount) }}</app-category-label>
-                  } @else {
-                    {{ pairLabel(transaction.pair, transaction.amount) }}
-                  }
-                </small>
-              } @else if (!transaction.move) {
-                <small class="category" [class.needs-category]="!current || lacksPlace(transaction)">
-                  @if (current) {
-                    <app-category-label [category]="current">{{ categoryText(transaction, current) }}</app-category-label>
-                  } @else {
-                    {{ 'transactions.noCategory' | t }}
-                  }
-                </small>
-                @if (missingSide(transaction); as text) {
-                  <small class="outside">{{ text | t }}</small>
-                }
-              }
-              @if (transaction.inPockets || transaction.move) {
-                <small class="pocket">
-                  {{ transaction.pocket ? ('transactions.inPocket' | t:{name: transaction.pocket}) : ('transactions.unnamedPocket' | t) }}
-                </small>
-              }
-              @if (transaction.madeByOther) {
-                <small class="other">{{ (transaction.confirmed ? 'transactions.madeByOther' : 'transactions.probablyMadeByOther') | t }}</small>
-              }
-            </span>
+            <app-transaction-text class="who" [transaction]="transaction" [categories]="categories"></app-transaction-text>
             <span class="numbers">
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
             </span>
@@ -93,23 +60,8 @@
                       [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
             }
             @if (categorised === transaction.id) {
-              <form class="correction category-form" (submit)="$event.preventDefault(); category !== null && complete && correctCategory(transaction, category)">
-                <app-category-select [categories]="categories" [value]="category" [disabled]="correcting"
-                                     [label]="'transactions.category' | t" (chosen)="category = $event" [investedIn]="investedIn" (invested)="investedIn = $event"></app-category-select>
-                @if (transaction.rememberedBy) {
-                  <label class="check">
-                    <input #same class="all-same" type="checkbox" [checked]="all" [disabled]="correcting" (change)="all = same.checked">
-                    {{ sameLabels[transaction.rememberedBy] | t }}
-                  </label>
-                }
-                @if (correctionError) {
-                  <p class="failure" role="alert">{{ correctionError }}</p>
-                }
-                <span class="links">
-                  <button type="submit" class="primary" [disabled]="correcting || !complete">{{ 'common.save' | t }}</button>
-                  <button type="button" [disabled]="correcting" (click)="categorised = null">{{ 'common.cancel' | t }}</button>
-                </span>
-              </form>
+              <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"
+                                 (chosen)="correctCategory(transaction, $event)" (cancelled)="categorised = null"></app-category-form>
             }
             @if ((transaction.inPockets || transaction.move) && edited !== transaction.id) {
               <button type="button" class="edit" [disabled]="correcting" (click)="edit(transaction)"

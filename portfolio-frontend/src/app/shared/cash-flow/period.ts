@@ -1,5 +1,7 @@
-import { locale } from '../../core/i18n/i18n';
-import { fromIsoDate, toIsoDate } from '../services/dates';
+import './texts';
+import { fromIsoDate, toIsoDate } from '../../components/services/dates';
+import { locale, t } from '../../core/i18n/i18n';
+import { day } from '../../core/i18n/i18n.pipes';
 
 export const PERIOD_KINDS = ['month', 'quarter', 'year', 'custom'] as const;
 export type PeriodKind = typeof PERIOD_KINDS[number];
@@ -18,14 +20,34 @@ const MONTHS: Record<FixedKind, number> = {month: 1, quarter: 3, year: 12};
 const FIRST_DAY = '2000-01-01';
 
 /** The month, quarter or year the day is in. */
-export function periodOf(kind: FixedKind, day: string): Period {
-  const date = fromIsoDate(day);
+export function periodOf(kind: FixedKind, dayInIt: string): Period {
+  const date = fromIsoDate(dayInIt);
   const start = Math.floor(date.getMonth() / MONTHS[kind]) * MONTHS[kind];
   return {
     kind,
     from: toIsoDate(new Date(date.getFullYear(), start, 1)),
     to: toIsoDate(new Date(date.getFullYear(), start + MONTHS[kind], 0))
   };
+}
+
+/** The month, quarter or year with exactly these days, otherwise a custom period. */
+export function periodBetween(from: string, to: string): Period {
+  return (['month', 'quarter', 'year'] as const).map(kind => periodOf(kind, from))
+    .find(period => period.from === from && period.to === to) ?? {kind: 'custom', from, to};
+}
+
+export function periodName({kind, from, to}: Period): string {
+  const year = from.slice(0, 4);
+  switch (kind) {
+    case 'month':
+      return monthName(from.slice(0, 7));
+    case 'quarter':
+      return t('cashFlow.quarterOf', {year, quarter: Math.ceil(Number(from.slice(5, 7)) / 3)});
+    case 'year':
+      return year;
+    default:
+      return `${day(from)} – ${day(to)}`;
+  }
 }
 
 /** The one before or after. Days chosen by the user have none. */

@@ -78,11 +78,16 @@ public class BankTransactionService {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
         Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
-        Set<Long> moves = transactions.findMoves(found.getContent());
-        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found.getContent());
+        return new TransactionPageDto(toDtos(user, found.getContent()), found.hasNext());
+    }
+
+    /** With what each of them counts as. */
+    List<TransactionDto> toDtos(User user, List<BankTransaction> found) {
+        Set<Long> moves = transactions.findMoves(found);
+        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found);
         List<StatementImport> imported = imports.findByUser(user);
         Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
-        return new TransactionPageDto(found.map(transaction -> {
+        return found.stream().map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
                 Category category = ownTransfers.categoryOf(pair.type());
@@ -91,7 +96,7 @@ public class BankTransactionService {
             }
             return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null)
                     : unpaired(transaction, imported, decidedEachTime);
-        }).getContent(), found.hasNext());
+        }).toList();
     }
 
     private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime) {

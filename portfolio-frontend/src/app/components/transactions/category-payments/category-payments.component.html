@@ -1,0 +1,89 @@
+<main class="page">
+  <div class="heading">
+    <h1>
+      @if (found) {
+        <app-category-label [category]="found.category">{{ categoryName(found.category) }}</app-category-label>
+      } @else {
+        {{ 'payments.title' | t }}
+      }
+    </h1>
+    <span class="links">
+      <a class="button back" routerLink="/cash-flow" [queryParams]="backParams">{{ 'sortOut.backToCashFlow' | t }}</a>
+      <button type="button" class="hide" (click)="toggleHidden()">{{ (hidden ? 'cashFlow.show' : 'cashFlow.hide') | t }}</button>
+    </span>
+  </div>
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'payments.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'payments.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('ready') {
+      @if (found) {
+        <h2>{{ periodOf(found) }} · {{ found.accountName ?? ('cashFlow.allAccounts' | t) }}</h2>
+        <section class="card">
+          <h3>{{ 'payments.total' | t }}</h3>
+          <p class="total" [class.spent]="!isIncome"><app-figure [value]="found.category.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
+          @if (found.usual; as usual) {
+            <p class="difference"><b><app-figure [value]="found.category.amount - usual.amount" [currency]="found.currency" [hidden]="hidden" [signed]="true"></app-figure></b> ·
+              {{ 'cashFlow.usually' | t }} <app-figure [value]="usual.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
+            <p class="compared">{{ (usual.months.length === 1 ? 'cashFlow.comparedWithOne' : 'cashFlow.comparedWith') | t:{months: monthNames(usual.months)} }}</p>
+          }
+          @if (found.withoutRate) {
+            <p class="without-rate"><span aria-hidden="true">⚠</span>
+              {{ (found.withoutRate === 1 ? 'payments.oneWithoutRate' : 'payments.withoutRate') | t:{count: found.withoutRate} }}</p>
+          }
+        </section>
+
+        @if (found.months.length) {
+          <section class="card months">
+            <h3>{{ 'payments.months' | t }}</h3>
+            <app-months [months]="bars(found)" [currency]="found.currency" [hidden]="hidden"></app-months>
+          </section>
+        }
+
+        @if (payments.length) {
+          <section class="card">
+            <h3>{{ 'payments.list' | t }}</h3>
+            <ul>
+              @for (payment of payments; track payment.transaction.id) {
+                @let transaction = payment.transaction;
+                <li class="transaction">
+                  <app-transaction-text class="who" [transaction]="transaction" [categories]="categories" [hidden]="hidden"></app-transaction-text>
+                  <span class="numbers">
+                    <b><app-figure [value]="transaction.amount" [currency]="transaction.currency" [hidden]="hidden" [exact]="true"></app-figure></b>
+                    @if (payment.converted === null) {
+                      <small class="no-rate">{{ 'payments.noRate' | t }}</small>
+                    } @else if (transaction.currency !== found.currency) {
+                      <small><app-figure [value]="payment.converted" [currency]="found.currency" [hidden]="hidden"></app-figure></small>
+                    }
+                  </span>
+                  @if (corrected === transaction.id) {
+                    <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"
+                                       (chosen)="correct(transaction, $event)" (cancelled)="corrected = null"></app-category-form>
+                  } @else if (!transaction.pair && !transaction.move) {
+                    <button type="button" class="edit-category" [disabled]="correcting" (click)="edit(transaction)"
+                            [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        } @else {
+          <section class="card status empty"><p>{{ 'payments.empty' | t }}</p></section>
+        }
+        @if (moreFailed) {
+          <p class="failure" role="alert">{{ 'transactions.moreFailed' | t }}</p>
+        }
+        @if (more) {
+          <button type="button" class="more" [disabled]="loadingMore || correcting" (click)="loadMore()">{{ 'transactions.more' | t }}</button>
+        }
+      }
+    }
+  }
+</main>

@@ -17,6 +17,8 @@ export interface Part {
   amount: number;
   /** null for grey */
   hue: number | null;
+  /** left out if it is no category, or more than one */
+  categoryId?: number;
 }
 
 /** @param middle the pixels from the top to the middle of its label, path the outline of its band, 100 wide */
@@ -63,7 +65,7 @@ export function partsOf(flow: CashFlow): { sources: Part[]; uses: Part[] } {
 }
 
 function ofCategory(category: CategoryAmount, sign = 1): Part {
-  return {name: categoryName(category), amount: sign * category.amount, hue: hueOf(category)};
+  return {name: categoryName(category), amount: sign * category.amount, hue: hueOf(category), categoryId: category.id};
 }
 
 function real(parts: Part[]): Part[] {

@@ -1,0 +1,37 @@
+import { Component, Input } from '@angular/core';
+import { Params, RouterLink } from '@angular/router';
+import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
+import { CategoryNamePipe } from '../../../shared/category-name/category-name';
+import { Category } from '../../services/category.service';
+
+/** The label of a category, which opens its payments. */
+@Component({
+  selector: 'app-category-link',
+  standalone: true,
+  imports: [CategoryLabelComponent, CategoryNamePipe, RouterLink],
+  template: `
+    <a [routerLink]="['/cash-flow/category', category.id]" [queryParams]="params">
+      <app-category-label [category]="category">{{ category | categoryName }}</app-category-label>
+    </a>`,
+  styles: `
+    a {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      gap: 6px;
+      color: var(--app-accent);
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    /* without a text for screen readers, where the browser knows that */
+    a::after {
+      content: '›';
+      content: '›' / '';
+    }`
+})
+export class CategoryLinkComponent {
+  @Input({required: true}) category!: Pick<Category, 'id' | 'name' | 'standard'>;
+  /** the days and the account the payments are of */
+  @Input({required: true}) params: Params = {};
+}

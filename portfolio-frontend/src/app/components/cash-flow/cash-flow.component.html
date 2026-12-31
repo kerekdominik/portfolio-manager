@@ -85,7 +85,7 @@
               {{ 'cashFlow.moneyIn' | t }} <b><app-figure [value]="flow.uncategorisedIn" [currency]="flow.currency" [hidden]="hidden"></app-figure></b> ·
               {{ 'cashFlow.moneyOut' | t }} <b><app-figure [value]="flow.uncategorisedOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
             </span>
-            <a class="button" routerLink="/transactions/sort-out" [queryParams]="{from: flow.from, to: flow.to, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+            <a class="button" routerLink="/transactions/sort-out" [queryParams]="paramsOf(flow)">{{ 'cashFlow.showWithoutCategory' | t }}</a>
           </p>
         }
         @if (flow.withoutRate) {
@@ -125,14 +125,14 @@
           @if (sankey; as way) {
             <section class="card way">
               <h3>{{ 'cashFlow.way' | t }}</h3>
-              <app-sankey [sankey]="way" [currency]="flow.currency" [hidden]="hidden"></app-sankey>
+              <app-sankey [sankey]="way" [currency]="flow.currency" [hidden]="hidden" [params]="paramsOf(flow)"></app-sankey>
             </section>
           }
 
           @if (flow.changes) {
             <section class="card changes">
               <h3>{{ 'cashFlow.changes' | t }}</h3>
-              <app-changes [changes]="flow.changes" [currency]="flow.currency" [hidden]="hidden"></app-changes>
+              <app-changes [changes]="flow.changes" [currency]="flow.currency" [hidden]="hidden" [params]="paramsOf(flow)"></app-changes>
             </section>
           }
 
@@ -153,7 +153,7 @@
             <ul>
               @for (category of flow.spending; track category.id) {
                 <li>
-                  <app-category-label [category]="category">{{ categoryName(category) }}</app-category-label>
+                  <app-category-link [category]="category" [params]="paramsOf(flow)"></app-category-link>
                   <b class="spent"><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
                 </li>
               } @empty {
@@ -172,7 +172,7 @@
         @if (flow.months.length) {
           <section class="card months">
             <h3>{{ 'cashFlow.months' | t }}</h3>
-            <app-months [months]="flow.months" [currency]="flow.currency" [hidden]="hidden"></app-months>
+            <app-months [months]="bars(flow.months)" [currency]="flow.currency" [hidden]="hidden"></app-months>
           </section>
         }
       }

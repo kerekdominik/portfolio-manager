@@ -1,15 +1,19 @@
 package com.portfolio.controller;
 
 import com.portfolio.dto.CashFlowDto;
+import com.portfolio.dto.CategoryPaymentsDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.CashFlowService;
+import com.portfolio.service.impl.CategoryPaymentsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,6 +27,7 @@ import java.time.LocalDate;
 public class CashFlowController {
 
     private final CashFlowService cashFlow;
+    private final CategoryPaymentsService payments;
 
     @GetMapping
     @Operation(summary = "Get the cash flow of a period in the main currency",
@@ -31,5 +36,17 @@ public class CashFlowController {
                            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
                            @RequestParam(required = false) Long account, @AuthenticationPrincipal User user) {
         return cashFlow.cashFlow(user, from, to, account);
+    }
+
+    @GetMapping("/categories/{id}")
+    @Operation(summary = "Get the payments of a category of income or spending, newest first",
+            description = "Of the same period and accounts as the cash flow, in pages of 100. The figures are of all of them.")
+    public CategoryPaymentsDto payments(@PathVariable long id,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+                                        @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+                                        @RequestParam(required = false) Long account,
+                                        @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                                        @AuthenticationPrincipal User user) {
+        return payments.payments(user, id, from, to, account, page);
     }
 }

@@ -1,17 +1,17 @@
 import '../texts';
 import { Component, Input } from '@angular/core';
+import { Params } from '@angular/router';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
-import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
-import { categoryName } from '../../../shared/category-name/category-name';
 import { CategoryChange, Changes } from '../../services/cash-flow.service';
-import { monthNames } from '../period';
-import { FigureComponent } from './figure.component';
+import { monthNames } from '../../../shared/cash-flow/period';
+import { FigureComponent } from '../../../shared/cash-flow/figure.component';
+import { CategoryLinkComponent } from './category-link.component';
 
 /** What was spent more or less on than usual, the largest difference first. */
 @Component({
   selector: 'app-changes',
   standalone: true,
-  imports: [CategoryLabelComponent, FigureComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, FigureComponent, TranslatePipe],
   template: `
     @if (!changes.months.length) {
       <p>{{ 'cashFlow.nothingToCompare' | t }}</p>
@@ -24,7 +24,7 @@ import { FigureComponent } from './figure.component';
         @for (change of visible; track change.id) {
           <li>
             <span>
-              <app-category-label [category]="change">{{ categoryName(change) }}</app-category-label>
+              <app-category-link [category]="change" [params]="params"></app-category-link>
               <small><app-figure [value]="change.amount" [currency]="currency" [hidden]="hidden"></app-figure> ·
                 {{ 'cashFlow.usually' | t }} <app-figure [value]="change.usual" [currency]="currency" [hidden]="hidden"></app-figure></small>
             </span>
@@ -64,7 +64,14 @@ import { FigureComponent } from './figure.component';
       border-top: 1px solid var(--app-line);
     }
 
+    /* the room above the text is part of the link */
+    app-category-link {
+      display: block;
+      margin: -10px 0;
+    }
+
     small {
+      position: relative;
       display: block;
       margin-top: 2px;
       color: var(--app-muted);
@@ -75,7 +82,8 @@ export class ChangesComponent {
   @Input({required: true}) changes!: Changes;
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;
-  readonly categoryName = categoryName;
+  /** what the payments of a category are opened with */
+  @Input({required: true}) params: Params = {};
   readonly monthNames = monthNames;
 
   /** Less than one unit would be shown as zero. */

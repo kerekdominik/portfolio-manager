@@ -10,7 +10,7 @@ export function categoryName(category: Pick<Category, 'name' | 'standard'>): str
 /** Impure, so that a change of language shows at once. */
 @Pipe({name: 'categoryName', standalone: true, pure: false})
 export class CategoryNamePipe implements PipeTransform {
-  transform(category: Category): string {
+  transform(category: Pick<Category, 'name' | 'standard'>): string {
     return categoryName(category);
   }
 }

@@ -1,14 +1,15 @@
 import '../texts';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, Input } from '@angular/core';
-import { FigureComponent } from './figure.component';
+import { Params, RouterLink } from '@angular/router';
+import { FigureComponent } from '../../../shared/cash-flow/figure.component';
 import { Sankey } from './sankey';
 
 /** The way of the money. The names and amounts are lists, so the drawing between them says nothing more. */
 @Component({
   selector: 'app-sankey',
   standalone: true,
-  imports: [FigureComponent, NgTemplateOutlet],
+  imports: [FigureComponent, NgTemplateOutlet, RouterLink],
   template: `
     <ng-container *ngTemplateOutlet="side; context: {$implicit: sankey.sources, name: 'sources'}"></ng-container>
     <svg aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 100 ' + sankey.height" [style.height.px]="sankey.height">
@@ -22,9 +23,19 @@ import { Sankey } from './sankey';
     <ng-template #side let-bands let-name="name">
       <ul [class]="name" [style.height.px]="sankey.height">
         @for (band of bands; track $index) {
-          <li [style.top.px]="band.middle"><span>{{ band.name }}</span> <b><app-figure [value]="band.amount" [currency]="currency" [hidden]="hidden"></app-figure></b></li>
+          <li [style.top.px]="band.middle">
+            @if (band.categoryId === undefined) {
+              <ng-container *ngTemplateOutlet="text; context: {$implicit: band}"></ng-container>
+            } @else {
+              <a [routerLink]="['/cash-flow/category', band.categoryId]" [queryParams]="params"><ng-container *ngTemplateOutlet="text; context: {$implicit: band}"></ng-container></a>
+            }
+          </li>
         }
       </ul>
+    </ng-template>
+
+    <ng-template #text let-band>
+      <span class="name">{{ band.name }}</span> <b><app-figure [value]="band.amount" [currency]="currency" [hidden]="hidden"></app-figure></b>
     </ng-template>`,
   styles: `
     :host {
@@ -60,7 +71,20 @@ import { Sankey } from './sankey';
       transform: translateY(-50%);
     }
 
-    li span {
+    a {
+      display: flex;
+      min-height: 44px;
+      flex-direction: column;
+      justify-content: center;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    a .name {
+      color: var(--app-accent);
+    }
+
+    .name {
       display: block;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -75,4 +99,6 @@ export class SankeyComponent {
   @Input({required: true}) sankey!: Sankey;
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;
+  /** what the payments of a category are opened with */
+  @Input({required: true}) params: Params = {};
 }

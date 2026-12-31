@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 
 import java.math.BigDecimal;
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.List;
@@ -236,5 +237,119 @@ class CashFlowApiTest extends StatementApiSupport {
 
         assertEquals("2026-12-31", flow.path("accounts").get(0).path("dataUntil").asText());
         assertEquals(0, flow.path("incomplete").size());
+    }
+
+    private static String payments(long category, String rest) {
+        return "/api/cashflow/categories/" + category + "?from=2026-12-01&to=2026-12-31" + rest;
+    }
+
+    private static List<String> amounts(JsonNode payments) {
+        return StreamSupport.stream(payments.spliterator(), false).map(payment -> payment.at("/transaction/day").asText() + " "
+                + payment.at("/transaction/amount").asDouble() + " " + payment.at("/transaction/currency").asText() + " "
+                + (payment.path("converted").isNull() ? null : payment.path("converted").asDouble())).toList();
+    }
+
+    private double spentOn(String category, String token) throws Exception {
+        return StreamSupport.stream(get(DECEMBER, token).path("spending").spliterator(), false)
+                .filter(one -> one.path("standard").asText().equals(category)).findFirst().orElseThrow().path("amount").asDouble();
+    }
+
+    @Test
+    void thePaymentsOfACategoryMakeUpItsFigure(CapturedOutput output) throws Exception {
+        rate("2026-12-04", "HUF", "400");
+        String token = signUp();
+        saveWith(account("First", "HUF", false), token, List.of(
+                row("Card Payment", "2026-12-02 08:00:00", "Corner Market", "-2500.00", "30.00", "HUF"),
+                row("Card Refund", "2026-12-03 08:00:00", "Corner Market", "400.00", "0.00", "HUF"),
+                row("Transfer", "2026-12-05 08:00:00", "To Invented Person", "-3000.00", "0.00", "HUF"),
+                row("Transfer", "2026-12-06 08:00:00", "To Invented Pair", "-5000.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-07 08:00:00", "Bean Cafe", "-70.00", "0.00", "HUF"),
+                row("Card Payment", "2026-11-30 23:59:59", "Corner Market", "-111.00", "0.00", "HUF")),
+                "GROCERIES", "GROCERIES", "GROCERIES", "GROCERIES", "EATING_OUT", "GROCERIES");
+        // the other sides, so two of the transfers are pairs whatever their category is
+        saveWith(account("Second", "HUF", false), token, List.of(
+                row("Transfer", "2026-12-05 08:00:00", "Transfer from Invented Person", "3000.00", "0.00", "HUF")));
+        saveWith(account("Ours", "HUF", true), token, List.of(
+                row("Transfer", "2026-12-06 08:00:00", "Transfer from Invented Person", "5000.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-08 08:00:00", "Corner Market", "-800.00", "0.00", "HUF")),
+                null, "GROCERIES");
+        saveWith(account("Euros", "EUR", false), token, List.of(
+                row("Card Payment", "2026-12-01 08:00:00", "Early Bird", "-3.00", "0.00", "EUR"),
+                row("Card Payment", "2026-12-31 23:59:59", "Night Market", "-10.00", "0.00", "EUR")),
+                "GROCERIES", "GROCERIES");
+
+        JsonNode groceries = get(payments(standard("GROCERIES", token), ""), token);
+
+        assertEquals("GROCERIES 6100.0", groceries.at("/category/standard").asText() + " " + groceries.at("/category/amount").asDouble());
+        assertEquals(spentOn("GROCERIES", token), groceries.at("/category/amount").asDouble());
+        assertEquals("HUF", groceries.path("currency").asText());
+        assertEquals("2026-12-01 2026-12-31", groceries.path("from").asText() + " " + groceries.path("to").asText());
+        assertEquals(List.of("2026-12-31 -10.0 EUR -4000.0", "2026-12-03 400.0 HUF 400.0", "2026-12-02 -2500.0 HUF -2500.0",
+                "2026-12-01 -3.0 EUR null"), amounts(groceries.path("payments")));
+        assertEquals(1, groceries.path("withoutRate").asInt());
+        assertFalse(groceries.path("more").asBoolean());
+        assertTrue(groceries.path("accountName").isNull());
+        JsonNode first = groceries.at("/payments/2/transaction");
+        assertEquals("Corner Market First SHOP 30.0", first.path("shop").asText() + " " + first.path("accountName").asText() + " "
+                + first.path("rememberedBy").asText() + " " + first.path("fee").asDouble());
+
+        JsonNode joint = get(payments(standard("JOINT_ACCOUNT", token), ""), token);
+        assertEquals(List.of("2026-12-06 -5000.0 HUF -5000.0"), amounts(joint.path("payments")));
+        assertEquals(spentOn("JOINT_ACCOUNT", token), joint.at("/category/amount").asDouble());
+        assertEquals("JOINT_ACCOUNT", joint.at("/payments/0/transaction/pair/type").asText());
+        assertFalse(output.getAll().contains("shop=Corner"));
+    }
+
+    @Test
+    void aCorrectedPaymentLeavesItsCategory() throws Exception {
+        String token = signUp();
+        saveWith(account("First", "HUF", false), token, List.of(
+                row("Card Payment", "2026-12-02 08:00:00", "Corner Market", "-300.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-03 08:00:00", "Corner Market", "-200.00", "0.00", "HUF")), "GROCERIES", "GROCERIES");
+        long groceries = standard("GROCERIES", token);
+        long id = get(payments(groceries, ""), token).at("/payments/0/transaction/id").asLong();
+
+        assertEquals(200, put("/api/transactions/" + id + "/category",
+                "{\"categoryId\":" + standard("SHOPPING", token) + ",\"all\":true}", token).statusCode());
+
+        JsonNode left = get(payments(groceries, ""), token);
+        assertEquals(0, left.path("payments").size());
+        assertEquals(0, left.at("/category/amount").asDouble());
+        assertEquals(500, get(payments(standard("SHOPPING", token), ""), token).at("/category/amount").asDouble());
+    }
+
+    @Test
+    void thePaymentsOfACategoryAreGivenToTheirUserOnly() throws Exception {
+        String token = signUp();
+        saveWith(account("First", "HUF", false), token,
+                List.of(row("Card Payment", "2026-12-05 08:00:00", "Bean Cafe", "-300.00", "0.00", "HUF")), "EATING_OUT");
+        saveWith(account("Second", "HUF", false), token,
+                List.of(row("Card Payment", "2026-12-06 08:00:00", "Bean Bar", "-500.00", "0.00", "HUF")), "EATING_OUT");
+        saveWith(account("Ours", "HUF", true), token,
+                List.of(row("Card Payment", "2026-12-07 08:00:00", "Bean Box", "-700.00", "0.00", "HUF")), "EATING_OUT");
+        long eatingOut = standard("EATING_OUT", token);
+        JsonNode list = get("/api/bank-accounts", token);
+
+        JsonNode second = get(payments(eatingOut, "&account=" + list.get(1).path("id").asLong()), token);
+        assertEquals(List.of("2026-12-06 -500.0 HUF -500.0"), amounts(second.path("payments")));
+        assertEquals("Second", second.path("accountName").asText());
+
+        String stranger = signUp();
+        long pets = json.readTree(send(to("/api/categories").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers
+                .ofString("{\"name\":\"Pets\",\"type\":\"SPENDING\",\"fixed\":false}")), token).body()).path("id").asLong();
+        assertEquals(200, status(payments(pets, ""), token));
+        assertEquals(404, status(payments(pets, ""), stranger));
+        assertEquals(404, status(payments(999_999, ""), token));
+        assertEquals(404, status(payments(eatingOut, "&account=" + list.get(2).path("id").asLong()), token));
+        assertEquals(404, status(payments(eatingOut, "&account=" + list.get(0).path("id").asLong()), stranger));
+        assertEquals(0, get(payments(eatingOut, ""), stranger).path("payments").size());
+        assertEquals(401, status(payments(eatingOut, ""), null));
+        // neither income nor spending, so it is no category of the screen
+        assertEquals(404, status(payments(standard("OWN_TRANSFER", token), ""), token));
+
+        assertEquals(400, status(payments(eatingOut, "&page=-1"), token));
+        assertEquals(0, get(payments(eatingOut, "&page=2147483647"), token).path("payments").size());
+        assertEquals("The first day must not be after the last day",
+                error(send(to("/api/cashflow/categories/" + eatingOut + "?from=2026-12-02&to=2026-12-01").GET(), token)));
     }
 }

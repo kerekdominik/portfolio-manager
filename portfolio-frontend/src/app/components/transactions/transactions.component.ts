@@ -5,24 +5,17 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { Key, t } from '../../core/i18n/i18n';
+import { t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
-import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
+import { Category, CategoryService } from '../services/category.service';
 import { reason } from '../services/reason';
-import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
-import { categoryName } from '../../shared/category-name/category-name';
-import { choiceName, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
-import { CategorySelectComponent } from './categories/category-select.component';
-import { details } from './details';
-
-const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
-  TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
-};
+import { CategoryChoice, CategoryFormComponent } from './categories/category-form.component';
+import { TransactionTextComponent } from './transaction-text.component';
 
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, CategoryLabelComponent, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink, TransactionTextComponent],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
@@ -47,12 +40,6 @@ export class TransactionsComponent implements OnInit {
 
   /** the id of the transaction whose category is being changed */
   categorised: number | null = null;
-  category: number | null = null;
-  all = false;
-  investedIn: InvestmentAccount | null = null;
-  readonly sameLabels = SAME_LABELS;
-  readonly details = details;
-  readonly pairLabel = pairLabel;
   /** the id of the transaction whose pair is being undone, or could not be */
   undoing: number | null = null;
 
@@ -126,42 +113,10 @@ export class TransactionsComponent implements OnInit {
       .flatMap(({pockets}) => pockets.map(({name}) => name));
   }
 
-  categoryOf({categoryId}: Transaction): Category | undefined {
-    return this.categories.find(({id}) => id === categoryId);
-  }
-
-  categoryText(transaction: Transaction, category: Category): string {
-    if (this.lacksPlace(transaction)) {
-      return `${categoryName(category)} · ${t('categories.investedIn')}`;
-    }
-    return choiceName(category, transaction.investedIn);
-  }
-
-  /** An investment that was not asked where it went, for example one moved there from a deleted category. */
-  lacksPlace({categoryId, investedIn}: Transaction): boolean {
-    return categoryId !== null && !investedIn && this.isInvesting(categoryId);
-  }
-
-  missingSide({missingSide, amount}: Transaction): Key | null {
-    if (missingSide === 'OUTSIDE') {
-      return amount < 0 ? 'transfers.movedOut' : 'transfers.movedIn';
-    }
-    return missingSide ? 'transfers.notUploaded' : null;
-  }
-
   editCategory(transaction: Transaction): void {
     this.edited = null;
     this.categorised = transaction.id;
-    this.category = transaction.categoryId;
-    this.investedIn = transaction.investedIn;
-    // a shop mostly has one category, unless the user said otherwise. As in the preview only for the first one
-    this.all = transaction.rememberedBy === 'SHOP' && transaction.categoryId === null && !transaction.decideEachTime;
     this.correctionError = '';
-  }
-
-  /** An investment is only complete with the account it went to. */
-  get complete(): boolean {
-    return this.category !== null && (this.investedIn !== null || !this.isInvesting(this.category));
   }
 
   /** The two sides can be on different pages and can have found others, so the list is loaded again. */
@@ -184,29 +139,20 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
-  private isTransfer(categoryId: number): boolean {
-    return this.categories.some(({id, type}) => id === categoryId && type === 'TRANSFER');
-  }
-
-  private isInvesting(categoryId: number): boolean {
-    return this.categories.some(({id, type}) => id === categoryId && type === 'INVESTING');
-  }
-
-  correctCategory(transaction: Transaction, categoryId: number): void {
+  correctCategory(transaction: Transaction, {category, all, investedIn}: CategoryChoice): void {
     this.correcting = true;
     this.correctionError = '';
-    const investedIn = this.isInvesting(categoryId) ? this.investedIn : null;
-    this.categoryService.correct(transaction.id, categoryId, this.all, investedIn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.categoryService.correct(transaction.id, category.id, all, investedIn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: changed => {
         this.correcting = false;
         this.categorised = null;
-        if (this.withoutCategory || this.isTransfer(categoryId)) {
+        if (this.withoutCategory || category.type === 'TRANSFER') {
           // the pages have moved without the corrected ones, or the server knows about the other side
           this.reload();
           return;
         }
         const ids = new Set(changed);
-        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId, investedIn, missingSide: null} : listed);
+        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId: category.id, investedIn, missingSide: null} : listed);
       },
       error: err => {
         this.correcting = false;
@@ -247,13 +193,6 @@ export class TransactionsComponent implements OnInit {
         this.correctionError = reason(err, t('transactions.correctFailed'));
       }
     });
-  }
-
-  label(transaction: Transaction): string {
-    if (transaction.move) {
-      return t(MOVES[transaction.move]);
-    }
-    return transaction.shop ?? transaction.partner ?? t(KIND_NAMES[transaction.kind]);
   }
 
   /** An answer that is still on its way belongs to the previous choice. */

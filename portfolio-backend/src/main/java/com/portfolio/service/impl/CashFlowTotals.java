@@ -12,6 +12,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /** Adds up transactions in the main currency, and counts those that cannot be. Nothing is rounded before the end. */
 class CashFlowTotals {
@@ -161,6 +163,12 @@ class CashFlowTotals {
     /** The largest first. */
     List<CategoryAmount> income() {
         return largestFirst(income);
+    }
+
+    /** What was spent on it, or came in as this income. Zero without transactions. */
+    BigDecimal amount(long categoryId) {
+        return Stream.of(spending, income).map(amounts -> amounts.get(categoryId)).filter(Objects::nonNull)
+                .map(CategoryAmount::amount).findFirst().orElse(BigDecimal.ZERO);
     }
 
     private static List<CategoryAmount> largestFirst(Map<Long, CategoryAmount> amounts) {

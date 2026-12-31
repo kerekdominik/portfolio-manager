@@ -113,9 +113,9 @@ class CashFlowServiceTest {
     @BeforeEach
     void setUp() {
         user.setMainCurrency(MainCurrency.HUF);
-        service = new CashFlowService(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
-                Mappers.getMapper(CategoryMapper.class), Mappers.getMapper(BankMapper.class),
-                Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+        service = new CashFlowService(new CashFlowSource(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
+                Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)),
+                Mappers.getMapper(CategoryMapper.class), Mappers.getMapper(BankMapper.class));
         lenient().when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, euros));
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
                 Optional.of(new DayRate(from.equals(to) ? BigDecimal.ONE : new BigDecimal("400.123"), day)));

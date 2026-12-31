@@ -1,10 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { CashFlowComponent } from './cash-flow.component';
 import { Changes } from '../services/cash-flow.service';
 import { setLanguage } from '../../core/i18n/i18n';
+import { routes } from '../../app-routing.module';
 
 describe('CashFlowComponent', () => {
   let fixture: ComponentFixture<CashFlowComponent>;
@@ -290,6 +291,59 @@ describe('CashFlowComponent', () => {
     enter('.kind', 'quarter');
     respond({}, '?from=2026-10-01&to=2026-12-31');
     expect(text('h2')).toBe('2026. 4. negyedév');
+  });
+
+  const links = (selector: string) => Array.from(page.querySelectorAll(`${selector} a`), link => `${link.textContent!.replace(/\s+/g, ' ').trim()} ${link.getAttribute('href')}`);
+  const DECEMBER = 'from=2026-12-01&to=2026-12-31';
+
+  it('opens the payments of each category, for the period and account that are shown', () => {
+    respond();
+    enter('.account', '1');
+    respond({}, `?${DECEMBER}&account=1`);
+
+    const rest = `${DECEMBER}&account=1`;
+    expect(links('.spending')).toEqual([`Groceries /cash-flow/category/21?${rest}`, `Pets /cash-flow/category/30?${rest}`]);
+    expect(links('.changes')).toEqual([`Health /cash-flow/category/22?${rest}`, `Groceries /cash-flow/category/21?${rest}`]);
+    // what is no category of its own stays plain
+    expect(links('.sources')).toEqual([`Salary Ft 600,000 /cash-flow/category/20?${rest}`, `Pets Ft 500 /cash-flow/category/30?${rest}`]);
+    expect(links('.uses')).toEqual([`Groceries Ft 300,000 /cash-flow/category/21?${rest}`]);
+    for (const link of Array.from(page.querySelectorAll('.spending a, .changes a'))) {
+      expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    expect(routes.some(({path}) => path === 'cash-flow/category/:id')).toBeTrue();
+  });
+
+  it('starts with the period and account of the address', () => {
+    respond();
+    const start = (params: Record<string, string>) => {
+      TestBed.inject(ActivatedRoute).snapshot = {queryParamMap: convertToParamMap(params)} as ActivatedRouteSnapshot;
+      open();
+    };
+
+    start({from: '2026-10-01', to: '2026-12-31', account: '1'});
+    respond({}, '?from=2026-10-01&to=2026-12-31&account=1');
+    expect(text('h2')).toBe('Q4 2026');
+    expect(page.querySelector<HTMLSelectElement>('.account')!.value).toBe('1');
+
+    // days the server would refuse
+    start({from: '2026-12-31', to: '2026-12-01'});
+    respond();
+    expect(text('h2')).toBe('December 2026');
+  });
+
+  it('keeps the period and account in the address, so that going back finds them', () => {
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    respond();
+    expect(navigate).not.toHaveBeenCalled();
+
+    press('.previous');
+    respond({}, '?from=2026-11-01&to=2026-11-30');
+    enter('.account', '1');
+    respond({}, '?from=2026-11-01&to=2026-11-30&account=1');
+
+    expect(navigate.calls.allArgs().map(([, extras]) => extras)).toEqual([null, 1].map(account => jasmine.objectContaining({
+      queryParams: {from: '2026-11-01', to: '2026-11-30', account}, replaceUrl: true
+    })));
   });
 
   it('fits a phone of 360 px', () => {

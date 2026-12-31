@@ -52,6 +52,11 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   {
+    path: 'cash-flow/category/:id',
+    loadComponent: () => import('./components/transactions/category-payments/category-payments.component').then(m => m.CategoryPaymentsComponent),
+    canActivate: [AuthGuard]
+  },
+  {
     path: 'profile',
     loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
     canActivate: [AuthGuard]

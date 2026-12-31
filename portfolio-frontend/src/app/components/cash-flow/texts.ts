@@ -3,9 +3,6 @@ import { addTexts } from '../../core/i18n/i18n';
 /** Kept out of the start bundle: these texts are loaded with the screen. */
 const en = {
   'cashFlow.title': 'Cash flow',
-  'cashFlow.hide': 'Hide amounts',
-  'cashFlow.show': 'Show amounts',
-  'cashFlow.hiddenAmount': 'Hidden',
   'cashFlow.loading': 'Loading your cash flow',
   'cashFlow.loadFailed': 'Your cash flow could not be loaded.',
   'cashFlow.noAccounts': 'You have no bank account of your own here yet. Upload a statement to see your cash flow.',
@@ -14,13 +11,11 @@ const en = {
   'cashFlow.dataUntil': 'Data until',
   'cashFlow.noData': 'no statement',
   'cashFlow.account': 'Account',
-  'cashFlow.allAccounts': 'All accounts',
   'cashFlow.period': 'Period',
   'cashFlow.month': 'Month',
   'cashFlow.quarter': 'Quarter',
   'cashFlow.year': 'Year',
   'cashFlow.custom': 'Custom',
-  'cashFlow.quarterOf': 'Q{quarter} {year}',
   'cashFlow.previous': 'Previous period',
   'cashFlow.next': 'Next period',
   'cashFlow.from': 'First day',
@@ -50,17 +45,11 @@ const en = {
   'cashFlow.otherAndFees': 'Other and fees',
   'cashFlow.kept': 'Kept as cash',
   'cashFlow.changes': 'What changed',
-  'cashFlow.comparedWith': 'Compared with the average of {months}.',
-  'cashFlow.comparedWithOne': 'Compared with {months}.',
   'cashFlow.nothingToCompare': 'None of the three months before has all statements, so there is nothing to compare with.',
   'cashFlow.nothingChanged': 'You spent as much as usual in every category.',
-  'cashFlow.usually': 'usually',
   'cashFlow.leftOutOfChanges': '{count} transactions of these months are left out, because they have no category or exchange rate.',
   'cashFlow.oneLeftOutOfChanges': '1 transaction of these months is left out, because it has no category or exchange rate.',
-  'cashFlow.months': 'Money in and out by month',
-  'cashFlow.notComplete': 'not complete',
-  'cashFlow.leftOut': '{count} transactions left out',
-  'cashFlow.oneLeftOut': '1 transaction left out'
+  'cashFlow.months': 'Money in and out by month'
 };
 
 type Texts = typeof en;
@@ -71,9 +60,6 @@ declare module '../../core/i18n/i18n' {
 
 const hu: Record<keyof Texts, string> = {
   'cashFlow.title': 'Pénzforgalom',
-  'cashFlow.hide': 'Összegek elrejtése',
-  'cashFlow.show': 'Összegek megjelenítése',
-  'cashFlow.hiddenAmount': 'Elrejtve',
   'cashFlow.loading': 'Pénzforgalom betöltése',
   'cashFlow.loadFailed': 'A pénzforgalmat nem sikerült betölteni.',
   'cashFlow.noAccounts': 'Még nincs itt saját bankszámlád. Tölts fel egy kivonatot, hogy lásd a pénzforgalmadat.',
@@ -82,13 +68,11 @@ const hu: Record<keyof Texts, string> = {
   'cashFlow.dataUntil': 'Adatok eddig',
   'cashFlow.noData': 'nincs kivonat',
   'cashFlow.account': 'Számla',
-  'cashFlow.allAccounts': 'Minden számla',
   'cashFlow.period': 'Időszak',
   'cashFlow.month': 'Hónap',
   'cashFlow.quarter': 'Negyedév',
   'cashFlow.year': 'Év',
   'cashFlow.custom': 'Egyéni',
-  'cashFlow.quarterOf': '{year}. {quarter}. negyedév',
   'cashFlow.previous': 'Előző időszak',
   'cashFlow.next': 'Következő időszak',
   'cashFlow.from': 'Első nap',
@@ -118,17 +102,11 @@ const hu: Record<keyof Texts, string> = {
   'cashFlow.otherAndFees': 'Egyéb és díjak',
   'cashFlow.kept': 'Számlán maradt',
   'cashFlow.changes': 'Mi változott',
-  'cashFlow.comparedWith': 'E hónapok átlagához képest: {months}.',
-  'cashFlow.comparedWithOne': 'Ehhez a hónaphoz képest: {months}.',
   'cashFlow.nothingToCompare': 'Az előző három hónap egyikéhez sincs meg minden kivonat, ezért nincs mivel összehasonlítani.',
   'cashFlow.nothingChanged': 'Minden kategóriában a szokásos összeget költötted.',
-  'cashFlow.usually': 'általában',
   'cashFlow.leftOutOfChanges': 'E hónapokból {count} tranzakció kimaradt, mert nincs kategóriájuk vagy árfolyamuk.',
   'cashFlow.oneLeftOutOfChanges': 'E hónapokból 1 tranzakció kimaradt, mert nincs kategóriája vagy árfolyama.',
-  'cashFlow.months': 'Bevétel és kiadás havonta',
-  'cashFlow.notComplete': 'nem teljes',
-  'cashFlow.leftOut': '{count} tranzakció kimaradt',
-  'cashFlow.oneLeftOut': '1 tranzakció kimaradt'
+  'cashFlow.months': 'Bevétel és kiadás havonta'
 };
 
 addTexts({en, hu}, {}, []);
