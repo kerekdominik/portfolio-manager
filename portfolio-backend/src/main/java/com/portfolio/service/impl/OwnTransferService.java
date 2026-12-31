@@ -50,12 +50,16 @@ public class OwnTransferService {
     private final BankMapper mapper;
 
     /**
-     * Pairs all transactions anew, so that it does not matter which statement was uploaded first. Exchanges and payments to Revolut are own transfers
-     * also without their other side.
+     * Pairs all transactions anew, so that it does not matter which statement was uploaded first. Exchanges and
+     * payments to Revolut are own transfers also without their other side.
      */
     @Transactional
     public void recognise(User user) {
         users.lock(user.getId());
+        pairAnew(user);
+    }
+
+    private void pairAnew(User user) {
         Map<List<Long>, TransferPair> found = match(user, List.of(), (one, other) -> false).stream()
                 .map(pair -> new TransferPair((BankTransaction) pair.outgoing().id(), (BankTransaction) pair.incoming().id(), false))
                 .collect(Collectors.toMap(OwnTransferService::ids, Function.identity()));
@@ -75,7 +79,7 @@ public class OwnTransferService {
                 .orElseThrow(() -> new NotFoundException("Transfer not found"));
         pair.setUndone(true);
         pairs.saveAndFlush(pair);
-        recognise(user);
+        pairAnew(user);
     }
 
     /** Remembers that the user does not want them to be paired. */

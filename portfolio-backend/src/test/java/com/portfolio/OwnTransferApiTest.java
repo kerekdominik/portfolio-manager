@@ -11,6 +11,7 @@ import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Money moved between the user's own accounts. All statements here are invented. */
@@ -92,7 +93,7 @@ class OwnTransferApiTest extends StatementApiSupport {
             assertEquals("OWN_TRANSFER Second", pair(of("First", token)));
             assertEquals("OWN_TRANSFER First", pair(of("Second", token)));
             assertEquals(0, withoutCategory(token));
-            assertFalse(of("First", token).path("missingSide").asText().equals("OUTSIDE"));
+            assertNotEquals("OUTSIDE", of("First", token).path("missingSide").asText());
         }
     }
 
@@ -102,11 +103,11 @@ class OwnTransferApiTest extends StatementApiSupport {
         saveConfirmed(HEADER + FORINTS, named("Forints", "HUF", false), token);
         JsonNode alone = of("Forints", token);
         assertEquals("OWN_TRANSFER", standard(alone, token));
-        assertTrue(alone.path("missingSide").asText().equals("OUTSIDE"));
+        assertEquals("OUTSIDE", alone.path("missingSide").asText());
 
         saveConfirmed(HEADER + EUROS, named("Euros", "EUR", false), token);
         assertEquals("OWN_TRANSFER Euros", pair(of("Forints", token)));
-        assertFalse(of("Forints", token).path("missingSide").asText().equals("OUTSIDE"));
+        assertNotEquals("OUTSIDE", of("Forints", token).path("missingSide").asText());
     }
 
     @Test
@@ -114,7 +115,7 @@ class OwnTransferApiTest extends StatementApiSupport {
         String token = signUp();
         saveOtp(topUp(), token);
         assertEquals("OWN_TRANSFER", standard(of("Salary", token), token));
-        assertTrue(of("Salary", token).path("missingSide").asText().equals("OUTSIDE"));
+        assertEquals("OUTSIDE", of("Salary", token).path("missingSide").asText());
 
         saveConfirmed(HEADER + TOPPED_UP, named("Everyday", "HUF", false), token);
         assertEquals("OWN_TRANSFER Everyday", pair(of("Salary", token)));
@@ -131,7 +132,7 @@ class OwnTransferApiTest extends StatementApiSupport {
         assertEquals("CONTRIBUTION Salary", pair(of("Ours", token)));
         assertEquals("JOINT_ACCOUNT", standard(of("Salary", token), token));
         assertTrue(of("Ours", token).path("categoryId").isNull());
-        assertFalse(of("Salary", token).path("missingSide").asText().equals("OUTSIDE"));
+        assertNotEquals("OUTSIDE", of("Salary", token).path("missingSide").asText());
         assertEquals(0, withoutCategory(token));
     }
 

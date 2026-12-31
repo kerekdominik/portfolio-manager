@@ -6,6 +6,7 @@ import com.portfolio.entity.enums.TransactionKind;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -91,10 +92,16 @@ final class TransferMatcher {
             List<Side> incoming = unpaired(group, false);
             unpaired(group, true).stream()
                     .flatMap(out -> incoming.stream().filter(in -> areBetweenBanks(out, in) && canPair(out, in)).map(in -> new Pair(out, in)))
-                    .sorted(Comparator.comparing(pair -> Duration.between(pair.outgoing().startedAt(), pair.incoming().startedAt()).abs()))
+                    .sorted(Comparator.comparing(TransferMatcher::timeBetween))
                     .filter(pair -> !paired.contains(pair.outgoing()) && !paired.contains(pair.incoming()))
                     .forEachOrdered(pair -> pair(pair.outgoing(), pair.incoming()));
         }
+    }
+
+    /** The statements have no time zone. Only the order of the distances matters, so any one zone for both sides will do. */
+    private static Duration timeBetween(Pair pair) {
+        return Duration.between(pair.outgoing().startedAt().atOffset(ZoneOffset.UTC),
+                pair.incoming().startedAt().atOffset(ZoneOffset.UTC)).abs();
     }
 
     private static boolean areBetweenBanks(Side one, Side other) {

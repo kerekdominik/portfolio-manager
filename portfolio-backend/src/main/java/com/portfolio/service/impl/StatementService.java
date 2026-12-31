@@ -193,7 +193,7 @@ public class StatementService {
                 if (seen.outgoing().id() instanceof Integer number) {
                     boolean joint = sectionOf.get(number).joint();
                     found.put(number, seen.incoming().id() instanceof BankTransaction saved ? ownTransfers.toDto(joint, saved)
-                            : inSameFile(joint, rows.get((Integer) seen.incoming().id()), sectionOf.get((Integer) seen.incoming().id())));
+                            : inSameFile(joint, rows.get(seen.incoming().id()), sectionOf.get(seen.incoming().id())));
                 }
             }
         }
@@ -205,9 +205,10 @@ public class StatementService {
                 otherSide.row().completedAt().toLocalDate(), null, otherSide.number());
     }
 
-    private static UndonePairDto toUndone(Side one, Side other) {
-        return new UndonePairDto(one.id() instanceof Integer row ? row : null,
-                other.id() instanceof BankTransaction saved ? saved.getId() : null, other.id() instanceof Integer row ? row : null);
+    private static UndonePairDto toUndone(Side added, Side otherSide) {
+        return new UndonePairDto(added.id() instanceof Integer row ? row : null,
+                otherSide.id() instanceof BankTransaction saved ? saved.getId() : null,
+                otherSide.id() instanceof Integer row ? row : null);
     }
 
     private static void checkRows(MarkedStatement statement, List<UndonePairDto> undonePairs) {
