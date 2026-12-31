@@ -68,6 +68,7 @@
 
 /* stays in view, because the line it is about has left the list */
 .undo-bar {
+  display: block;
   position: sticky;
   bottom: 8px;
   z-index: 1;

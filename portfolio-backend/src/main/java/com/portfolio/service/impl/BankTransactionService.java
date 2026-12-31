@@ -13,9 +13,11 @@ import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
+import com.portfolio.mapper.BankMapper.CategoryOfTransaction;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
@@ -84,9 +86,10 @@ public class BankTransactionService {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
                 Category category = ownTransfers.categoryOf(pair.type());
-                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, null, false);
+                return mapper.toDto(transaction, null,
+                        category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false), pair, null);
             }
-            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, null, false)
+            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null)
                     : unpaired(transaction, imported, decidedEachTime);
         }).getContent(), found.hasNext());
     }
@@ -97,11 +100,11 @@ public class BankTransactionService {
         RememberedBy rememberedBy = key == null ? null : key.by();
         boolean decideEachTime = decidedEachTime.contains(key);
         if (category == null) {
-            return mapper.toDto(transaction, null, rememberedBy, null, null, null, null, decideEachTime);
+            return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime), null, null);
         }
-        return mapper.toDto(transaction, null, rememberedBy, category.getId(),
-                category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null, null,
-                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null, decideEachTime);
+        InvestmentAccount investedIn = category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null;
+        return mapper.toDto(transaction, null, new CategoryOfTransaction(category.getId(), investedIn, rememberedBy, decideEachTime), null,
+                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
     }
 
     private static Move move(BankTransaction transaction) {

@@ -60,7 +60,7 @@
           @for (line of shown; track line.transactionId) {
             <li class="transaction line">
               <label class="tick">
-                <input #ticker type="checkbox" [checked]="ticked.has(line.transactionId)" [disabled]="busy" (change)="tick(line, ticker.checked)"
+                <input type="checkbox" [checked]="ticked.has(line.transactionId)" [disabled]="busy" (change)="toggle(line)"
                        [attr.aria-label]="'sortOut.tick' | t:{name: sameName(line)}">
               </label>
               <span class="who">
@@ -112,12 +112,12 @@
     }
   }
 
-  <div class="undo-bar" role="status">
+  <output class="undo-bar">
     @if (done.at(-1); as last) {
       <span class="card">
         <span>{{ last.text }}</span>
         <button type="button" class="undo" [disabled]="busy" (click)="undo()">{{ 'accounts.undo' | t }}</button>
       </span>
     }
-  </div>
+  </output>
 </main>

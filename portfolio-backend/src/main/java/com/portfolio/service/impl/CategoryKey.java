@@ -14,10 +14,13 @@ record CategoryKey(RememberedBy by, String value) {
     static CategoryKey of(TransactionKind kind, String shop, String partnerHash, BigDecimal amount) {
         return switch (kind) {
             case CARD -> shop == null ? null : new CategoryKey(RememberedBy.SHOP, shop);
-            case TRANSFER -> partnerHash == null ? null
-                    : new CategoryKey(amount.signum() < 0 ? RememberedBy.PARTNER_SENT : RememberedBy.PARTNER_RECEIVED, partnerHash);
+            case TRANSFER -> partnerHash == null ? null : new CategoryKey(partner(amount), partnerHash);
             case EXCHANGE, CASH, FEE, INTEREST -> new CategoryKey(RememberedBy.KIND, kind.name());
         };
+    }
+
+    private static RememberedBy partner(BigDecimal amount) {
+        return amount.signum() < 0 ? RememberedBy.PARTNER_SENT : RememberedBy.PARTNER_RECEIVED;
     }
 
     static CategoryKey of(BankTransaction transaction) {

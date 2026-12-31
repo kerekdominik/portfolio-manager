@@ -88,10 +88,16 @@ export class SortOutComponent implements OnInit {
   }
 
   get scopeName(): string {
-    const {from, to, account} = this.scope;
-    const days = from && to ? `${day(from)} – ${day(to)}` : from ? t('sortOut.since', {day: day(from)}) : t('sortOut.everything');
-    const name = this.accounts.find(({id}) => id === account)?.name;
-    return name ? `${days} · ${name}` : days;
+    const name = this.accounts.find(({id}) => id === this.scope.account)?.name;
+    return name ? `${this.days} · ${name}` : this.days;
+  }
+
+  private get days(): string {
+    const {from, to} = this.scope;
+    if (!from) {
+      return t('sortOut.everything');
+    }
+    return to ? `${day(from)} – ${day(to)}` : t('sortOut.since', {day: day(from)});
   }
 
   sort(byAmount: boolean): void {
@@ -112,11 +118,9 @@ export class SortOutComponent implements OnInit {
     return totals.map(total => amount(total.amount, total.currency)).join(' · ');
   }
 
-  tick({transactionId}: Line, ticked: boolean): void {
-    if (ticked) {
+  toggle({transactionId}: Line): void {
+    if (!this.ticked.delete(transactionId)) {
       this.ticked.add(transactionId);
-    } else {
-      this.ticked.delete(transactionId);
     }
   }
 

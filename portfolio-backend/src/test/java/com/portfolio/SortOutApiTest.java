@@ -36,7 +36,7 @@ class SortOutApiTest extends StatementApiSupport {
     }
 
     private static String row(String type, String day, String text, String amount, String currency) {
-        return "%s,Current,%s 08:00:00,%s 08:00:00,%s,%s,0.00,%s,COMPLETED,1.00\n".formatted(type, day, day, text, amount, currency);
+        return "%s,Current,%s 08:00:00,%s 08:00:00,%s,%s,0.00,%s,COMPLETED,1.00".formatted(type, day, day, text, amount, currency) + "\n";
     }
 
     private void saved(String... rows) throws Exception {
