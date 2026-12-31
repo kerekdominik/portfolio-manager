@@ -27,6 +27,7 @@ import com.portfolio.repository.UserRepository;
 import com.portfolio.service.impl.TransferMatcher.Pair;
 import com.portfolio.service.impl.TransferMatcher.Side;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -70,6 +71,7 @@ public class StatementService {
     private final OwnTransferService ownTransfers;
     private final StatementHasher hasher;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     /**
      * @param number      its place in the file
@@ -291,6 +293,9 @@ public class StatementService {
         }
         keepApart(user, undonePairs, savedRows);
         ownTransfers.recognise(user);
+        if (added > 0) {
+            events.publishEvent(new StatementSavedEvent());
+        }
         return added;
     }
 

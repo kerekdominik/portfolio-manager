@@ -15,6 +15,7 @@ import com.portfolio.entity.enums.CategoryType;
 import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.entity.enums.StandardCategory;
 import com.portfolio.exception.NotFoundException;
+import com.portfolio.mapper.BankMapper;
 import com.portfolio.mapper.CategoryMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
@@ -41,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -112,7 +114,8 @@ class CashFlowServiceTest {
     void setUp() {
         user.setMainCurrency(MainCurrency.HUF);
         service = new CashFlowService(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
-                Mappers.getMapper(CategoryMapper.class), Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+                Mappers.getMapper(CategoryMapper.class), Mappers.getMapper(BankMapper.class),
+                Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
         lenient().when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, euros));
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
                 Optional.of(new DayRate(from.equals(to) ? BigDecimal.ONE : new BigDecimal("400.123"), day)));
@@ -252,6 +255,44 @@ class CashFlowServiceTest {
 
         // nothing is known about the time before the first statement, and an account may not have existed then
         assertEquals(List.of(new IncompleteDto(1L, months("2026-07"))), year.incomplete());
+    }
+
+    /** The months of 2026 that are not complete with statements of those days. */
+    private List<YearMonth> incompleteWith(String... firstAndLastDays) {
+        when(imports.findByUser(user)).thenReturn(IntStream.range(0, firstAndLastDays.length / 2)
+                .mapToObj(i -> statement(everyday, firstAndLastDays[2 * i], firstAndLastDays[2 * i + 1])).toList());
+        return service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), 1L).incomplete().stream()
+                .flatMap(account -> account.months().stream()).toList();
+    }
+
+    @Test
+    void testALongHoleBetweenTwoStatementsMarksTheMonthsItReachesInto() {
+        assertEquals(months("2026-10", "2026-11"), incompleteWith("2026-11-28", "2026-12-31", "2026-01-01", "2026-10-05"));
+        // three days of October are too few to say something
+        assertEquals(months("2026-11"), incompleteWith("2026-01-01", "2026-10-28", "2026-11-20", "2026-12-31"));
+        assertEquals(months("2026-10", "2026-11"), incompleteWith("2026-01-01", "2026-10-27", "2026-11-20", "2026-12-31"));
+    }
+
+    @Test
+    void testAShortHoleSaysNothing() {
+        assertEquals(List.of(), incompleteWith("2026-01-01", "2026-09-24", "2026-10-04", "2026-12-31"));
+        // 14 days, then 15
+        assertEquals(List.of(), incompleteWith("2026-01-01", "2026-09-05", "2026-09-20", "2026-12-31"));
+        assertEquals(months("2026-09"), incompleteWith("2026-01-01", "2026-09-05", "2026-09-21", "2026-12-31"));
+    }
+
+    @Test
+    void testOverlappingStatementsHaveNoHole() {
+        assertEquals(List.of(), incompleteWith("2026-01-01", "2026-12-31", "2026-02-01", "2026-03-01", "2026-06-01", "2026-07-01"));
+    }
+
+    @Test
+    void testAHoleOutsideTheChosenDaysDoesNotMatter() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-01-01", "2026-10-05"),
+                statement(everyday, "2026-11-28", "2026-12-31")));
+
+        assertEquals(List.of(), service.cashFlow(user, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), 1L).incomplete());
+        assertEquals(1, service.cashFlow(user, LocalDate.of(2026, 10, 10), LocalDate.of(2026, 10, 11), 1L).incomplete().size());
     }
 
     @Test

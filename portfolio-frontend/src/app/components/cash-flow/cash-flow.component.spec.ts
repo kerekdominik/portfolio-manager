@@ -106,6 +106,7 @@ describe('CashFlowComponent', () => {
     expect(text('.without-category')).toContain('⚠ 3 transactions have no category, so they are not in the figures.');
     expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true');
     expect(text('.without-rate')).toContain('⚠ 1 transaction is not in the figures');
+    expect(text('.without-rate')).toContain('It is added once the rates are loaded.');
     expect(text('.old-rate')).toContain('Dec 2, 2026');
 
     enter('.account', '1');
@@ -219,7 +220,8 @@ describe('CashFlowComponent', () => {
 
   it('speaks Hungarian', () => {
     setLanguage('hu');
-    respond();
+    respond({withoutRate: 2});
+    expect(text('.without-rate')).toContain('Az árfolyamok betöltése után bekerülnek.');
     expect(text('h1')).toBe('Pénzforgalom');
     expect(text('h2')).toBe('2026. december');
     expect(text('.figures h3')).toBe('Megtakarítás');

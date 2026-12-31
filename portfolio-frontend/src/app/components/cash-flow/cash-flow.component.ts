@@ -22,7 +22,7 @@ const KIND_NAMES: Record<PeriodKind, Key> = {
   standalone: true,
   imports: [DayPipe, MatProgressSpinner, NgTemplateOutlet, RouterLink, TranslatePipe],
   templateUrl: './cash-flow.component.html',
-  styleUrl: './cash-flow.component.css'
+  styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
 export class CashFlowComponent implements OnInit {
   readonly kinds = PERIOD_KINDS;

@@ -92,7 +92,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 **Cash flow screen**
 
-- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears. So is one without any data between two statements.
+- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears. So is one that a hole of more than 14 days between two statements takes more than 3 days of.
 - [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.

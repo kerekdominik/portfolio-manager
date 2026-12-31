@@ -10,15 +10,14 @@ import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
-import com.portfolio.entity.enums.CategoryType;
 import com.portfolio.exception.NotFoundException;
+import com.portfolio.mapper.BankMapper;
 import com.portfolio.mapper.CategoryMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.service.impl.DataCoverage.Span;
-import com.portfolio.service.impl.ExchangeRateService.DayRate;
 import com.portfolio.service.impl.ExchangeRateService.Rates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -36,7 +35,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -47,8 +45,6 @@ import java.util.stream.Stream;
 public class CashFlowService {
 
     private static final int FIRST_YEAR = 2000;
-    /** The ECB publishes on working days; around Easter five days pass between two rates. */
-    private static final int LONGEST_GAP = 5;
     private static final int CENTS = 2;
 
     private final BankAccountRepository accounts;
@@ -58,16 +54,13 @@ public class CashFlowService {
     private final OwnTransferService ownTransfers;
     private final ExchangeRateService exchangeRates;
     private final CategoryMapper categoryMapper;
+    private final BankMapper bankMapper;
     private final Clock clock;
 
     private record Period(LocalDate from, LocalDate to) {
         private static Period of(YearMonth month) {
             return new Period(month.atDay(1), month.atEndOfMonth());
         }
-    }
-
-    /** What was added up, and what could not be. */
-    private record Result(CashFlowTotals totals, int withoutCategory, int withoutRate, LocalDate oldRateDay) {
     }
 
     /**
@@ -86,13 +79,12 @@ public class CashFlowService {
 
         List<BankTransaction> found = transactions.findCompletedBetween(chosen, period.from().atStartOfDay(),
                 period.to().plusDays(1).atStartOfDay());
-        Result result = addUp(user, chosen, period, found);
-        CashFlowTotals totals = result.totals();
+        CashFlowTotals totals = addUp(user, chosen, period, found);
         return new CashFlowDto(period.from(), period.to(), user.getMainCurrency(), found.size(),
                 rounded(totals.in()), rounded(totals.out()), rounded(totals.saved()), totals.savingsRate(),
                 rounded(totals.invested()), rounded(totals.fees()),
                 totals.spending().stream().map(one -> categoryMapper.toSpending(one.category(), rounded(one.amount()))).toList(),
-                result.withoutCategory(), result.withoutRate(), result.oldRateDay(),
+                totals.withoutCategory(), totals.withoutRate(), totals.oldRateDay(),
                 personal.stream().map(account -> toDto(account, coverage.get(account.getId()))).toList(),
                 incomplete(chosen, coverage, period, today));
     }
@@ -139,38 +131,17 @@ public class CashFlowService {
         return new Span(statementImport.getFirstDay(), lastDay == null || lastDay.isBefore(lastRow) ? lastRow : lastDay);
     }
 
-    private Result addUp(User user, List<BankAccount> chosen, Period period, List<BankTransaction> found) {
+    private CashFlowTotals addUp(User user, List<BankAccount> chosen, Period period, List<BankTransaction> found) {
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
         Rates rates = exchangeRates.between(currencies, period.from(), period.to());
         Map<Long, Category> categories = categories(user, found);
-
         CashFlowTotals totals = new CashFlowTotals();
-        int withoutCategory = 0;
-        int withoutRate = 0;
-        LocalDate oldRateDay = null;
         for (BankTransaction transaction : found) {
-            Category category = categories.get(transaction.getId());
-            if (category == null) {
-                withoutCategory++;
-            } else if (category.getType() != CategoryType.TRANSFER || transaction.getFee().signum() != 0) {
-                LocalDate day = transaction.getCompletedAt().toLocalDate();
-                Optional<DayRate> rate = rates.rate(transaction.getAccount().getCurrency(), main, day);
-                if (rate.isEmpty()) {
-                    withoutRate++;
-                    continue;
-                }
-                totals.add(category, transaction.getAmount().multiply(rate.get().rate()));
-                totals.addFee(transaction.getFee().multiply(rate.get().rate()));
-                oldRateDay = laterOldDay(oldRateDay, rate.get().day(), day);
-            }
+            totals.add(transaction, categories.get(transaction.getId()), rates.rate(transaction.getAccount().getCurrency(), main,
+                    transaction.getCompletedAt().toLocalDate()).orElse(null));
         }
-        return new Result(totals, withoutCategory, withoutRate, oldRateDay);
-    }
-
-    private static LocalDate laterOldDay(LocalDate before, LocalDate rateDay, LocalDate day) {
-        boolean old = rateDay.plusDays(LONGEST_GAP).isBefore(day);
-        return old && (before == null || rateDay.isAfter(before)) ? rateDay : before;
+        return totals;
     }
 
     /** What each transaction counts as, by its id. One without a category is missing. */
@@ -202,8 +173,8 @@ public class CashFlowService {
         return pair == null ? null : pair.type();
     }
 
-    private static AccountDataDto toDto(BankAccount account, DataCoverage coverage) {
-        return new AccountDataDto(account.getId(), account.getName(), account.getCurrency(), coverage.from(), coverage.until());
+    private AccountDataDto toDto(BankAccount account, DataCoverage coverage) {
+        return bankMapper.toDto(account, coverage.from(), coverage.until());
     }
 
     private static List<IncompleteDto> incomplete(List<BankAccount> chosen, Map<Long, DataCoverage> coverage, Period period, LocalDate today) {

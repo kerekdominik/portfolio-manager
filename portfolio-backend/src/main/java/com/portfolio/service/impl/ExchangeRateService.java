@@ -59,8 +59,11 @@ public class ExchangeRateService {
         Optional<DayRate> rate(String from, String to, LocalDate day);
     }
 
-    /** Stores the days that are missing. The whole history is downloaded only when the small file is not enough. */
-    public void refresh() throws IOException, InterruptedException {
+    /**
+     * Stores the days that are missing. The whole history is downloaded only when the small file is not enough. One at a
+     * time, because two of them would store the same days.
+     */
+    public synchronized void refresh() throws IOException, InterruptedException {
         LocalDate today = LocalDate.now(clock);
         LocalDate from = Stream.of(holdings.findEarliestPurchaseDate(), transactions.findEarliestTime().map(LocalDateTime::toLocalDate))
                 .flatMap(Optional::stream).filter(day -> day.isBefore(today)).min(Comparator.naturalOrder()).orElse(today);

@@ -81,7 +81,7 @@
         @if (flow.withoutCategory) {
           <p class="warning without-category"><span aria-hidden="true">⚠</span>
             {{ (flow.withoutCategory === 1 ? 'cashFlow.oneWithoutCategory' : 'cashFlow.withoutCategory') | t:{count: flow.withoutCategory} }}
-            <a routerLink="/transactions" [queryParams]="{withoutCategory: true, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+            <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: true, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
           </p>
         }
         @if (flow.withoutRate) {
