@@ -408,7 +408,7 @@ class SoldOrMistakeApiTest {
     }
 
     @Test
-    void twoSalesAtOnceDoNotSellMoreThanThereIs() throws Exception {
+    void twoSalesAtOnceDoNotSellMoreThanThereIs() {
         List<CompletableFuture<HttpResponse<String>>> requests = Stream.generate(
                         () -> request("PUT", path(), edited(4, sold(10, 3, 120)), token))
                 .limit(6).map(sale -> client.sendAsync(sale, HttpResponse.BodyHandlers.ofString())).toList();
