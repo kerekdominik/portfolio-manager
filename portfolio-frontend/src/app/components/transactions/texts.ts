@@ -64,19 +64,6 @@ const en = {
   'categories.typeSpending': 'Spending',
   'categories.typeInvesting': 'Investing',
   'categories.typeTransfer': 'Transfer',
-  'categories.SALARY': 'Salary',
-  'categories.OTHER_INCOME': 'Other income',
-  'categories.HOUSING': 'Housing and utilities',
-  'categories.GROCERIES': 'Groceries',
-  'categories.EATING_OUT': 'Eating out',
-  'categories.TRANSPORT': 'Transport',
-  'categories.SHOPPING': 'Shopping',
-  'categories.SUBSCRIPTIONS': 'Subscriptions',
-  'categories.HEALTH': 'Health',
-  'categories.OTHER': 'Other',
-  'categories.JOINT_ACCOUNT': 'Joint account',
-  'categories.INVESTING': 'Investing',
-  'categories.OWN_TRANSFER': 'Own transfer',
   'categories.investedIn': 'Where did it go?',
   'categories.ibkr': 'IBKR',
   'categories.manual': 'Manual',
@@ -168,9 +155,13 @@ const en = {
   'upload.see': 'See the transactions'
 };
 
-export type TransactionKey = keyof typeof en;
+type Texts = typeof en;
 
-const hu: Record<TransactionKey, string> = {
+declare module '../../core/i18n/i18n' {
+  interface LazyTexts extends Texts {}
+}
+
+const hu: Record<keyof Texts, string> = {
   'transactions.title': 'Tranzakciók',
   'transactions.upload': 'Kivonat feltöltése',
   'transactions.account': 'Számla',
@@ -233,19 +224,6 @@ const hu: Record<TransactionKey, string> = {
   'categories.typeSpending': 'Kiadás',
   'categories.typeInvesting': 'Befektetés',
   'categories.typeTransfer': 'Átvezetés',
-  'categories.SALARY': 'Fizetés',
-  'categories.OTHER_INCOME': 'Egyéb bevétel',
-  'categories.HOUSING': 'Lakhatás és rezsi',
-  'categories.GROCERIES': 'Élelmiszer',
-  'categories.EATING_OUT': 'Étterem és kávézó',
-  'categories.TRANSPORT': 'Közlekedés',
-  'categories.SHOPPING': 'Vásárlás',
-  'categories.SUBSCRIPTIONS': 'Előfizetések',
-  'categories.HEALTH': 'Egészség',
-  'categories.OTHER': 'Egyéb',
-  'categories.JOINT_ACCOUNT': 'Közös számla',
-  'categories.INVESTING': 'Befektetés',
-  'categories.OWN_TRANSFER': 'Saját átvezetés',
   'categories.investedIn': 'Hová került?',
   'categories.ibkr': 'IBKR',
   'categories.manual': 'Kézi',

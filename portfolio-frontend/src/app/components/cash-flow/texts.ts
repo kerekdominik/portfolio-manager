@@ -44,9 +44,13 @@ const en = {
   'cashFlow.fees': 'Fees on transactions'
 };
 
-export type CashFlowKey = keyof typeof en;
+type Texts = typeof en;
 
-const hu: Record<CashFlowKey, string> = {
+declare module '../../core/i18n/i18n' {
+  interface LazyTexts extends Texts {}
+}
+
+const hu: Record<keyof Texts, string> = {
   'cashFlow.title': 'Pénzforgalom',
   'cashFlow.hide': 'Összegek elrejtése',
   'cashFlow.show': 'Összegek megjelenítése',

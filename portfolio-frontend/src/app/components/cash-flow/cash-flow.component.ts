@@ -9,7 +9,7 @@ import { Key, locale, t } from '../../core/i18n/i18n';
 import { amount, day, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { AccountData, CashFlow, CashFlowService } from '../services/cash-flow.service';
 import { fromIsoDate, toIsoDate } from '../services/dates';
-import { categoryName } from '../transactions/categories/category-name';
+import { categoryName } from '../../shared/category-name/category-name';
 import { amountsHidden, rememberAmountsHidden } from './hidden-amounts';
 import { canMoveTo, isValid, monthRanges, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
 

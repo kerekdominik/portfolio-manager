@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import type { QuantityChange } from '../portfolio/sold-or-mistake/quantity-change';
+import { QuantityChange } from './quantity-change';
 import { ApiMessage } from './api-message';
 import { environment } from '../../../environments/environment';
 

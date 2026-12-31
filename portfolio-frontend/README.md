@@ -14,6 +14,19 @@ Run `ng generate component component-name` to generate a new component. You can 
 
 Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
 
+## Architecture
+
+Which part may import which is listed in `sonar-architecture.json`; what is not listed there is forbidden. `npm run architecture` checks it, also in CI, and SonarCloud reads the same file for its Architecture page and for issues on pull requests:
+
+- `core` stands alone.
+- `components/services` may use `core`, and `shared` may use both.
+- Every other folder in `components` is a screen. Screens do not import each other: what two of them need goes to `shared` or `components/services`.
+- The admin app uses `core` and `shared` only.
+
+A new screen has to be added to the file, otherwise the check fails. It also fails if files import each other in a circle or if an import cannot be found.
+
+The texts of a screen that is loaded later are in its `texts.ts`, which adds its keys to `LazyTexts` itself, so `core/i18n` does not know the screens.
+
 ## Running unit tests
 
 Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).

@@ -7,7 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
-import { SoldOrMistakeData } from '../../sold-or-mistake/quantity-change';
+import { SoldOrMistakeData } from '../../sold-or-mistake/sold-or-mistake-data';
 import { SoldOrMistakeComponent } from '../../sold-or-mistake/sold-or-mistake.component';
 
 describe('CryptoDialogComponent', () => {

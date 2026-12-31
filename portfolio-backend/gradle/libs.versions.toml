@@ -9,6 +9,7 @@ jjwt-impl="0.13.0"
 jjwt-jackson="0.13.0"
 mapstruct = "1.6.3"
 caffeine = "3.2.4"
+archunit = "1.5.1"
 
 [libraries]
 # BOM dependencies
@@ -22,6 +23,7 @@ jjwt-jackson = { module = "io.jsonwebtoken:jjwt-jackson", version.ref = "jjwt-ja
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
 mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine", version.ref = "caffeine" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 
 [plugins]
 springframework-boot = { id = "org.springframework.boot", version.ref = "springframework-boot" }

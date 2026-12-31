@@ -60,6 +60,12 @@ flowchart LR
 
 The backend is layered: **controller → service → repository → entity**, with DTOs at the API boundary and MapStruct for mapping. Lombok removes boilerplate. The API is stateless: every request carries a JWT.
 
+Which layer may use which is listed in `sonar-architecture.json`; what is not listed there is forbidden. `ArchitectureTest` checks it with [ArchUnit](https://www.archunit.org) in every test run, without exceptions, and SonarCloud reads the same file for its Architecture page and for issues on pull requests. A new package has to be added to the file, otherwise the test fails.
+
+`ArchitectureTest` also checks what the file cannot say:
+- DTOs contain no entities (enums are fine), and controllers get none from the services.
+- No endpoint takes or returns an entity, and each says what it returns (no `ResponseEntity<?>`). The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
+
 ## Getting started (backend)
 
 ### Prerequisites
@@ -370,7 +376,7 @@ erDiagram
 - External APIs are never called in tests: the CoinGecko, Alpha Vantage and ECB clients take an injectable `HttpClient`, so tests pass a Mockito mock.
 - CI ([`.github/workflows`](../.github/workflows)) runs `./gradlew build jacocoTestReport sonar` for backend changes on every push to `main` and on pull requests (the frontend has its own workflow and SonarCloud project, `portfolio-manager-frontend`), publishing results to [SonarCloud](https://sonarcloud.io) (project `portfolio-manager-backend`). It needs the repository secrets `SONAR_TOKEN` and `JWT_SECRET_KEY`.
 
-CI builds and tests both projects on every pull request and push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`).
+CI builds and tests both projects on every pull request, and on a push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`). The job waits for the quality gate and fails if it is red.
 
 ### Running tests
 ```bash
@@ -383,10 +389,10 @@ On Windows use `gradlew.bat`. Coverage reports are written to `build/reports/jac
 ### Adding new tests
 1. Create the test class under `src/test/java`, in the same package as the class under test.
 2. Use JUnit 5 (Jupiter) and follow the existing patterns:
-   - `@BeforeEach` for setup, test methods named `test...` plus the behaviour, Arrange-Act-Assert structure.
+   - `@BeforeEach` for setup, test methods named after the behaviour (`testPnlSummaryUsesFreshPrices` or `updateGroup_notFound_isTold`), Arrange-Act-Assert structure.
    - **Entity tests:** constructors, getters/setters, `equals`/`hashCode`, `toString`.
-   - **Service tests:** mock dependencies with Mockito.
-   - **Controller tests:** plain Mockito unit tests that call the controller methods directly (see `CryptoControllerTest`). Pass a fixed `Clock` when the code uses today's date.
+   - **Service tests:** mock dependencies with Mockito. Pass a fixed `Clock` when the code uses today's date.
+   - **Controller tests:** plain Mockito unit tests that call the controller methods directly, with the services mocked (see `CryptoControllerTest`).
    - **Security tests:** `SecurityConfigTest` runs the real filter chain in a `@WebMvcTest` slice.
 
 Example entity test:

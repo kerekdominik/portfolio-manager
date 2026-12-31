@@ -9,9 +9,7 @@ on:
       - '.github/workflows/sonarcloud-frontend.yml'
   pull_request:
     types: [opened, synchronize, reopened]
-    paths:
-      - 'portfolio-frontend/**'
-      - '.github/workflows/sonarcloud-frontend.yml'
+    # without paths: the check is required for merging, and one that never starts would block the pull request
   workflow_dispatch:
 
 jobs:
@@ -34,6 +32,10 @@ jobs:
         run: npm ci
         working-directory: portfolio-frontend
 
+      - name: Architecture
+        run: npm run architecture
+        working-directory: portfolio-frontend
+
       - name: Build
         run: npm run build && npm run build:admin
         working-directory: portfolio-frontend
@@ -47,6 +49,7 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@v9
         with:
           projectBaseDir: portfolio-frontend
+          args: -Dsonar.qualitygate.wait=true  # fails if the quality gate does
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

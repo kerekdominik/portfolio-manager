@@ -8,7 +8,7 @@ Full-stack portfolio tracker: `portfolio-backend` (Java 17, Spring Boot, Gradle)
 - Estimate every new issue like the older ones (#69–#90): Priority (P0–P2), Size and Estimate (XS=1, S=2, M=3, L=5, XL=8) and labels.
 - Link every commit and PR to a board issue (`Refs #N`). Create the issue first if none exists.
 - Work on a feature branch and open a PR into `main`. Never commit directly to `main`.
-- Run `./gradlew test` before committing backend changes and `npm test` before committing frontend changes.
+- Run `./gradlew test` before committing backend changes, and `npm run architecture` and `npm test` before committing frontend changes.
 - When behaviour, API endpoints or config change, update `portfolio-backend/README.md` in the same commit.
 
 ## Security and configuration

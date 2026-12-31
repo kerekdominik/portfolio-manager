@@ -2,30 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { filter, finalize, from, map, Observable, switchMap } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
+import { QuantityChange } from '../../services/quantity-change';
 import { reason } from '../../services/reason';
-
-/** Why a holding has another quantity than before; a sale has a date and a price in US dollars. */
-export interface QuantityChange {
-  reason: 'SOLD' | 'MISTAKE';
-  /** What the user saw, so that the server notices a change made elsewhere in the meantime. */
-  previousQuantity: number;
-  date?: string;
-  price?: number;
-}
-
-/** The purchase as it was before the change. */
-export interface ChangedLot {
-  symbol: string;
-  quantity: number;
-  purchaseDate?: string;
-}
-
-export interface SoldOrMistakeData {
-  lot: ChangedLot;
-  /** How much of it goes. */
-  removed: number;
-  save: (change: QuantityChange) => Observable<unknown>;
-}
+import { ChangedLot, SoldOrMistakeData } from './sold-or-mistake-data';
 
 /** Asks and saves the answer; false if the user turned back. Loaded when needed, to keep it out of the start bundle. */
 export function askSoldOrMistake(dialog: MatDialog, data: SoldOrMistakeData): Observable<boolean> {
