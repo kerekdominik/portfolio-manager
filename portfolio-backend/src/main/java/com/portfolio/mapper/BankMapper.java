@@ -1,5 +1,6 @@
 package com.portfolio.mapper;
 
+import com.portfolio.dto.CashFlowDto.AccountDataDto;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.PocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
@@ -15,12 +16,15 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface BankMapper {
     BankAccountDto toDto(BankAccount account, BigDecimal available, BigDecimal inPockets, List<Pocket> pockets,
                          List<BankAccountDto.DifferenceDto> differences);
+
+    AccountDataDto toDto(BankAccount account, LocalDate dataFrom, LocalDate dataUntil);
 
     PocketDto toDto(Pocket pocket);
 

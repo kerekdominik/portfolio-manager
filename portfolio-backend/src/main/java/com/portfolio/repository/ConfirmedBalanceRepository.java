@@ -14,6 +14,9 @@ public interface ConfirmedBalanceRepository extends JpaRepository<ConfirmedBalan
     @Query("select b from ConfirmedBalance b where b.statementImport.account = :account")
     List<ConfirmedBalance> findByAccount(BankAccount account);
 
+    @Query("select b from ConfirmedBalance b where b.statementImport.account.user = :user")
+    List<ConfirmedBalance> findByUser(User user);
+
     @Modifying
     @Query("delete from ConfirmedBalance b where b.statementImport = :statementImport")
     void deleteByImport(StatementImport statementImport);

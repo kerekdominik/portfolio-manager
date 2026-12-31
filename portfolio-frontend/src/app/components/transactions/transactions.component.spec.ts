@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter } from '@angular/router';
 import { TransactionsComponent } from './transactions.component';
 
 describe('TransactionsComponent', () => {
@@ -55,6 +55,20 @@ describe('TransactionsComponent', () => {
     expect(rows()[1]).toContain('-€500.00');
     expect(rows()[1]).toContain('Fee €2.50');
     expect(rows()[1]).toContain('Dec 1, 2026 · Ours');
+  });
+
+  it('opens with the part of the list that a link asks for', () => {
+    respond([coffee, rent]);
+    TestBed.inject(ActivatedRoute).snapshot = {queryParamMap: convertToParamMap({account: '2', withoutCategory: 'true'})} as ActivatedRouteSnapshot;
+
+    fixture.componentInstance.ngOnInit();
+    http.expectOne('/api/bank-accounts').flush([everyday, ours]);
+    http.expectOne('/api/categories').flush([groceries]);
+    http.expectOne('/api/transactions?page=0&account=2&withoutCategory=true').flush({transactions: [rent], more: false});
+    fixture.detectChanges();
+
+    expect(page.querySelector<HTMLInputElement>('.without-category')!.checked).toBeTrue();
+    expect(page.querySelector('select')!.value).toBe('2');
   });
 
   it('can show one account', () => {

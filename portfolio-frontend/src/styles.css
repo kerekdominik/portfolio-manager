@@ -9,7 +9,7 @@ body {
 }
 
 /* keep the end of the page clear of the bottom tabs */
-@media (max-width: 599.98px) {
+@media (max-width: 919.98px) {
   body { padding-bottom: 64px; }
   html { height: auto; }
 }

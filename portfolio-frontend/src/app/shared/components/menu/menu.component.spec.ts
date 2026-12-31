@@ -25,7 +25,7 @@ describe('MenuComponent', () => {
     Array.from(root.querySelectorAll<HTMLAnchorElement>(`${selector} a`))
       .map(a => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
 
-  const pages = ['Overview /dashboard', 'Holdings /portfolio', 'Transactions /transactions', 'Profile /profile'];
+  const pages = ['Overview /dashboard', 'Holdings /portfolio', 'Transactions /transactions', 'Cash flow /cash-flow', 'Profile /profile'];
 
   it('offers every page in the top bar and in the bottom tabs', async () => {
     const root = await render(true);
@@ -43,7 +43,7 @@ describe('MenuComponent', () => {
     setLanguage('en');
     localStorage.removeItem('language');
 
-    expect(hungarian).toEqual(['Áttekintés /dashboard', 'Portfólió /portfolio', 'Tranzakciók /transactions', 'Profil /profile']);
+    expect(hungarian).toEqual(['Áttekintés /dashboard', 'Portfólió /portfolio', 'Tranzakciók /transactions', 'Pénzforgalom /cash-flow', 'Profil /profile']);
   });
 
   it('logs out from the top bar', async () => {

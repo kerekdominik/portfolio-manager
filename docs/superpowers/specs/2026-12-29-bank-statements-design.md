@@ -92,13 +92,14 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 **Cash flow screen**
 
-- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears.
+- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears. So is one that a hole of more than 14 days between two statements takes more than 3 days of.
 - [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.
 - [ ] A button hides all amounts, for use where others can see the screen. The choice is remembered on the device.
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
-- [ ] Period: month, quarter, year or custom. Filter by account.
+- [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
+- [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
 
@@ -139,7 +140,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Figure | Meaning |
 |---|---|
 | Money in | Income categories |
-| Money out | Spending categories, refunds deducted |
+| Money out | Spending categories, refunds deducted, and the fees of all categorised transactions, own transfers included |
 | Saved | Money in − money out |
 | Savings rate | Saved ÷ money in; not shown without income |
 | Invested | Investing categories, money taken back deducted. Part of what was saved, not of spending |
