@@ -16,15 +16,14 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 
 ## Architecture
 
-`npm run architecture` checks which part may import which, also in CI. The rules are in `.dependency-cruiser.cjs`:
+Which part may import which is listed in `sonar-architecture.json`; what is not listed there is forbidden. `npm run architecture` checks it, also in CI, and SonarCloud reads the same file for its Architecture page and for issues on pull requests:
 
 - `core` stands alone.
-- `shared` and `components/services` may use `core` and each other, but no screen.
+- `components/services` may use `core`, and `shared` may use both.
 - Every other folder in `components` is a screen. Screens do not import each other: what two of them need goes to `shared` or `components/services`.
-- No files import each other in a circle.
 - The admin app uses `core` and `shared` only.
 
-`sonar-architecture.json` gives SonarCloud the same parts as the intended architecture. A connection that is not listed there is forbidden. Add each new screen to it; `npm run architecture` covers new screens by itself.
+A new screen has to be added to the file, otherwise the check fails. It also fails if files import each other in a circle or if an import cannot be found.
 
 The texts of a screen that is loaded later are in its `texts.ts`, which adds its keys to `LazyTexts` itself, so `core/i18n` does not know the screens.
 

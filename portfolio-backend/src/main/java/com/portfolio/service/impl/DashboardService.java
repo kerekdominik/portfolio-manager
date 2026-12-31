@@ -15,34 +15,34 @@ import java.util.Map;
 public class DashboardService {
 
     private final PortfolioRepository portfolios;
-    private final PortfolioPriceService prices;
-    private final PnlCalculationService pnl;
-    private final PortfolioCompositionService composition;
-    private final PortfolioValueService values;
+    private final PortfolioPriceService portfolioPrices;
+    private final PnlCalculationService pnlCalculation;
+    private final PortfolioCompositionService portfolioComposition;
+    private final PortfolioValueService portfolioValues;
 
     public Map<String, Double> pnlSummary(User user) {
-        return pnl.calculatePnlForPortfolio(portfolioWithFreshPrices(user));
+        return pnlCalculation.calculatePnlForPortfolio(portfolioWithFreshPrices(user));
     }
 
     public Map<String, Double> composition(User user) {
-        return composition.calculateComposition(portfolioOf(user));
+        return portfolioComposition.calculateComposition(portfolioOf(user));
     }
 
     public Map<String, Double> pnlByGroup(User user) {
-        return pnl.calculatePnlForGroups(portfolioWithFreshPrices(user));
+        return pnlCalculation.calculatePnlForGroups(portfolioWithFreshPrices(user));
     }
 
     public Map<String, Double> pnlByAsset(User user) {
-        return pnl.calculatePnlByAsset(portfolioWithFreshPrices(user));
+        return pnlCalculation.calculatePnlByAsset(portfolioWithFreshPrices(user));
     }
 
     public Map<String, Double> values(User user) {
-        return values.calculatePortfolioValues(portfolioWithFreshPrices(user));
+        return portfolioValues.calculatePortfolioValues(portfolioWithFreshPrices(user));
     }
 
     private Portfolio portfolioWithFreshPrices(User user) {
         Portfolio portfolio = portfolioOf(user);
-        prices.refreshPrices(portfolio);
+        portfolioPrices.refreshPrices(portfolio);
         return portfolio;
     }
 

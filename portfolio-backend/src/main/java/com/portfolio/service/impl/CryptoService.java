@@ -34,17 +34,17 @@ import java.util.Optional;
 public class CryptoService {
 
     private final CryptoRepository cryptoRepository;
-    private final CryptoListRepository knownCryptos;
+    private final CryptoListRepository cryptoList;
     private final PortfolioRepository portfolios;
-    private final PortfolioAssetRepository holdings;
+    private final PortfolioAssetRepository portfolioAssets;
     private final GroupRepository groups;
-    private final ExternalCryptoService prices;
+    private final ExternalCryptoService externalCryptos;
     private final PortfolioPriceService portfolioPrices;
     private final Clock clock;
 
     /** What can be added to a portfolio. */
     public List<Map<String, String>> knownCryptos() {
-        return knownCryptos.findAll()
+        return cryptoList.findAll()
                 .stream()
                 .map(crypto -> {
                     Map<String, String> details = new HashMap<>();
@@ -60,7 +60,7 @@ public class CryptoService {
         Portfolio portfolio = portfolioOf(user);
 
         CryptoListItem listed = Optional.ofNullable(request.getId())
-                .flatMap(knownCryptos::findById)
+                .flatMap(cryptoList::findById)
                 .orElseThrow(() -> new UnknownAssetException("Invalid asset ID"));
 
         Crypto crypto = new Crypto(
@@ -86,10 +86,10 @@ public class CryptoService {
             groups.findByIdAndUser(request.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         }
 
-        holdings.save(portfolioAsset);
+        portfolioAssets.save(portfolioAsset);
     }
 
-    /** The coins of the user with the newest known prices. */
+    /** The coins of the user with the newest known externalCryptos. */
     public List<CryptoResponseDto> holdings(User user) {
         return portfolioPrices.refreshPrices(portfolioOf(user)).stream()
                 .filter(asset -> asset.getAsset() instanceof Crypto)
@@ -123,7 +123,7 @@ public class CryptoService {
 
     private double fetchCurrentPrice(String externalId) {
         try {
-            return prices.getCryptoPriceInUsd(externalId).getPriceInUSD(externalId);
+            return externalCryptos.getCryptoPriceInUsd(externalId).getPriceInUSD(externalId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ExternalApiException("Interrupted while fetching current price for crypto " + externalId, e);

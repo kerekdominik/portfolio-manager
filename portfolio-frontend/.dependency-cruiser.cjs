@@ -1,45 +1,49 @@
-/** Which part of the frontend may import which, see "Architecture" in the README. Run it with: npm run architecture */
+/**
+ * Which part of the frontend may use which is in sonar-architecture.json, which SonarCloud reads too.
+ * See "Architecture" in the README. Run it with: npm run architecture
+ */
+const {groups, constraints} = require('./sonar-architecture.json').perspectives[0];
 
-/** What several screens use; every other folder in components is a screen. */
-const SERVICES = '^src/app/components/services/';
-const SCREENS = '^src/app/components/(?!services/)';
+/** src/app/core/** becomes ^src/app/core/ */
+const paths = Object.fromEntries(groups.map(({label, patterns}) => [label, `^${patterns[0].replace(/\*\*$/, '')}`]));
+const APP = '^(src/app|projects)/';
+/** They put the app together: the routes, the menu and so on. */
+const APP_FILES = '^src/app/[^/]+$';
+
+const onlyWhatIsAllowed = groups.map(({label}) => {
+  const allowed = constraints.filter(({from}) => from === label).map(({to}) => to);
+  return {
+    name: `${label}-uses-only-what-it-may`,
+    comment: `${label} may use: ${allowed.join(', ') || 'nothing else'}. What two screens need goes to shared or the services.`,
+    severity: 'error',
+    from: {path: paths[label]},
+    to: {path: APP, pathNot: [APP_FILES, ...[label, ...allowed].map(part => paths[part])]}
+  };
+});
 
 module.exports = {
   forbidden: [
+    ...onlyWhatIsAllowed,
+    {
+      name: 'every-folder-has-a-place',
+      comment: 'Add a new screen or folder to sonar-architecture.json, or nothing about it is checked.',
+      severity: 'error',
+      from: {},
+      to: {path: APP, pathNot: [APP_FILES, ...Object.values(paths)]}
+    },
+    {
+      name: 'no-way-around-through-the-app-files',
+      comment: 'They know every screen. Only tests may use them, for example to check a route.',
+      severity: 'error',
+      from: {path: Object.values(paths), pathNot: '\\.spec\\.ts$'},
+      to: {path: APP_FILES}
+    },
     {
       name: 'no-circular',
       comment: 'Files that import each other cannot be understood or changed on their own.',
       severity: 'error',
       from: {},
       to: {circular: true}
-    },
-    {
-      name: 'no-screen-from-below',
-      comment: 'core, shared and the services are used by the screens, never the other way round.',
-      severity: 'error',
-      from: {path: ['^src/app/(core|shared)/', SERVICES]},
-      to: {path: SCREENS}
-    },
-    {
-      name: 'no-screen-from-screen',
-      comment: 'Move what two screens need to shared or to the services.',
-      severity: 'error',
-      from: {path: '^src/app/components/(?!services/)([^/]+)/'},
-      to: {path: SCREENS, pathNot: '^src/app/components/$1/'}
-    },
-    {
-      name: 'core-stands-alone',
-      comment: 'core is the lowest part, so it uses neither shared nor the services.',
-      severity: 'error',
-      from: {path: '^src/app/core/'},
-      to: {path: ['^src/app/shared/', SERVICES]}
-    },
-    {
-      name: 'admin-only-uses-the-common-parts',
-      comment: 'The admin app is built on its own and knows no screen of the main app.',
-      severity: 'error',
-      from: {path: '^projects/admin/'},
-      to: {path: '^src/app/components/'}
     },
     {
       name: 'nothing-missing',

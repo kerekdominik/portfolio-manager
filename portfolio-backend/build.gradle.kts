@@ -91,6 +91,7 @@ tasks.bootJar {
 /** Coverage and test report **/
 tasks.withType<Test> {
 	useJUnitPlatform()
+	inputs.file("sonar-architecture.json") // read by ArchitectureTest
 	// says in the console why a test failed, not only that it did
 	testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 	finalizedBy(tasks.jacocoTestReport)

@@ -32,17 +32,17 @@ import java.util.Optional;
 public class StockService {
 
     private final StockRepository stockRepository;
-    private final StockListRepository knownStocks;
+    private final StockListRepository stockList;
     private final PortfolioRepository portfolios;
-    private final PortfolioAssetRepository holdings;
+    private final PortfolioAssetRepository portfolioAssets;
     private final GroupRepository groups;
-    private final AssetPriceService prices;
+    private final AssetPriceService assetPrices;
     private final PortfolioPriceService portfolioPrices;
     private final Clock clock;
 
     /** What can be added to a portfolio. */
     public List<Map<String, String>> knownStocks() {
-        return knownStocks.findAll()
+        return stockList.findAll()
                 .stream()
                 .map(stock -> {
                     Map<String, String> details = new HashMap<>();
@@ -59,7 +59,7 @@ public class StockService {
     public void add(User user, StockRequestDto request) {
         Portfolio portfolio = portfolioOf(user);
 
-        StockListItem listed = knownStocks.findBySymbol(request.getSymbol())
+        StockListItem listed = stockList.findBySymbol(request.getSymbol())
                 .orElseThrow(() -> new UnknownAssetException("Invalid stock symbol"));
 
         Stock stock = new Stock(
@@ -84,10 +84,10 @@ public class StockService {
             groups.findByIdAndUser(request.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
         }
 
-        holdings.save(portfolioAsset);
+        portfolioAssets.save(portfolioAsset);
     }
 
-    /** The stocks of the user with the newest known prices. */
+    /** The stocks of the user with the newest known assetPrices. */
     public List<StockResponseDto> holdings(User user) {
         return portfolioPrices.refreshPrices(portfolioOf(user)).stream()
                 .filter(asset -> asset.getAsset() instanceof Stock)
@@ -116,7 +116,7 @@ public class StockService {
     }
 
     private double fetchCurrentPrice(String symbol) {
-        AssetPrice price = prices.prices(AssetCategory.STOCK, List.of(symbol)).get(symbol);
+        AssetPrice price = assetPrices.prices(AssetCategory.STOCK, List.of(symbol)).get(symbol);
         if (price == null || price.getPrice() == null) {
             throw new ExternalApiException("No price is available for stock " + symbol);
         }

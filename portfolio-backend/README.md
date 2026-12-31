@@ -60,13 +60,11 @@ flowchart LR
 
 The backend is layered: **controller → service → repository → entity**, with DTOs at the API boundary and MapStruct for mapping. Lombok removes boilerplate. The API is stateless: every request carries a JWT.
 
-`ArchitectureTest` checks this with [ArchUnit](https://www.archunit.org) in every test run, without exceptions:
-- Controllers use services only, never repositories or mappers. Nothing uses a controller.
-- Only services and the configuration use repositories. Only services use mappers.
-- Entities depend on no other layer, and DTOs contain no entities (enums are fine).
-- No endpoint takes or returns an entity. The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
+Which layer may use which is listed in `sonar-architecture.json`; what is not listed there is forbidden. `ArchitectureTest` checks it with [ArchUnit](https://www.archunit.org) in every test run, without exceptions, and SonarCloud reads the same file for its Architecture page and for issues on pull requests. A new package has to be added to the file, otherwise the test fails.
 
-`sonar-architecture.json` gives SonarCloud the same layers as the intended architecture, for the picture on its Architecture page and as issues on pull requests. A connection that is not listed there is forbidden. It is coarser than `ArchitectureTest`, so change both together.
+`ArchitectureTest` also checks what the file cannot say:
+- DTOs contain no entities (enums are fine), and controllers get none from the services.
+- No endpoint takes or returns an entity, and each says what it returns (no `ResponseEntity<?>`). The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
 
 ## Getting started (backend)
 
@@ -391,7 +389,7 @@ On Windows use `gradlew.bat`. Coverage reports are written to `build/reports/jac
 ### Adding new tests
 1. Create the test class under `src/test/java`, in the same package as the class under test.
 2. Use JUnit 5 (Jupiter) and follow the existing patterns:
-   - `@BeforeEach` for setup, test methods named `test...` plus the behaviour, Arrange-Act-Assert structure.
+   - `@BeforeEach` for setup, test methods named after the behaviour (`testPnlSummaryUsesFreshPrices` or `updateGroup_notFound_isTold`), Arrange-Act-Assert structure.
    - **Entity tests:** constructors, getters/setters, `equals`/`hashCode`, `toString`.
    - **Service tests:** mock dependencies with Mockito. Pass a fixed `Clock` when the code uses today's date.
    - **Controller tests:** plain Mockito unit tests that call the controller methods directly, with the services mocked (see `CryptoControllerTest`).

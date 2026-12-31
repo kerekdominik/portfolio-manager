@@ -42,15 +42,15 @@ class StockServiceTest {
     @Mock
     private StockRepository stockRepository;
     @Mock
-    private StockListRepository knownStocks;
+    private StockListRepository stockList;
     @Mock
     private PortfolioRepository portfolios;
     @Mock
-    private PortfolioAssetRepository holdings;
+    private PortfolioAssetRepository portfolioAssets;
     @Mock
     private GroupRepository groups;
     @Mock
-    private AssetPriceService prices;
+    private AssetPriceService assetPrices;
     @Mock
     private PortfolioPriceService portfolioPrices;
     @Spy
@@ -82,7 +82,7 @@ class StockServiceTest {
 
     private void givenListedStock(String symbol) {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownStocks.findBySymbol(symbol))
+        when(stockList.findBySymbol(symbol))
                 .thenReturn(Optional.of(new StockListItem(symbol, "Apple Inc.", "NASDAQ", "Stock", "Active")));
     }
 
@@ -97,7 +97,7 @@ class StockServiceTest {
 
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         PortfolioAsset asset = saved.getValue();
         assertEquals(150.0, asset.getPriceWhenBought());
         assertEquals(10.0, asset.getQuantity());
@@ -119,7 +119,7 @@ class StockServiceTest {
         service.add(user, request("AAPL", 150.0, 1.0, purchaseDate, null));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         assertEquals(purchaseDate, saved.getValue().getPurchaseDate());
         verifyNoInteractions(groups);
     }
@@ -127,13 +127,13 @@ class StockServiceTest {
     @Test
     void addStock_unknownSymbol_isRefused() {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownStocks.findBySymbol("XXXX")).thenReturn(Optional.empty());
+        when(stockList.findBySymbol("XXXX")).thenReturn(Optional.empty());
 
         StockRequestDto request = request("XXXX", 1.0, 1.0, null, null);
 
         UnknownAssetException exception = assertThrows(UnknownAssetException.class, () -> service.add(user, request));
         assertEquals("Invalid stock symbol", exception.getMessage());
-        verifyNoInteractions(holdings, stockRepository);
+        verifyNoInteractions(portfolioAssets, stockRepository);
     }
 
     @Test
@@ -153,13 +153,13 @@ class StockServiceTest {
         StockRequestDto request = request("AAPL", 1.0, 1.0, null, null);
 
         assertThrows(ExternalApiException.class, () -> service.add(user, request));
-        verify(holdings, never()).save(any());
+        verify(portfolioAssets, never()).save(any());
     }
 
     private void givenCurrentPrice(String symbol, Double value) {
         AssetPrice price = new AssetPrice(STOCK, symbol);
         price.setPrice(value);
-        when(prices.prices(STOCK, List.of(symbol))).thenReturn(Map.of(symbol, price));
+        when(assetPrices.prices(STOCK, List.of(symbol))).thenReturn(Map.of(symbol, price));
     }
 
     @Test
@@ -205,13 +205,13 @@ class StockServiceTest {
         service.add(user, request("AAPL", 150.0, 1.0, null, 5L));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         assertNull(saved.getValue().getGroup());
     }
 
     @Test
     void knownStocks_mapsListItems() {
-        when(knownStocks.findAll())
+        when(stockList.findAll())
                 .thenReturn(List.of(new StockListItem("AAPL", "Apple Inc.", "NASDAQ", "Stock", "Active")));
 
         assertEquals(List.of(Map.of(

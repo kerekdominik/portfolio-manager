@@ -44,15 +44,15 @@ class CryptoServiceTest {
     @Mock
     private CryptoRepository cryptoRepository;
     @Mock
-    private CryptoListRepository knownCryptos;
+    private CryptoListRepository cryptoList;
     @Mock
     private PortfolioRepository portfolios;
     @Mock
-    private PortfolioAssetRepository holdings;
+    private PortfolioAssetRepository portfolioAssets;
     @Mock
     private GroupRepository groups;
     @Mock
-    private ExternalCryptoService prices;
+    private ExternalCryptoService externalCryptos;
     @Mock
     private PortfolioPriceService portfolioPrices;
     @Spy
@@ -85,15 +85,15 @@ class CryptoServiceTest {
     void addCrypto_savesAssetWithCurrentPriceTodayAndGroup() throws Exception {
         Group group = new Group("Long term", user);
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
-        when(prices.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
+        when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
         when(groups.findByIdAndUser(5L, user)).thenReturn(Optional.of(group));
 
         service.add(user, new CryptoRequestDto("bitcoin", 40000.0, 0.5, null, 5L));
 
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         PortfolioAsset asset = saved.getValue();
         assertEquals(portfolio, asset.getPortfolio());
         assertEquals(40000.0, asset.getPriceWhenBought());
@@ -109,13 +109,13 @@ class CryptoServiceTest {
     void addCrypto_keepsGivenPurchaseDateAndSkipsGroupWhenNoneGiven() throws Exception {
         LocalDate purchaseDate = LocalDate.of(2025, 6, 1);
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("ethereum")).thenReturn(Optional.of(new CryptoListItem("ethereum", "eth", "Ethereum")));
-        when(prices.getCryptoPriceInUsd("ethereum")).thenReturn(priceResponse("ethereum", 3000.0));
+        when(cryptoList.findById("ethereum")).thenReturn(Optional.of(new CryptoListItem("ethereum", "eth", "Ethereum")));
+        when(externalCryptos.getCryptoPriceInUsd("ethereum")).thenReturn(priceResponse("ethereum", 3000.0));
 
         service.add(user, new CryptoRequestDto("ethereum", 2500.0, 1.0, purchaseDate, null));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         assertEquals(purchaseDate, saved.getValue().getPurchaseDate());
         assertNull(saved.getValue().getGroup());
         verifyNoInteractions(groups);
@@ -124,13 +124,13 @@ class CryptoServiceTest {
     @Test
     void addCrypto_unknownId_isRefused() {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("unknown")).thenReturn(Optional.empty());
+        when(cryptoList.findById("unknown")).thenReturn(Optional.empty());
 
         CryptoRequestDto request = new CryptoRequestDto("unknown", 1.0, 1.0, null, null);
 
         UnknownAssetException exception = assertThrows(UnknownAssetException.class, () -> service.add(user, request));
         assertEquals("Invalid asset ID", exception.getMessage());
-        verifyNoInteractions(holdings, cryptoRepository);
+        verifyNoInteractions(portfolioAssets, cryptoRepository);
     }
 
     @Test
@@ -146,21 +146,21 @@ class CryptoServiceTest {
     @Test
     void addCrypto_priceLookupFails_throwsExternalApiException() throws Exception {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
-        when(prices.getCryptoPriceInUsd("bitcoin")).thenThrow(new IOException("CoinGecko down"));
+        when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenThrow(new IOException("CoinGecko down"));
         CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
 
         ExternalApiException exception = assertThrows(ExternalApiException.class,
                 () -> service.add(user, request));
         assertInstanceOf(IOException.class, exception.getCause());
-        verify(holdings, never()).save(any());
+        verify(portfolioAssets, never()).save(any());
     }
 
     @Test
     void addCrypto_priceLookupInterrupted_keepsInterruptFlag() throws Exception {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
-        when(prices.getCryptoPriceInUsd("bitcoin")).thenThrow(new InterruptedException());
+        when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenThrow(new InterruptedException());
         CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
 
         assertThrows(ExternalApiException.class, () -> service.add(user, request));
@@ -195,8 +195,8 @@ class CryptoServiceTest {
     @Test
     void addCrypto_ignoresAnotherUsersGroup() throws Exception {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
-        when(knownCryptos.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
-        when(prices.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
+        when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
         Group foreign = new Group("Theirs", User.builder().id(2L).email("other@example.com").build());
         lenient().when(groups.findById(5L)).thenReturn(Optional.of(foreign));
         lenient().when(groups.findByIdAndUser(5L, user)).thenReturn(Optional.empty());
@@ -204,13 +204,13 @@ class CryptoServiceTest {
         service.add(user, new CryptoRequestDto("bitcoin", 1.0, 1.0, null, 5L));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
-        verify(holdings).save(saved.capture());
+        verify(portfolioAssets).save(saved.capture());
         assertNull(saved.getValue().getGroup());
     }
 
     @Test
     void knownCryptos_mapsListItems() {
-        when(knownCryptos.findAll()).thenReturn(List.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+        when(cryptoList.findAll()).thenReturn(List.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
 
         assertEquals(List.of(Map.of("id", "bitcoin", "name", "Bitcoin", "symbol", "btc")), service.knownCryptos());
     }

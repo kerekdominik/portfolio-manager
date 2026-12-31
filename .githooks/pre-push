@@ -13,7 +13,7 @@ while read -r _ local_sha _ _; do
   esac
   # without origin/main to compare with, check both parts
   base=$(git merge-base origin/main "$local_sha" 2>/dev/null) || { changed="portfolio-backend/ portfolio-frontend/"; break; }
-  changed="$changed $(git diff --name-only "$base" "$local_sha")" || exit 1
+  changed="$changed $(git diff --name-only --no-renames "$base" "$local_sha")" || exit 1
 done
 
 # IntelliJ keeps its Java here without adding it to the path
