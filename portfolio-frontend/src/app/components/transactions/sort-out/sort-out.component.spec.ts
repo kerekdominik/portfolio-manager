@@ -23,7 +23,7 @@ describe('SortOutComponent', () => {
     totals: [{currency: 'HUF', amount: -5000}], transactions: [one(8, -5000)]
   };
   const fees = {...person, transactionId: 7, rememberedBy: 'KIND', kind: 'FEE', converted: null, transactions: [one(7, -5)]};
-  const before = {transactions: [{id: 10, categoryId: null}], remembered: []};
+  const before = {transactionIds: [10], remembered: []};
 
   beforeEach(async () => {
     jasmine.clock().install();
@@ -135,7 +135,7 @@ describe('SortOutComponent', () => {
     saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: false});
     list([person]);
     press('.line .each-time');
-    saved({transactionIds: [8], decideEachTime: true, onlyThese: false}, {transactions: [], remembered: []});
+    saved({transactionIds: [8], decideEachTime: true, onlyThese: false}, {transactionIds: [], remembered: []});
     list([]);
     expect(text('.undo-bar')).toContain('Sent to a person or company: Decide each time');
 
@@ -223,6 +223,16 @@ describe('SortOutComponent', () => {
     press('.more');
     expect(names()).toHaveSize(60);
     expect(page.querySelector('.more')).toBeNull();
+  });
+
+  it('leaves no line ticked that is not shown any more', () => {
+    const lines = Array.from({length: 60}, (_, i) => ({...cafe, transactionId: 100 + i, converted: -i, transactions: [one(100 + i, -1)]}));
+    open(lines);
+    press('.tick-all');
+    expect(text('.together')).toContain('50 ticked');
+    choose('.order', 'amount');
+    // the 10 smallest are not shown now
+    expect(text('.together')).toContain('40 ticked');
   });
 
   it('fits a phone of 360 px', () => {

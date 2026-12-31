@@ -63,10 +63,8 @@ public class CategoryRuleService {
     List<Long> remember(User user, CategoryKey key, CategoryChoice choice) {
         save(user, key, choice);
         List<BankTransaction> same = same(user, key);
-        Set<Long> moves = same.isEmpty() ? Set.of() : transactions.findMoves(same);
-        List<BankTransaction> changed = same.stream().filter(transaction -> !moves.contains(transaction.getId())).toList();
-        changed.forEach(transaction -> give(transaction, choice));
-        return changed.stream().map(BankTransaction::getId).toList();
+        same.forEach(transaction -> give(transaction, choice));
+        return same.stream().map(BankTransaction::getId).toList();
     }
 
     /** Only for what comes later. With no category the user decides each time. */
@@ -104,6 +102,7 @@ public class CategoryRuleService {
         transaction.setInvestedIn(choice.investedIn());
     }
 
+    /** The saved ones, without moves to or from a pocket, which have no category. */
     List<BankTransaction> same(User user, CategoryKey key) {
         Function<String, List<BankTransaction>> find = switch (key.by()) {
             case SHOP -> shop -> transactions.findByShop(user, shop);
@@ -111,6 +110,8 @@ public class CategoryRuleService {
             case KIND -> kind -> transactions.findByKind(user, TransactionKind.valueOf(kind));
         };
         // a partner has two keys
-        return find.apply(key.value()).stream().filter(transaction -> key.equals(CategoryKey.of(transaction))).toList();
+        List<BankTransaction> same = find.apply(key.value()).stream().filter(transaction -> key.equals(CategoryKey.of(transaction))).toList();
+        Set<Long> moves = same.isEmpty() ? Set.of() : transactions.findMoves(same);
+        return same.stream().filter(transaction -> !moves.contains(transaction.getId())).toList();
     }
 }

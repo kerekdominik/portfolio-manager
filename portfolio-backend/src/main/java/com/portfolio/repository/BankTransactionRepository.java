@@ -31,21 +31,25 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     String PAIRED = " exists (select p from TransferPair p where p.undone = false and (p.outgoing = t or p.incoming = t)) ";
 
-    /** It needs a category, or the place an investment went to. */
-    String WITHOUT_CATEGORY = " (t.category is null or t.investedIn is null and exists (select c from Category c where c = t.category "
-            + "and c.type = INVESTING)) and not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
+    /** Neither an own transfer nor a move between pockets, which need no category. */
+    String NEEDS_CATEGORY = " not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
 
-    /** Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out. */
+    /**
+     * Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out.
+     *
+     * @param withoutCategory only those that need a category, or the place an investment went to
+     */
     @EntityGraph(attributePaths = {"account", "pocket", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
             + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
-            + "and (:withoutCategory = false or " + WITHOUT_CATEGORY + ") order by t.completedAt desc, t.id desc")
+            + "and (:withoutCategory = false or (t.category is null or t.investedIn is null and exists ("
+            + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
     Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
 
-    /** Those that need a category, completed from the first time on and before the second one. Newest first. */
+    /** Those without a category that need one, completed from the first time on and before the second one. Newest first. */
     @EntityGraph(attributePaths = {"account", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before and "
-            + WITHOUT_CATEGORY + " order by t.completedAt desc, t.id desc")
+            + "t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
     List<BankTransaction> findWithoutCategory(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
     @EntityGraph(attributePaths = "account")
@@ -68,11 +72,13 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") order by t.id")
     List<BankTransaction> findPairable(User user);
 
-    /** Exchanges and payments by card from OTP to Revolut, unless they have a category. */
+    /** Exchanges and payments by card from OTP to Revolut, unless they have a category or the user decides each time. */
     @Modifying
     @Query("update BankTransaction t set t.category = :ownTransfer where t.category is null and t.account in ("
             + "select a from BankAccount a where a.user = :user and (t.kind = EXCHANGE "
-            + "or t.kind = CARD and a.bank = OTP and lower(t.shop) like 'revolut%'))")
+            + "or t.kind = CARD and a.bank = OTP and lower(t.shop) like 'revolut%')) "
+            + "and not exists (select r from CategoryRule r where r.user = :user and r.category is null and r.rememberedBy = SHOP "
+            + "and r.rememberedValue = t.shop)")
     void categoriseOwnTransfers(User user, Category ownTransfer);
 
     @Query("select t from BankTransaction t where t.account.user = :user and t.shop = :shop")

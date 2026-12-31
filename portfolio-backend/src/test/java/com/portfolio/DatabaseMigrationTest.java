@@ -1,5 +1,7 @@
 package com.portfolio;
 
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -7,6 +9,8 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -70,5 +74,35 @@ class DatabaseMigrationTest {
         assertEquals(List.of("fk_manual_sale_asset", "fk_manual_sale_user"), jdbcTemplate.queryForList("""
                 select constraint_name from information_schema.table_constraints
                 where table_name = 'manual_sale' and constraint_type = 'FOREIGN KEY' order by constraint_name""", String.class));
+    }
+
+    /** The other tests look at all schemas. */
+    @AfterEach
+    void dropTheOlderSchema() {
+        jdbcTemplate.execute("drop schema if exists before_v14 cascade");
+    }
+
+    /** Without a transaction, whose locks the migration would wait for. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void whatWasRememberedForAPartnerCountsForMoneySentAndReceived() {
+        migrate("13");
+        jdbcTemplate.update("""
+                insert into before_v14.users (id, username, email, password, first_name, last_name) values (1, 'a', 'a@example.com', 'x', 'A', 'B')""");
+        jdbcTemplate.update("insert into before_v14.category (id, name, type, fixed, user_id) values (1000, 'Rent', 'SPENDING', true, 1)");
+        jdbcTemplate.update("""
+                insert into before_v14.category_rule (user_id, remembered_by, remembered_value, category_id)
+                values (1, 'PARTNER', 'hash', 1000), (1, 'SHOP', 'Bean Cafe', 1000)""");
+
+        migrate("14");
+
+        assertEquals(List.of("PARTNER_RECEIVED hash 1000", "PARTNER_SENT hash 1000", "SHOP Bean Cafe 1000"), jdbcTemplate.queryForList("""
+                select remembered_by || ' ' || remembered_value || ' ' || category_id from before_v14.category_rule order by remembered_by""", String.class));
+    }
+
+    /** In a schema of its own, next to the one that is up to date. */
+    private void migrate(String version) {
+        Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
+                .schemas("before_v14").target(version).load().migrate();
     }
 }

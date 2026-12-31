@@ -211,7 +211,7 @@ class SortOutApiTest extends StatementApiSupport {
         assertEquals(1, lines().size());
         // and only for the user who chose
         String other = signUp();
-        assertEquals(204, put("/api/uncategorised/undo", before.replace("\"categoryId\":null", "\"categoryId\":" + groceries), other).statusCode());
+        assertEquals(204, put("/api/uncategorised/undo", before, other).statusCode());
         assertEquals(1, lines().size());
         assertEquals(0, get("/api/remembered-categories", other).size());
     }
@@ -227,11 +227,11 @@ class SortOutApiTest extends StatementApiSupport {
         assertEquals(0, lines().size());
         undo(before);
 
-        // one that was never asked is still to be sorted out, and stays an investment when that is undone
+        // one that was never asked has a category, so it stays an investment
         jdbc.update("update bank_transaction set category_id = ? where kind = 'TRANSFER' and id = ?", investing,
                 lines().get(0).path("transactionId").asLong());
-        undo(chosen(category(standard("OTHER")), lines().get(0)));
-        assertEquals(List.of(investing), categories());
+        assertEquals(0, lines().size());
+        assertEquals(1, get("/api/transactions?withoutCategory=true", token).path("transactions").size());
     }
 
     @Test
@@ -254,6 +254,39 @@ class SortOutApiTest extends StatementApiSupport {
         assertEquals(1, lines().size());
         assertEquals(0, remembered().size());
         assertFalse(get("/api/transactions", token).path("transactions").get(0).path("decideEachTime").asBoolean());
+    }
+
+    @Test
+    void aTopUpOfRevolutCanBeDecidedEachTimeAsWell() throws Exception {
+        String account = "[{\"currency\":\"HUF\",%s,\"balance\":%d}]";
+        OtpFile first = new OtpFile().row("3", "2026-12-05", OtpFile.CARD, "Revolut**1234*", "-100.0");
+        assertEquals(200, upload("/api/statements", first.bytes(), account.formatted("\"newName\":\"Salary\"", 1000), token).statusCode());
+        long id = get("/api/transactions", token).path("transactions").get(0).path("id").asLong();
+        assertEquals(List.of(standard("OWN_TRANSFER")), categories());
+        put("/api/transactions/" + id + "/category", "{" + category(standard("OTHER")) + ",\"all\":true}", token);
+        assertEquals(204, put("/api/remembered-categories/" + remembered().get(0).path("id").asLong(), "{\"decideEachTime\":true}", token).statusCode());
+
+        OtpFile next = new OtpFile().row("4", "2026-12-06", OtpFile.CARD, "Revolut**1234*", "-200.0");
+        HttpResponse<String> response = upload("/api/statements?confirmed=true", next.bytes(), account.formatted("\"accountId\":" + onlyAccount(token), 800), token);
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertEquals(Arrays.asList(null, standard("OTHER")), categories());
+    }
+
+    @Test
+    void undoForgetsWhatWasRememberedIfThatCategoryIsDeleted() throws Exception {
+        saved(card("2026-12-01", "Bean Cafe", "-1.00"));
+        long pets = json.readTree(send(to("/api/categories").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"name\":\"Pets\",\"type\":\"SPENDING\"}")), token).body()).path("id").asLong();
+        chosen(category(pets), lines().get(0));
+        jdbc.update("update bank_transaction set category_id = null where shop = 'Bean Cafe'");
+        String before = chosen(category(standard("GROCERIES")), lines().get(0));
+        assertEquals(204, send(to("/api/categories/" + pets).DELETE(), token).statusCode());
+
+        undo(before);
+
+        assertEquals(1, lines().size());
+        assertEquals(0, remembered().size());
     }
 
     @Test

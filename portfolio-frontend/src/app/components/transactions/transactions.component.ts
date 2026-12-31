@@ -10,7 +10,7 @@ import { BankAccount, StatementService, Transaction, TransactionPage } from '../
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
 import { categoryName } from '../../shared/category-name/category-name';
-import { INVESTMENT_NAMES, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
+import { choiceName, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
@@ -131,7 +131,7 @@ export class TransactionsComponent implements OnInit {
     if (this.lacksPlace(transaction)) {
       return `${categoryName(category)} · ${t('categories.investedIn')}`;
     }
-    return transaction.investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[transaction.investedIn])}` : categoryName(category);
+    return choiceName(category, transaction.investedIn);
   }
 
   /** An investment that was not asked where it went, for example one moved there from a deleted category. */

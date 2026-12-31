@@ -79,11 +79,11 @@ public class RememberedCategoryService {
         CategoryChoice choice = categories.choice(user, change.categoryId(), change.investedIn());
         ruleService.save(user, key, choice);
         ruleService.same(user, key).stream()
-                .filter(transaction -> transaction.getCategory() == null || hasThat(transaction, before))
+                .filter(transaction -> transaction.getCategory() == null || hasCategoryOf(transaction, before))
                 .forEach(transaction -> CategoryRuleService.give(transaction, choice));
     }
 
-    private static boolean hasThat(BankTransaction transaction, CategoryChoice choice) {
+    private static boolean hasCategoryOf(BankTransaction transaction, CategoryChoice choice) {
         return choice.category() != null && transaction.getCategory().getId().equals(choice.category().getId())
                 && (transaction.getInvestedIn() == null || transaction.getInvestedIn() == choice.investedIn());
     }

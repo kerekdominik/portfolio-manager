@@ -408,6 +408,8 @@ const serverMessages: Record<string, string> = {
   'A transfer was undone for a row that is not in the statement': 'Egy visszavont átvezetés sora nincs a kivonatban',
   'Category not found': 'A kategória nem található',
   'Category is required': 'Válassz kategóriát',
+  'Choose a category for a single transaction': 'Egyetlen tranzakciónak válassz kategóriát',
+  'Nothing tells which other transactions are the same': 'Semmi sem mutatja, melyik másik tranzakciók tartoznak hozzá',
   'Some of these transactions have a category by now': 'Némelyik tranzakciónak közben már lett kategóriája',
   'Only a shop or a partner can be decided each time': 'Csak boltnál, személynél vagy cégnél lehet mindig külön dönteni',
   'Nothing is remembered for this any more': 'Ehhez már nincs megjegyzett kategória',

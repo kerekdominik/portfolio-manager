@@ -1,6 +1,7 @@
 import '../texts';
 import { Key, t } from '../../../core/i18n/i18n';
-import { CategoryType, InvestmentAccount } from '../../services/category.service';
+import { categoryName } from '../../../shared/category-name/category-name';
+import { Category, CategoryType, InvestmentAccount } from '../../services/category.service';
 import { RememberedBy, Transaction, TransferPair } from '../../services/statement.service';
 
 export const TYPE_NAMES: Record<CategoryType, Key> = {
@@ -40,4 +41,8 @@ const PAIRS: Record<TransferPair['type'], { out: Key; in: Key }> = {
 /** @param amount of the side it is shown on */
 export function pairLabel({type, accountName}: TransferPair, amount: number): string {
   return t(PAIRS[type][amount < 0 ? 'out' : 'in'], {name: accountName});
+}
+
+export function choiceName(category: Category, investedIn: InvestmentAccount | null): string {
+  return investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[investedIn])}` : categoryName(category);
 }

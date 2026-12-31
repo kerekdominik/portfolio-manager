@@ -5,11 +5,10 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { amount, day, TranslatePipe } from '../../../core/i18n/i18n.pipes';
-import { categoryName } from '../../../shared/category-name/category-name';
 import { Category, InvestmentAccount } from '../../services/category.service';
 import { reason } from '../../services/reason';
 import { Remembered, SortOutService } from '../../services/sort-out.service';
-import { INVESTMENT_NAMES, sameName } from './category-labels';
+import { choiceName, sameName } from './category-labels';
 import { CategorySelectComponent } from './category-select.component';
 
 /** What is filled in for shops, partners and kinds, to change or forget it. */
@@ -60,10 +59,7 @@ export class RememberedCategoriesComponent implements OnInit {
 
   choiceOf({categoryId, investedIn}: Remembered): string {
     const category = this.categories.find(({id}) => id === categoryId);
-    if (!category) {
-      return t('sortOut.decideEachTime');
-    }
-    return investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[investedIn])}` : categoryName(category);
+    return category ? choiceName(category, investedIn) : t('sortOut.decideEachTime');
   }
 
   /** The last transaction tells partners apart, whose names are not saved. */

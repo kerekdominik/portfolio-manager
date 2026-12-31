@@ -3,7 +3,6 @@ package com.portfolio.service.impl;
 import com.portfolio.dto.category.SortOutDto;
 import com.portfolio.dto.category.SortedOutDto;
 import com.portfolio.dto.category.SortedOutDto.RememberedBeforeDto;
-import com.portfolio.dto.category.SortedOutDto.TransactionBeforeDto;
 import com.portfolio.dto.category.UncategorisedDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -11,6 +10,7 @@ import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.InvalidStatementException;
@@ -119,7 +119,7 @@ class SortOutServiceTest {
         verify(rules).save(user, CAFE, new CategoryChoice(eatingOut, null));
         assertSame(eatingOut, older.getCategory());
         assertNull(other.getCategory());
-        assertEquals(List.of(new TransactionBeforeDto(9L, null), new TransactionBeforeDto(8L, null)), before.transactions());
+        assertEquals(List.of(9L, 8L), before.transactionIds());
         assertEquals(List.of(new RememberedBeforeDto(9L, null, null, false)), before.remembered());
     }
 
@@ -136,9 +136,19 @@ class SortOutServiceTest {
     void testUndoLeavesOutWhatIsDeleted() {
         when(transactions.findByIdsAndUser(Set.of(9L), user)).thenReturn(List.of());
 
-        service.undo(user, new SortedOutDto(List.of(new TransactionBeforeDto(9L, null)), List.of(new RememberedBeforeDto(9L, null, null, null))));
+        service.undo(user, new SortedOutDto(List.of(9L), List.of(new RememberedBeforeDto(9L, null, null, null))));
 
         verify(rules, never()).forget(any(), any());
+    }
+
+    @Test
+    void testUndoRemembersWhereMoneyWentOnlyForAnInvestment() {
+        when(transactions.findByIdsAndUser(Set.of(9L), user)).thenReturn(List.of(card(9, "Bean Cafe")));
+        when(categories.find(user, 3L)).thenReturn(Optional.of(eatingOut));
+
+        service.undo(user, new SortedOutDto(List.of(), List.of(new RememberedBeforeDto(9L, 3L, InvestmentAccount.IBKR, false))));
+
+        verify(rules).save(user, CAFE, new CategoryChoice(eatingOut, null));
     }
 
     @Test

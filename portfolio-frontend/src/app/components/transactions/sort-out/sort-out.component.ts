@@ -6,13 +6,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, Observable } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { amount, AmountPipe, day, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
-import { categoryName } from '../../../shared/category-name/category-name';
 import { Category, CategoryService, InvestmentAccount } from '../../services/category.service';
 import { toIsoDate } from '../../services/dates';
 import { reason } from '../../services/reason';
 import { Before, Choice, Line, LineTransaction, Scope, SortOutService, Uncategorised } from '../../services/sort-out.service';
 import { BankAccount, StatementService } from '../../services/statement.service';
-import { INVESTMENT_NAMES, sameName } from '../categories/category-labels';
+import { choiceName, sameName } from '../categories/category-labels';
 import { CategorySelectComponent } from '../categories/category-select.component';
 
 /** More at once would make the page slow, because each line has a list of all categories. */
@@ -97,6 +96,7 @@ export class SortOutComponent implements OnInit {
 
   sort(byAmount: boolean): void {
     this.byAmount = byAmount;
+    this.tickOnlyShown();
   }
 
   get shown(): Line[] {
@@ -187,8 +187,7 @@ export class SortOutComponent implements OnInit {
       return t('sortOut.decideEachTime');
     }
     const category = this.categories.find(({id}) => id === choice.categoryId);
-    const name = category ? categoryName(category) : '';
-    return choice.investedIn ? `${name} · ${t(INVESTMENT_NAMES[choice.investedIn])}` : name;
+    return category ? choiceName(category, choice.investedIn) : '';
   }
 
   /** The list is loaded again after each change, because the server knows what is left. */
@@ -232,11 +231,16 @@ export class SortOutComponent implements OnInit {
   private show({lines, others}: Uncategorised): void {
     this.lines = lines;
     this.others = others;
-    this.ticked = new Set(lines.map(({transactionId}) => transactionId).filter(id => this.ticked.has(id)));
+    this.tickOnlyShown();
     // the line stays open when one of its transactions has left it
     const before = new Set(this.opened?.transactions.map(({id}) => id));
     this.opened = lines.find(({transactions}) => transactions.some(({id}) => before.has(id))) ?? null;
     this.state = 'ready';
+  }
+
+  /** Nothing gets a category without being seen. */
+  private tickOnlyShown(): void {
+    this.ticked = new Set(this.shown.map(({transactionId}) => transactionId).filter(id => this.ticked.has(id)));
   }
 
   private fail(err: unknown): void {

@@ -3,7 +3,6 @@ package com.portfolio.service.impl;
 import com.portfolio.dto.category.SortOutDto;
 import com.portfolio.dto.category.SortedOutDto;
 import com.portfolio.dto.category.SortedOutDto.RememberedBeforeDto;
-import com.portfolio.dto.category.SortedOutDto.TransactionBeforeDto;
 import com.portfolio.dto.category.UncategorisedDto;
 import com.portfolio.dto.category.UncategorisedDto.LineDto;
 import com.portfolio.dto.category.UncategorisedDto.LineTransactionDto;
@@ -173,12 +172,10 @@ public class SortOutService {
         return chosen;
     }
 
-    private static List<TransactionBeforeDto> give(List<BankTransaction> chosen, CategoryChoice choice) {
-        return chosen.stream().map(transaction -> {
-            Category before = transaction.getCategory();
-            CategoryRuleService.give(transaction, choice);
-            return new TransactionBeforeDto(transaction.getId(), before == null ? null : before.getId());
-        }).toList();
+    /** @return their ids */
+    private static List<Long> give(List<BankTransaction> chosen, CategoryChoice choice) {
+        chosen.forEach(transaction -> CategoryRuleService.give(transaction, choice));
+        return chosen.stream().map(BankTransaction::getId).toList();
     }
 
     /** @param remembered null if nothing was */
@@ -190,34 +187,27 @@ public class SortOutService {
         return new RememberedBeforeDto(transaction.getId(), category == null ? null : category.getId(), remembered.investedIn(), category == null);
     }
 
-    /** What was deleted since then stays deleted. */
+    /** What was deleted since then stays deleted, and nothing is remembered for a category that was. */
     @Transactional
     public void undo(User user, SortedOutDto before) {
         users.lock(user.getId());
-        Set<Long> ids = Stream.concat(before.transactions().stream().map(TransactionBeforeDto::id),
-                before.remembered().stream().map(RememberedBeforeDto::transactionId)).collect(Collectors.toSet());
+        Set<Long> ids = Stream.concat(before.transactionIds().stream(), before.remembered().stream().map(RememberedBeforeDto::transactionId))
+                .collect(Collectors.toSet());
         Map<Long, BankTransaction> found = ids.isEmpty() ? Map.of() : transactions.findByIdsAndUser(ids, user).stream()
                 .collect(Collectors.toMap(BankTransaction::getId, Function.identity()));
-        for (TransactionBeforeDto one : before.transactions()) {
-            BankTransaction transaction = found.get(one.id());
-            if (transaction != null) {
-                CategoryRuleService.give(transaction, new CategoryChoice(category(user, one.categoryId()), null));
-            }
-        }
+        before.transactionIds().stream().filter(found::containsKey).forEach(id -> CategoryRuleService.give(found.get(id), CategoryChoice.NONE));
         for (RememberedBeforeDto one : before.remembered()) {
             CategoryKey key = found.containsKey(one.transactionId()) ? CategoryKey.of(found.get(one.transactionId())) : null;
-            if (key == null) {
-                continue;
-            }
-            if (one.categoryId() == null && !Boolean.TRUE.equals(one.decideEachTime())) {
-                rules.forget(user, key);
-            } else {
-                rules.save(user, key, new CategoryChoice(category(user, one.categoryId()), one.investedIn()));
+            if (key != null) {
+                remembered(user, one).ifPresentOrElse(choice -> rules.save(user, key, choice), () -> rules.forget(user, key));
             }
         }
     }
 
-    private Category category(User user, Long id) {
-        return id == null ? null : categories.available(user, id);
+    private Optional<CategoryChoice> remembered(User user, RememberedBeforeDto before) {
+        if (before.categoryId() == null) {
+            return Boolean.TRUE.equals(before.decideEachTime()) ? Optional.of(CategoryChoice.NONE) : Optional.empty();
+        }
+        return categories.find(user, before.categoryId()).map(category -> CategoryChoice.before(category, before.investedIn()));
     }
 }
