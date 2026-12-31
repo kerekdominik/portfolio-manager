@@ -631,4 +631,22 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
     expect(text('.done')).toContain('4 saved earlier got a name.');
   });
+
+  it('says that money paid into a joint account counts as paid in instead of needing a category', () => {
+    choose();
+    const paidIn = {...row('Transfer from Someone'), amount: 500, categorisable: true, paidIn: true};
+    preview(current(1, paidIn, shop(1, 'Bean Cafe', 1)));
+
+    expect(page.querySelectorAll('.needs-category')).toHaveSize(1);
+    expect(text('.uncategorised')).toContain('1 row needs a category');
+    expect(text('tbody tr .paid-in')).toBe('Counts as paid in');
+    expect(text('.paid-in-hint')).toContain('mark your own');
+    // it can still be income or a refund
+    const select = page.querySelector<HTMLSelectElement>('tbody tr select')!;
+    select.value = '21';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(page.querySelector('.paid-in')).toBeNull();
+    expect(page.querySelector('.all-same')).toBeNull();
+  });
 });

@@ -376,7 +376,7 @@ class CashFlowApiTest extends StatementApiSupport {
                 row("Transfer", "2026-12-06 08:00:00", "Transfer from Invented Person", "5000.00", "0.00", "HUF"),
                 row("Transfer", "2026-12-07 08:00:00", "To Invented Person", "-1000.00", "0.00", "HUF"),
                 row("Topup", "2026-12-08 08:00:00", "Payment from Invented Other", "2000.00", "4.00", "HUF"),
-                row("Transfer", "2026-12-09 08:00:00", "Payment from Invented Firm Ltd.", "700.00", "0.00", "HUF"),
+                row("Transfer", "2026-12-09 08:00:00", "Payment from Bean Works Ltd.", "700.00", "0.00", "HUF"),
                 row("Card Payment", "2026-12-10 08:00:00", "Corner Market", "-800.00", "10.00", "HUF"),
                 row("Card Refund", "2026-12-11 08:00:00", "Corner Market", "300.00", "0.00", "HUF"),
                 row("Card Payment", "2026-12-12 08:00:00", "Unknown Shop", "-70.00", "0.00", "HUF"),
@@ -497,7 +497,7 @@ class CashFlowApiTest extends StatementApiSupport {
         String token = withAJointAccount();
         JsonNode salary = listed("2026-12-09", token);
         assertEquals("NONE", salary.path("contribution").asText());
-        assertEquals("Invented Firm Ltd.", salary.path("partner").asText());
+        assertEquals("Bean Works Ltd.", salary.path("partner").asText());
 
         assertEquals(200, mark(salary, "{\"byUser\":true}", token).statusCode());
         JsonNode flow = get(JOINT, token);
@@ -569,5 +569,118 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals("32000.0 2", both.at("/balance/amount").asDouble() + " " + both.at("/balance/accounts").size());
         JsonNode home = get(JOINT + "&account=" + accountId("Home", token), token);
         assertEquals("500.0 1 2", home.at("/balance/amount").asDouble() + " " + home.at("/balance/accounts").size() + " " + home.path("accounts").size());
+    }
+
+    private static String fromFriend(String day, String amount) {
+        return row("Transfer", day + " 08:00:00", "Transfer from Invented Friend", amount, "0.00", "HUF");
+    }
+
+    private String into(String account, String token) throws Exception {
+        return "[{\"currency\":\"HUF\",\"accountId\":%d}]".formatted(accountId(account, token));
+    }
+
+    private int categorise(JsonNode transaction, String category, boolean all, String token) throws Exception {
+        return put("/api/transactions/" + transaction.path("id").asLong() + "/category",
+                "{\"categoryId\":%d,\"all\":%b}".formatted(standard(category, token), all), token).statusCode();
+    }
+
+    private JsonNode personalRow(String token) throws Exception {
+        return get("/api/transactions?account=" + accountId("First", token), token).path("transactions").get(0);
+    }
+
+    @Test
+    void whatIsRememberedElsewhereLeavesPaymentsIntoAJointAccountAlone() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + fromFriend("2026-12-01", "10.00"), account("First", "HUF", false), token);
+        saveConfirmed(HEADER + fromFriend("2026-12-02", "100.00"), account("Ours", "HUF", true), token);
+
+        assertEquals(200, categorise(personalRow(token), "OTHER_INCOME", true, token));
+        assertEquals("0.0 100.0", contributions(get(JOINT, token)));
+
+        // on upload, while the personal account gets it
+        String next = HEADER + fromFriend("2026-12-03", "50.00");
+        JsonNode previewed = preview(next, into("Ours", token), token).at("/0/parts/0/rows/0");
+        assertTrue(previewed.path("paidIn").asBoolean());
+        assertTrue(previewed.path("categorisable").asBoolean());
+        assertTrue(previewed.path("categoryId").isNull());
+        assertTrue(previewed.path("rememberedBy").isNull());
+        assertTrue(preview(next, account("New", "HUF", true), token).at("/0/parts/0/rows/0/paidIn").asBoolean());
+        JsonNode personal = preview(next, into("First", token), token).at("/0/parts/0/rows/0");
+        assertFalse(personal.path("paidIn").asBoolean());
+        assertEquals(standard("OTHER_INCOME", token), personal.path("categoryId").asLong());
+        saveConfirmed(next, into("Ours", token), token);
+        assertEquals("0.0 150.0", contributions(get(JOINT, token)));
+
+        // changing what is remembered
+        long remembered = get("/api/remembered-categories", token).get(0).path("id").asLong();
+        assertEquals(204, put("/api/remembered-categories/" + remembered, "{\"categoryId\":%d}".formatted(standard("SALARY", token)), token).statusCode());
+        assertEquals("0.0 150.0", contributions(get(JOINT, token)));
+        assertEquals(10, get(DECEMBER, token).path("moneyIn").asDouble());
+    }
+
+    @Test
+    void aCategoryChosenForAPaymentIntoAJointAccountIsOfThatPaymentOnly() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + fromFriend("2026-12-01", "10.00"), account("First", "HUF", false), token);
+        String rows = HEADER + fromFriend("2026-12-02", "100.00") + fromFriend("2026-12-03", "50.00");
+        HttpResponse<String> saved = upload("/api/statements?confirmed=true", rows, account("Ours", "HUF", true),
+                "[{\"row\":0,\"categoryId\":%d,\"all\":true}]".formatted(standard("SALARY", token)), token);
+        assertEquals(200, saved.statusCode(), saved.body());
+
+        assertEquals("0.0 50.0", contributions(get(JOINT, token)));
+        assertEquals(100, get(JOINT, token).at("/income/0/amount").asDouble());
+        assertEquals("[]", get("/api/remembered-categories", token).toString());
+        assertTrue(personalRow(token).path("categoryId").isNull());
+
+        JsonNode other = listed("2026-12-03", token);
+        assertTrue(other.path("rememberedBy").isNull());
+        assertEquals(200, categorise(other, "SALARY", true, token));
+        assertEquals("[]", get("/api/remembered-categories", token).toString());
+        assertTrue(personalRow(token).path("categoryId").isNull());
+    }
+
+    @Test
+    void aPaymentWithACategoryCanBecomeAContributionOfOthersAgain() throws Exception {
+        String token = withAJointAccount();
+        JsonNode salary = listed("2026-12-09", token);
+
+        HttpResponse<String> marked = mark(salary, "{\"byUser\":false}", token);
+
+        assertEquals("BY_OTHERS", json.readTree(marked.body()).path("contribution").asText());
+        JsonNode flow = get(JOINT, token);
+        assertEquals("4000.0 2700.0", contributions(flow));
+        assertEquals(0, flow.path("income").size());
+    }
+
+    @Test
+    void theRememberedCategoriesTellNothingOfAPaymentIntoAJointAccount() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + fromFriend("2026-12-01", "10.00"), account("First", "HUF", false), token);
+        saveConfirmed(HEADER + fromFriend("2026-12-02", "100.00"), account("Ours", "HUF", true), token);
+        assertEquals(200, put("/api/uncategorised", "{\"transactionIds\":[%d],\"decideEachTime\":true}"
+                .formatted(personalRow(token).path("id").asLong()), token).statusCode());
+
+        JsonNode remembered = get("/api/remembered-categories", token).get(0);
+        assertEquals("2026-12-01 10.0 1", remembered.path("lastDay").asText() + " " + remembered.path("lastAmount").asDouble() + " " + remembered.path("transactions").asInt());
+
+        assertEquals(204, send(to("/api/bank-accounts/" + accountId("First", token)).DELETE(), token).statusCode());
+        JsonNode onlyJoint = get("/api/remembered-categories", token).get(0);
+        assertTrue(onlyJoint.path("partner").isNull());
+        assertTrue(onlyJoint.path("lastDay").isNull());
+        assertEquals(0, onlyJoint.path("transactions").asInt());
+    }
+
+    @Test
+    void aTopUpOfRevolutFromTheJointAccountGoesBackToTheUser() throws Exception {
+        String token = signUp();
+        OtpFile file = new OtpFile().row("1", "2026-12-06", OtpFile.CARD, "Revolut**1234*", "-2000.0")
+                .row("2", "2026-12-07", OtpFile.CARD, "Bean Cafe", "-300.0");
+        assertEquals(200, upload("/api/statements", file.bytes(),
+                "[{\"currency\":\"HUF\",\"newName\":\"Ours\",\"joint\":true,\"balance\":700}]", token).statusCode());
+
+        JsonNode flow = get(JOINT, token);
+        assertEquals("-2000.0 0.0", contributions(flow));
+        assertEquals(0, flow.path("moneyOut").asDouble());
+        assertEquals(700, flow.at("/balance/amount").asDouble());
     }
 }

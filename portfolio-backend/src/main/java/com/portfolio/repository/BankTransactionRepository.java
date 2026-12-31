@@ -31,7 +31,10 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     String PAIRED = " exists (select p from TransferPair p where p.undone = false and (p.outgoing = t or p.incoming = t)) ";
 
-    /** Money paid into a joint account, by whomever. {@code JointContributions} says the same. */
+    /**
+     * Money paid into a joint account that needs no category: it has none, or the user said that they paid it. The rest of
+     * what can be marked by {@code JointContributions} has a category.
+     */
     String PAID_IN = " (t.account.joint = true and t.amount > 0 and (t.kind = TRANSFER or t.kind = CASH) and (t.category is null or t.paidByUser = true)) ";
 
     /** Neither an own transfer nor a move between pockets nor a contribution, which need no category. */

@@ -11,6 +11,7 @@ import { FigureComponent } from '../../../shared/cash-flow/figure.component';
 import { amountsHidden, rememberAmountsHidden } from '../../../shared/cash-flow/hidden-amounts';
 import { MonthBars, MonthsComponent } from '../../../shared/cash-flow/months.component';
 import { monthNames, Period, periodBetween, periodName } from '../../../shared/cash-flow/period';
+import { isJointView, viewParam } from '../../../shared/cash-flow/view';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
 import { categoryName } from '../../../shared/category-name/category-name';
 import { CashFlowService, CategoryPayments, Days, Payment } from '../../services/cash-flow.service';
@@ -69,7 +70,7 @@ export class CategoryPaymentsComponent implements OnInit {
     this.categoryId = Number(paramMap.get('id'));
     this.days = from && to ? {from, to} : null;
     this.account = Number(queryParamMap.get('account')) || null;
-    this.joint = queryParamMap.get('view') === 'joint';
+    this.joint = isJointView(queryParamMap);
     this.load();
   }
 
@@ -167,7 +168,7 @@ export class CategoryPaymentsComponent implements OnInit {
   /** The cash flow the user came from. */
   get backParams(): Params {
     const {from, to} = this.found ?? this.days ?? {};
-    return {from, to, account: this.account, view: this.joint ? 'joint' : null};
+    return {from, to, account: this.account, view: viewParam(this.joint)};
   }
 
   get isIncome(): boolean {

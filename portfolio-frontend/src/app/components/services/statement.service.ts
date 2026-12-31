@@ -109,6 +109,8 @@ export interface StatementRow {
   status: 'NEW' | 'SAVED' | 'SKIPPED';
   /** it is new and not a move to or from a pocket */
   categorisable: boolean;
+  /** it is money paid into a joint account, which needs no category */
+  paidIn: boolean;
   /** the category remembered for it */
   categoryId: number | null;
   /** for a well-known shop without a remembered category, null if there is no suggestion */
@@ -257,7 +259,7 @@ export class StatementService {
     return this.http.put<void>(`${this.url}/transactions/${transactionId}/pocket`, {name, madeByOther});
   }
 
-  /** @param byUser whether the user paid the money into the joint account. Answers with the transaction as it is now */
+  /** @param byUser whether the user paid the money into the joint account. If someone else did, it loses its category as well. Answers with the transaction as it is now */
   markContribution(transactionId: number, byUser: boolean): Observable<Transaction> {
     return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/contribution`, {byUser});
   }

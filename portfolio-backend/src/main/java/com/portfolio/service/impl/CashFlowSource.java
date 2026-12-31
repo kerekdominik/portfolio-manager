@@ -163,14 +163,17 @@ public class CashFlowSource {
                 period.to().plusDays(1).atStartOfDay());
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
-        Map<Long, Category> categories = new HashMap<>();
-        Map<Long, Contribution> contributions = new HashMap<>();
-        sort(user, found, categories, contributions);
-        return new CashFlowEntries(found, categories, contributions, exchangeRates.between(currencies, period.from(), period.to()), main);
+        Meanings meanings = meanings(user, found);
+        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), exchangeRates.between(currencies, period.from(), period.to()), main);
     }
 
-    /** Fills in what each transaction counts as, by its id. One without a category is in neither. */
-    private void sort(User user, List<BankTransaction> found, Map<Long, Category> categories, Map<Long, Contribution> contributions) {
+    /** What transactions count as, by their ids. One without a category is in neither. */
+    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions) {
+    }
+
+    private Meanings meanings(User user, List<BankTransaction> found) {
+        Map<Long, Category> categories = new HashMap<>();
+        Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
         Set<Long> moves = moves(found);
         Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
@@ -188,6 +191,7 @@ public class CashFlowSource {
                 categories.put(transaction.getId(), category);
             }
         }
+        return new Meanings(categories, contributions);
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

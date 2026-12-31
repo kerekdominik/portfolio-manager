@@ -99,7 +99,7 @@ _Avoid_: Masked name, initials
 A category every user has and nobody can change. Its name depends on the language.
 
 **Remembered category**:
-The category that all transactions of the same shop, partner or kind get, past and future, after the user chose it for one of them.
+The category that all transactions of the same shop, partner or kind get, past and future, after the user chose it for one of them. Contributions never get one.
 _Avoid_: Rule (in the app)
 
 **Suggested category**:

@@ -224,7 +224,12 @@ export class UploadComponent implements OnInit {
   }
 
   get uncategorised(): number {
-    return this.allRows().filter(row => row.categorisable && this.categoryOf(row) === null).length;
+    return this.allRows().filter(row => row.categorisable && !row.paidIn && this.categoryOf(row) === null).length;
+  }
+
+  /** Into a joint account, where it counts as a contribution. */
+  get hasPaidIn(): boolean {
+    return this.allRows().some(({paidIn}) => paidIn);
   }
 
   accountsFor(section: Section): BankAccount[] {

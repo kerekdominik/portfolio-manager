@@ -120,8 +120,8 @@ public class StatementController {
     }
 
     @PutMapping("/transactions/{id}/contribution")
-    @Operation(summary = "Say whether the user paid this money into the joint account",
-            description = "Only for money without a pair. A pair found later goes first. Answers with the transaction.")
+    @Operation(summary = "Say whether the user or someone else paid this money into the joint account",
+            description = "Only for money without a pair. If someone else paid it, it loses its category as well. A pair found later goes first. Answers with the transaction.")
     public TransactionDto contribution(@PathVariable long id, @Valid @RequestBody ContributionDto contribution, @AuthenticationPrincipal User user) {
         return contributions.mark(user, id, contribution.byUser());
     }

@@ -41,7 +41,10 @@ button,
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 8px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
 }
 
 .views .primary {

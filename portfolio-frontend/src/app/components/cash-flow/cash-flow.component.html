@@ -7,14 +7,15 @@
   </div>
 
   @if (linkRefused) {
-    <output class="warning refused"><span aria-hidden="true">⚠</span> {{ 'cashFlow.linkRefused' | t }}</output>
+    <output class="warning refused"><span aria-hidden="true">⚠</span> {{ (joint ? 'cashFlow.jointLinkRefused' : 'cashFlow.linkRefused') | t }}</output>
   }
 
   @if (hasJointAccount || joint) {
-    <div class="views" role="group" [attr.aria-label]="'cashFlow.view' | t">
+    <fieldset class="views">
+      <legend class="cdk-visually-hidden">{{ 'cashFlow.view' | t }}</legend>
       <button type="button" class="personal" [class.primary]="!joint" [attr.aria-pressed]="!joint" (click)="chooseView(false)">{{ 'cashFlow.personal' | t }}</button>
       <button type="button" class="joint" [class.primary]="joint" [attr.aria-pressed]="joint" (click)="chooseView(true)">{{ 'cashFlow.joint' | t }}</button>
-    </div>
+    </fieldset>
   }
 
   @if (accounts.length && period) {
@@ -99,7 +100,7 @@
               {{ 'cashFlow.moneyOut' | t }} <b><app-figure [value]="flow.uncategorisedOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
             </span>
             @if (joint) {
-              <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: true, account: transactionParams['account']}">{{ 'cashFlow.showTransactions' | t }}</a>
+              <app-transaction-links [accounts]="shownAccounts" [withoutCategory]="true"></app-transaction-links>
             } @else {
               <a class="button" routerLink="/transactions/sort-out" [queryParams]="paramsOf(flow)">{{ 'cashFlow.showWithoutCategory' | t }}</a>
             }
@@ -116,7 +117,7 @@
 
         @if (flow.balance && flow.contributions) {
           <app-joint-figures [balance]="flow.balance" [contributions]="flow.contributions" [months]="flow.months" [accounts]="shownAccounts"
-                             [currency]="flow.currency" [hidden]="hidden" [params]="transactionParams"></app-joint-figures>
+                             [currency]="flow.currency" [hidden]="hidden"></app-joint-figures>
         }
 
         @if (!flow.transactions) {

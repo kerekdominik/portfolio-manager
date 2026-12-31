@@ -25,7 +25,7 @@ public class ContributionService {
     /**
      * A pair found later says whose it was, whatever is marked here.
      *
-     * @param byUser false takes the mark back
+     * @param byUser false if someone else paid it, which also takes the category away that would count instead
      * @return what a list shows of the transaction now
      */
     @Transactional
@@ -37,6 +37,9 @@ public class ContributionService {
             throw new InvalidStatementException("Only a payment into a joint account without another side can be marked");
         }
         transaction.setPaidByUser(byUser);
+        if (!byUser) {
+            CategoryRuleService.give(transaction, CategoryChoice.NONE);
+        }
         return listed(user, transaction);
     }
 

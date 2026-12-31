@@ -46,7 +46,7 @@
     </div>
   </dl>
   <p class="hint">{{ 'cashFlow.contributionsHint' | t }}</p>
-  <a class="button" routerLink="/transactions" [queryParams]="params">{{ 'cashFlow.showTransactions' | t }}</a>
+  <app-transaction-links [accounts]="accounts"></app-transaction-links>
   @if (months.length) {
     <h3 class="by-month">{{ 'cashFlow.contributionsByMonth' | t }}</h3>
     <app-months [months]="bars" [currency]="currency" [hidden]="hidden"></app-months>

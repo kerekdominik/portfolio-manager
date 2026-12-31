@@ -349,8 +349,8 @@ describe('TransactionsComponent', () => {
     expect(rows()[0]).not.toContain('No category');
     expect(rows()[1]).toContain('Paid in by you');
     expect(rows()[2]).toContain('Groceries');
-    const buttons = Array.from(page.querySelectorAll('.transaction'), row => row.querySelector('.mark')?.textContent!.trim());
-    expect(buttons).toEqual(['I paid this in', 'Not paid in by me', 'I paid this in', undefined]);
+    const buttons = Array.from(page.querySelectorAll('.transaction'), row => Array.from(row.querySelectorAll('.mark'), button => button.textContent!.trim()));
+    expect(buttons).toEqual([['I paid this in'], ['Someone else paid this in'], ['I paid this in', 'Someone else paid this in'], []]);
     // its category does not count
     expect(page.querySelectorAll('.edit-category')).toHaveSize(3);
 
@@ -369,6 +369,19 @@ describe('TransactionsComponent', () => {
     back.flush(paidIn);
     fixture.detectChanges();
     expect(rows()[0]).toContain('Paid in by others');
+  });
+
+  it('makes a payment with a category a contribution of others again', () => {
+    const income = {...paidIn, categoryId: 21, contribution: 'NONE'};
+    respond([income]);
+    click('.mark.others');
+    const request = http.expectOne('/api/transactions/20/contribution');
+    expect(request.request.body).toEqual({byUser: false});
+    request.flush({...paidIn, categoryId: null});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Paid in by others');
+    expect(rows()[0]).not.toContain('Groceries');
   });
 
   it('keeps the payment as it was if the mark cannot be saved', () => {

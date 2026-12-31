@@ -1,10 +1,10 @@
 import '../texts';
 import { Component, Input } from '@angular/core';
-import { Params, RouterLink } from '@angular/router';
 import { Key } from '../../../core/i18n/i18n';
 import { DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { FigureComponent } from '../../../shared/cash-flow/figure.component';
 import { MonthBars, MonthsComponent } from '../../../shared/cash-flow/months.component';
+import { TransactionLinksComponent } from './transaction-links.component';
 import { AccountBalance, AccountData, Balance, Contributions, MonthFlow } from '../../services/cash-flow.service';
 
 const BY_USER: Key = 'cashFlow.byUser';
@@ -14,7 +14,7 @@ const BY_OTHERS: Key = 'cashFlow.byOthers';
 @Component({
   selector: 'app-joint-figures',
   standalone: true,
-  imports: [DayPipe, FigureComponent, MonthsComponent, RouterLink, TranslatePipe],
+  imports: [DayPipe, FigureComponent, MonthsComponent, TransactionLinksComponent, TranslatePipe],
   templateUrl: './joint-figures.component.html',
   styleUrls: ['../../transactions/transactions.component.css', '../cash-flow.component.css', './joint-figures.component.css']
 })
@@ -25,8 +25,6 @@ export class JointFiguresComponent {
   @Input({required: true}) accounts: AccountData[] = [];
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;
-  /** of the list of transactions, where a payment can be marked */
-  @Input({required: true}) params: Params = {};
 
   readonly byUser = BY_USER;
   readonly byOthers = BY_OTHERS;

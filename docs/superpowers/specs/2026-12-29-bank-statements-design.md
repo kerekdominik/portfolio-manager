@@ -112,8 +112,9 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] In the personal view, money moved to it is spending in the category Joint account; money moved back reduces that category.
 - [ ] The joint view has the Cash flow screen without invested, runway and net worth, and adds how much the user and others paid in.
 - [ ] A payment in counts as the user's own when it pairs with a row on one of their accounts, or when it is a top-up they mark as theirs. All others are shown together as other contributions, without a name.
-- [ ] A pair goes before the mark, and the mark before the category. Without either, a payment in with an income or spending category is that income or refund, and no contribution.
-- [ ] Money sent back to the user makes their contribution less. What is invested from a joint account is spending there.
+- [ ] A pair goes before the mark, and the mark before the category. Without either, a payment in with an income or spending category is that income or refund, and no contribution. Only a category chosen for that payment itself counts: nothing remembered or suggested is applied to money paid into a joint account.
+- [ ] The user can say that someone else paid it in, which takes back the mark and the category of that payment.
+- [ ] Money sent back to the user, also by topping up Revolut by card, makes their contribution less. What is invested from a joint account is spending there.
 - [ ] The balance shown is that of the newest data, whatever the period is.
 
 **Net worth**
@@ -178,7 +179,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, OTP's own id or a fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, OTP's own id or a fingerprint |
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
@@ -198,8 +199,9 @@ All limited to the signed-in user.
 | `DELETE /api/statements/{id}` | undo |
 | `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
-| `GET /api/cashflow?from=&to=&account=` | all figures of the screen, converted on the server |
-| `GET /api/cashflow/categories/{id}?from=&to=&account=&page=` | the payments of a category, with its total, average and last six months |
+| `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
+| `GET /api/cashflow?from=&to=&account=&joint=` | all figures of the screen, converted on the server |
+| `GET /api/cashflow/categories/{id}?from=&to=&account=&joint=&page=` | the payments of a category, with its total, average and last six months |
 | `GET`, `POST`, `PUT`, `DELETE /api/categories` | |
 | `PUT /api/user/me/currency` | |
 

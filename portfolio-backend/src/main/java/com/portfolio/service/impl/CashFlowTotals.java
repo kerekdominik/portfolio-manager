@@ -56,7 +56,7 @@ class CashFlowTotals {
             addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
             // nothing to convert, so a missing rate does not matter
-        } else if (addFee(transaction, rate)) {
+        } else if (addFeeOrLeaveOut(transaction, rate)) {
             addAmount(category, transaction.getAccount().isJoint(), transaction.getAmount().multiply(rate.rate()));
         }
     }
@@ -68,7 +68,7 @@ class CashFlowTotals {
      * @param rate from its currency on its day, null if it is not known
      */
     void addContribution(BankTransaction transaction, Contribution by, DayRate rate) {
-        if (addFee(transaction, rate)) {
+        if (addFeeOrLeaveOut(transaction, rate)) {
             BigDecimal amount = transaction.getAmount().multiply(rate.rate());
             in = in.add(amount);
             if (by == Contribution.BY_USER) {
@@ -79,8 +79,8 @@ class CashFlowTotals {
         }
     }
 
-    /** @return false if it cannot be converted, so it is in no figure */
-    private boolean addFee(BankTransaction transaction, DayRate rate) {
+    /** @return false if it was left out, because it cannot be converted. Then its amount must not be added either */
+    private boolean addFeeOrLeaveOut(BankTransaction transaction, DayRate rate) {
         if (rate == null) {
             withoutRate++;
             leftOut++;

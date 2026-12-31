@@ -119,12 +119,16 @@ public class BankTransactionService {
         RememberedBy rememberedBy = key == null ? null : key.by();
         boolean decideEachTime = decidedEachTime.contains(key);
         Contribution contribution = JointContributions.canBeMarked(transaction) ? JointContributions.of(transaction, null) : null;
-        if (category == null || contribution != null && contribution != Contribution.NONE) {
+        if (category == null || isContribution(contribution)) {
             return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime, contribution), null, null);
         }
         InvestmentAccount investedIn = category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null;
         return mapper.toDto(transaction, null, new CategoryOfTransaction(category.getId(), investedIn, rememberedBy, decideEachTime, contribution), null,
                 category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
+    }
+
+    private static boolean isContribution(Contribution contribution) {
+        return contribution == Contribution.BY_USER || contribution == Contribution.BY_OTHERS;
     }
 
     private static Move move(BankTransaction transaction) {

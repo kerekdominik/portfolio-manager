@@ -127,7 +127,9 @@
                       @if (row.categorisable) {
                         @let category = categoryOf(row);
                         <div class="category">
-                          @if (category === null) {
+                          @if (category === null && row.paidIn) {
+                            <small class="paid-in">{{ 'upload.paidIn' | t }}</small>
+                          } @else if (category === null) {
                             <small class="needs-category">{{ 'upload.needsCategory' | t }}</small>
                           } @else if (isSuggested(row)) {
                             <small class="suggested">{{ 'categories.suggested' | t }}</small>
@@ -182,6 +184,9 @@
                      (change)="confirmed = confirm.checked">
               {{ 'upload.confirmBalances' | t }}
             </label>
+          }
+          @if (hasPaidIn) {
+            <p class="paid-in-hint">{{ 'upload.paidInHint' | t }}</p>
           }
           @if (uncategorised) {
             <p class="uncategorised">{{ (uncategorised === 1 ? 'upload.uncategorisedOne' : 'upload.uncategorisedMany') | t:{count: uncategorised} }}</p>

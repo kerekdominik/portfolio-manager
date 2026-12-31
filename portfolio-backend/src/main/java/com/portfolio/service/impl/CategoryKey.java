@@ -23,8 +23,9 @@ record CategoryKey(RememberedBy by, String value) {
         return amount.signum() < 0 ? RememberedBy.PARTNER_SENT : RememberedBy.PARTNER_RECEIVED;
     }
 
+    /** @return null also for money paid into a joint account. That is a contribution, whatever is remembered for the partner elsewhere */
     static CategoryKey of(BankTransaction transaction) {
-        return of(transaction.getKind(), transaction.getShop(), transaction.getPartnerHash(), transaction.getAmount());
+        return JointContributions.canBeMarked(transaction) ? null : of(transaction.getKind(), transaction.getShop(), transaction.getPartnerHash(), transaction.getAmount());
     }
 
     static CategoryKey of(CategoryRule rule) {

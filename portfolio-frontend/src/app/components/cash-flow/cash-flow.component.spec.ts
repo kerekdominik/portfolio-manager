@@ -552,14 +552,14 @@ describe('CashFlowComponent', () => {
 
       expect(all('.contributions dl div')).toEqual(['By you Ft 400,000', 'By others Ft 200,000']);
       expect(all('.contributions li')).toEqual(['November 2026⚠ not completeBy you -Ft 50 By others Ft 100', 'December 2026By you Ft 400,000 By others Ft 200,000']);
-      expect(page.querySelector('.contributions a')!.getAttribute('href')).toBe('/transactions?account=3');
+      expect(links('.contributions')).toEqual(['Show the transactions /transactions?account=3']);
       expect(all('.sources li')).toEqual(['Paid in by you Ft 400,000', 'Paid in by others Ft 200,000', 'Salary Ft 100,000', 'Pets Ft 500']);
       expect(all('.uses li').at(-1)).toBe('Stayed on the account Ft 250,000');
     });
 
     it('lets one of several joint accounts be chosen', async () => {
       const several = {
-        ...joint, accounts: [ours, holiday], balance: {
+        ...joint, withoutCategory: 2, accounts: [ours, holiday], balance: {
           amount: null, accounts: [{accountId: 3, day: '2026-12-14', amount: null, converted: null}, {accountId: 4, day: '2026-12-10', amount: 90.5, converted: null}]
         }
       } as unknown as Partial<typeof december>;
@@ -569,6 +569,10 @@ describe('CashFlowComponent', () => {
       expect(page.querySelector('.balance .amount')).toBeNull();
       expect(all('.balance li')).toEqual(['Ours · Dec 14, 2026not known', 'Holiday · Dec 10, 2026 €90.50']);
       expect(text('.balance .unknown')).toContain('An OTP statement has no balance');
+      // the list is of one account or of all, personal ones included
+      const both = ['Show the transactions: Ours /transactions?account=3', 'Show the transactions: Holiday /transactions?account=4'];
+      expect(links('.contributions')).toEqual(both);
+      expect(links('.without-category')).toEqual(both.map(link => link.replace('?', '?withoutCategory=true&')));
 
       await enter('.account', '4');
       expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=4&view=joint`);
@@ -615,6 +619,41 @@ describe('CashFlowComponent', () => {
       await settle();
       respond();
       expect(router.url).toBe('/cash-flow');
+    });
+
+    it('stays the view of joint accounts if only the account or the days of the address do not fit', async () => {
+      http.expectOne('/api/cashflow').flush(december);
+      await open(`?${DECEMBER}&account=9&view=joint`);
+      http.expectOne(`/api/cashflow?${DECEMBER}&account=9&joint=true`).flush(null, {status: 404, statusText: 'Not Found'});
+      await settle();
+      respond(joint, '?joint=true');
+      expect(router.url).toBe('/cash-flow?view=joint');
+      expect(text('.refused')).toContain('of all joint accounts');
+
+      await open('?from=never&to=2026-12-31&view=joint');
+      await settle();
+      respond(joint, '?joint=true');
+      expect(router.url).toBe('/cash-flow?view=joint');
+    });
+
+    it('does nothing if the view that is shown is chosen again', async () => {
+      respond(personal);
+      await enter('.account', '1');
+      respond(personal, `?${DECEMBER}&account=1`);
+      await press('.views .personal');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=1`);
+
+      await press('.views .joint');
+      respond({...joint, accounts: [ours, holiday]}, `?${DECEMBER}&joint=true`);
+      await enter('.account', '3');
+      respond({...joint, accounts: [ours, holiday]}, `?${DECEMBER}&account=3&joint=true`);
+      await press('.views .joint');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=3&view=joint`);
+    });
+
+    it('names the choice of the view for screen readers', () => {
+      respond(personal);
+      expect(text('fieldset.views legend')).toBe('Whose cash flow');
     });
 
     it('can be left or tried again after an error', async () => {
