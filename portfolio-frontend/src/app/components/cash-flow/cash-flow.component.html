@@ -81,7 +81,11 @@
         @if (flow.withoutCategory) {
           <p class="warning without-category"><span aria-hidden="true">⚠</span>
             {{ (flow.withoutCategory === 1 ? 'cashFlow.oneWithoutCategory' : 'cashFlow.withoutCategory') | t:{count: flow.withoutCategory} }}
-            <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: true, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+            <span class="uncategorised">
+              {{ 'cashFlow.moneyIn' | t }} <b><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.uncategorisedIn, flow}"></ng-container></b> ·
+              {{ 'cashFlow.moneyOut' | t }} <b><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.uncategorisedOut, flow}"></ng-container></b>
+            </span>
+            <a class="button" routerLink="/transactions/sort-out" [queryParams]="{from: flow.from, to: flow.to, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
           </p>
         }
         @if (flow.withoutRate) {

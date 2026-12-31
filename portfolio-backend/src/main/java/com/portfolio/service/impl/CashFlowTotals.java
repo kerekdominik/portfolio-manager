@@ -25,6 +25,8 @@ class CashFlowTotals {
     private BigDecimal invested = BigDecimal.ZERO;
     private BigDecimal fees = BigDecimal.ZERO;
     private final Map<Long, Spending> spending = new HashMap<>();
+    private BigDecimal uncategorisedIn = BigDecimal.ZERO;
+    private BigDecimal uncategorisedOut = BigDecimal.ZERO;
     private int withoutCategory;
     private int withoutRate;
     private LocalDate oldRateDay;
@@ -43,6 +45,7 @@ class CashFlowTotals {
     void add(BankTransaction transaction, Category category, DayRate rate) {
         if (category == null) {
             withoutCategory++;
+            addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
             // nothing to convert, so a missing rate does not matter
         } else if (rate == null) {
@@ -52,6 +55,18 @@ class CashFlowTotals {
             fees = fees.add(transaction.getFee().multiply(rate.rate()));
             noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
         }
+    }
+
+    /** Its fee is money out, as it will be once it has a category. */
+    private void addWithoutCategory(BankTransaction transaction, DayRate rate) {
+        if (rate == null) {
+            withoutRate++;
+            return;
+        }
+        BigDecimal amount = transaction.getAmount().multiply(rate.rate());
+        uncategorisedIn = uncategorisedIn.add(amount.max(BigDecimal.ZERO));
+        uncategorisedOut = uncategorisedOut.subtract(amount.min(BigDecimal.ZERO)).add(transaction.getFee().multiply(rate.rate()));
+        noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
     }
 
     private void noteOldRate(LocalDate rateDay, LocalDate day) {
@@ -101,7 +116,17 @@ class CashFlowTotals {
         return fees;
     }
 
-    /** How many are in no figure because they have no category. */
+    /** Money in that has no category yet, so it is in no other figure. */
+    BigDecimal uncategorisedIn() {
+        return uncategorisedIn;
+    }
+
+    /** Money out that has no category yet, fees included. */
+    BigDecimal uncategorisedOut() {
+        return uncategorisedOut;
+    }
+
+    /** How many have no category. */
     int withoutCategory() {
         return withoutCategory;
     }

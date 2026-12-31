@@ -1,0 +1,123 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'sortOut.title' | t }}</h1>
+    @if (fromCashFlow) {
+      <a class="button" routerLink="/cash-flow">{{ 'sortOut.backToCashFlow' | t }}</a>
+    } @else {
+      <a class="button" routerLink="/transactions">{{ 'upload.back' | t }}</a>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <p class="failure" role="alert">{{ errorMessage }}</p>
+  }
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'transactions.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'transactions.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('ready') {
+      <p class="scope">{{ scopeName }}
+        @if (isLimited) {
+          <button type="button" class="everything" [disabled]="busy" (click)="showEverything()">{{ 'sortOut.showEverything' | t }}</button>
+        }
+      </p>
+
+      @if (lines.length) {
+        <p class="hint">{{ 'sortOut.hint' | t }}</p>
+        @if (hasPartners) {
+          <p class="hint partners">{{ 'sortOut.partnerHint' | t }}</p>
+        }
+        <label class="field">{{ 'sortOut.sort' | t }}
+          <select #order class="order" (change)="sort(order.value === 'amount')">
+            <option value="count" [selected]="!byAmount">{{ 'sortOut.byCount' | t }}</option>
+            <option value="amount" [selected]="byAmount">{{ 'sortOut.byAmount' | t }}</option>
+          </select>
+        </label>
+        <label class="check">
+          <input #everyLine class="tick-all" type="checkbox" [checked]="allTicked" [disabled]="busy" (change)="tickAll(everyLine.checked)">
+          {{ 'sortOut.tickAll' | t }}
+        </label>
+
+        @if (ticked.size) {
+          <section class="card together">
+            <b>{{ (ticked.size === 1 ? 'sortOut.tickedOne' : 'sortOut.ticked') | t:{count: ticked.size} }}</b>
+            <app-category-select [categories]="categories" [value]="chosenFor('ticked')" [disabled]="busy" [investedIn]="null"
+                                 [label]="'sortOut.categoryOfTicked' | t" (chosen)="choose('ticked', $event)" (invested)="invest('ticked', $event)"></app-category-select>
+            @if (canDecideEachTime('ticked')) {
+              <button type="button" class="each-time" [disabled]="busy" (click)="decideEachTime('ticked')">{{ 'sortOut.decideEachTime' | t }}</button>
+            }
+          </section>
+        }
+
+        <ul class="card list">
+          @for (line of shown; track line.transactionId) {
+            <li class="transaction line">
+              <label class="tick">
+                <input #ticker type="checkbox" [checked]="ticked.has(line.transactionId)" [disabled]="busy" (change)="tick(line, ticker.checked)"
+                       [attr.aria-label]="'sortOut.tick' | t:{name: sameName(line)}">
+              </label>
+              <span class="who">
+                <b>{{ sameName(line) }}</b>
+                <small>{{ (line.transactions.length === 1 ? 'accounts.addedOne' : 'accounts.addedMany') | t:{count: line.transactions.length} }} · {{ line.lastDay | day }}</small>
+                <small class="totals">{{ totals(line) }}</small>
+              </span>
+              <span class="choice">
+                <app-category-select [categories]="categories" [value]="chosenFor(line)" [disabled]="busy" [investedIn]="null"
+                                     [label]="'upload.categoryOf' | t:{text: sameName(line)}" (chosen)="choose(line, $event)" (invested)="invest(line, $event)"></app-category-select>
+                <span class="links">
+                  @if (canDecideEachTime(line)) {
+                    <button type="button" class="each-time" [disabled]="busy" (click)="decideEachTime(line)"
+                            [attr.aria-label]="'sortOut.decideEachTimeFor' | t:{name: sameName(line)}">{{ 'sortOut.decideEachTime' | t }}</button>
+                  }
+                  <button type="button" class="open" [attr.aria-expanded]="opened === line" (click)="opened = opened === line ? null : line"
+                          [attr.aria-label]="'sortOut.transactionsOf' | t:{name: sameName(line)}">{{ 'sortOut.transactions' | t }}</button>
+                </span>
+              </span>
+              @if (opened === line) {
+                <ul class="single">
+                  @for (transaction of line.transactions; track transaction.id) {
+                    <li>
+                      <span class="who">
+                        <b>{{ transaction.amount | amount:transaction.currency }}</b>
+                        <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+                      </span>
+                      <app-category-select class="choice" [categories]="categories" [value]="chosenFor(transaction)" [disabled]="busy" [investedIn]="null"
+                                           [label]="'sortOut.onlyThis' | t:{day: (transaction.day | day)}" (chosen)="choose(transaction, $event)" (invested)="invest(transaction, $event)"></app-category-select>
+                    </li>
+                  }
+                </ul>
+              }
+            </li>
+          }
+        </ul>
+        @if (lines.length > limit) {
+          <button type="button" class="more" (click)="limit = limit * 2">{{ 'transactions.more' | t }}</button>
+        }
+      } @else {
+        <section class="card status empty"><p>{{ (isLimited ? 'sortOut.emptyPeriod' : 'sortOut.empty') | t }}</p></section>
+      }
+
+      @if (others) {
+        <p class="others">{{ (others === 1 ? 'sortOut.othersOne' : 'sortOut.others') | t:{count: others} }}
+          <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: true, account: scope.account}">{{ 'sortOut.showOthers' | t }}</a>
+        </p>
+      }
+    }
+  }
+
+  <div class="undo-bar" role="status">
+    @if (done.at(-1); as last) {
+      <span class="card">
+        <span>{{ last.text }}</span>
+        <button type="button" class="undo" [disabled]="busy" (click)="undo()">{{ 'accounts.undo' | t }}</button>
+      </span>
+    }
+  </div>
+</main>

@@ -64,6 +64,10 @@ button,
   overflow-wrap: anywhere;
 }
 
+.uncategorised {
+  display: block;
+}
+
 /* a line of its own on a narrow screen */
 .warning .button {
   margin-top: 8px;

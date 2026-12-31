@@ -84,7 +84,8 @@ public class CashFlowService {
                 rounded(totals.in()), rounded(totals.out()), rounded(totals.saved()), totals.savingsRate(),
                 rounded(totals.invested()), rounded(totals.fees()),
                 totals.spending().stream().map(one -> categoryMapper.toSpending(one.category(), rounded(one.amount()))).toList(),
-                totals.withoutCategory(), totals.withoutRate(), totals.oldRateDay(),
+                totals.withoutCategory(), rounded(totals.uncategorisedIn()),
+                rounded(totals.uncategorisedOut()), totals.withoutRate(), totals.oldRateDay(),
                 personal.stream().map(account -> toDto(account, coverage.get(account.getId()))).toList(),
                 incomplete(chosen, coverage, period, today));
     }

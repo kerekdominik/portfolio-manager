@@ -84,7 +84,7 @@ public class StatementService {
 
         /** @return null if it has no category, or if nothing tells which others are the same */
         CategoryKey categoryKey() {
-            return move ? null : CategoryKey.of(row.kind(), shop, partnerHash);
+            return move ? null : CategoryKey.of(row.kind(), shop, partnerHash, row.amount());
         }
     }
 
@@ -105,6 +105,10 @@ public class StatementService {
                 return new CategoryChoice(ownTransfer, null);
             }
             return remembered == null ? CategoryChoice.NONE : remembered;
+        }
+
+        boolean isDecidedEachTime(CategoryKey key) {
+            return key != null && rules.containsKey(key) && rules.get(key).category() == null;
         }
 
         Integer number(CategoryKey key) {
@@ -557,6 +561,6 @@ public class StatementService {
         CategoryChoice choice = categorisable ? known.choice(marked) : CategoryChoice.NONE;
         return new RowDto(marked.number(), day, row.shown(), row.amount(), row.fee(), status, categorisable,
                 choice.category() == null ? null : choice.category().getId(), key == null ? null : key.by(), known.number(key),
-                choice.investedIn(), pair);
+                choice.investedIn(), pair, known.isDecidedEachTime(key));
     }
 }

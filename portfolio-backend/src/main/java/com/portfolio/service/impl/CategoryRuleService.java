@@ -4,6 +4,7 @@ import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.CategoryRule;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.InvestmentAccount;
+import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.exception.NotFoundException;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -59,11 +61,7 @@ public class CategoryRuleService {
 
     /** @return the ids of the saved transactions that have the category now */
     List<Long> remember(User user, CategoryKey key, CategoryChoice choice) {
-        CategoryRule rule = rules.findByUserAndRememberedByAndRememberedValue(user, key.by(), key.value())
-                .orElseGet(() -> new CategoryRule(user, key.by(), key.value(), choice.category()));
-        rule.setCategory(choice.category());
-        rule.setInvestedIn(choice.investedIn());
-        rules.save(rule);
+        save(user, key, choice);
         List<BankTransaction> same = same(user, key);
         Set<Long> moves = same.isEmpty() ? Set.of() : transactions.findMoves(same);
         List<BankTransaction> changed = same.stream().filter(transaction -> !moves.contains(transaction.getId())).toList();
@@ -71,22 +69,48 @@ public class CategoryRuleService {
         return changed.stream().map(BankTransaction::getId).toList();
     }
 
+    /** Only for what comes later. With no category the user decides each time. */
+    void save(User user, CategoryKey key, CategoryChoice choice) {
+        if (choice.category() == null && key.by() == RememberedBy.KIND) {
+            throw new InvalidStatementException("Only a shop or a partner can be decided each time");
+        }
+        CategoryRule rule = find(user, key).orElseGet(() -> new CategoryRule(user, key.by(), key.value(), choice.category()));
+        rule.setCategory(choice.category());
+        rule.setInvestedIn(choice.investedIn());
+        rules.save(rule);
+    }
+
+    void forget(User user, CategoryKey key) {
+        find(user, key).ifPresent(rules::delete);
+    }
+
+    private Optional<CategoryRule> find(User user, CategoryKey key) {
+        return rules.findByUserAndRememberedByAndRememberedValue(user, key.by(), key.value());
+    }
+
+    /** The shops and partners for which nothing is filled in. */
+    Set<CategoryKey> decidedEachTime(User user) {
+        return rules.findByUser(user).stream().filter(rule -> rule.getCategory() == null).map(CategoryKey::of).collect(Collectors.toSet());
+    }
+
+    /** What is remembered. Without a category the user decides each time. */
     Map<CategoryKey, CategoryChoice> rules(User user) {
         return rules.findByUser(user).stream().collect(Collectors.toMap(CategoryKey::of,
                 rule -> new CategoryChoice(rule.getCategory(), rule.getInvestedIn())));
     }
 
-    private static void give(BankTransaction transaction, CategoryChoice choice) {
+    static void give(BankTransaction transaction, CategoryChoice choice) {
         transaction.setCategory(choice.category());
         transaction.setInvestedIn(choice.investedIn());
     }
 
-    private List<BankTransaction> same(User user, CategoryKey key) {
+    List<BankTransaction> same(User user, CategoryKey key) {
         Function<String, List<BankTransaction>> find = switch (key.by()) {
             case SHOP -> shop -> transactions.findByShop(user, shop);
-            case PARTNER -> partner -> transactions.findByPartner(user, partner);
+            case PARTNER_SENT, PARTNER_RECEIVED -> partner -> transactions.findByPartner(user, partner);
             case KIND -> kind -> transactions.findByKind(user, TransactionKind.valueOf(kind));
         };
-        return find.apply(key.value());
+        // a partner has two keys
+        return find.apply(key.value()).stream().filter(transaction -> key.equals(CategoryKey.of(transaction))).toList();
     }
 }

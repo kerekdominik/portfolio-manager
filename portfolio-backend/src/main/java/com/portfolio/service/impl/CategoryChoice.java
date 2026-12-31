@@ -8,6 +8,7 @@ import com.portfolio.exception.InvalidStatementException;
 /** @param investedIn null for anything but investing, and for choices made before it was asked */
 record CategoryChoice(Category category, InvestmentAccount investedIn) {
 
+    /** For a transaction that it has no category, for what is remembered that the user decides each time. */
     static final CategoryChoice NONE = new CategoryChoice(null, null);
 
     /** What the user has just chosen, so it has to be complete. */

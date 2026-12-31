@@ -48,6 +48,7 @@ public class BankTransactionService {
     private final ConfirmedBalanceRepository confirmedBalanceRepository;
     private final ConfirmedBalanceService confirmedBalances;
     private final OwnTransferService ownTransfers;
+    private final CategoryRuleService categoryRules;
     private final BankMapper mapper;
 
     public List<BankAccountDto> accounts(User user) {
@@ -78,30 +79,29 @@ public class BankTransactionService {
         Set<Long> moves = transactions.findMoves(found.getContent());
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found.getContent());
         List<StatementImport> imported = imports.findByUser(user);
+        Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
         return new TransactionPageDto(found.map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
                 Category category = ownTransfers.categoryOf(pair.type());
-                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, null);
+                return mapper.toDto(transaction, null, null, category == null ? null : category.getId(), null, pair, null, false);
             }
-            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, null)
-                    : unpaired(transaction, imported);
+            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null, null, null, false)
+                    : unpaired(transaction, imported, decidedEachTime);
         }).getContent(), found.hasNext());
     }
 
-    private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported) {
+    private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime) {
         Category category = transaction.getCategory();
-        if (category == null) {
-            return mapper.toDto(transaction, null, rememberedBy(transaction), null, null, null, null);
-        }
-        return mapper.toDto(transaction, null, rememberedBy(transaction), category.getId(),
-                category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null, null,
-                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
-    }
-
-    private static RememberedBy rememberedBy(BankTransaction transaction) {
         CategoryKey key = CategoryKey.of(transaction);
-        return key == null ? null : key.by();
+        RememberedBy rememberedBy = key == null ? null : key.by();
+        boolean decideEachTime = decidedEachTime.contains(key);
+        if (category == null) {
+            return mapper.toDto(transaction, null, rememberedBy, null, null, null, null, decideEachTime);
+        }
+        return mapper.toDto(transaction, null, rememberedBy, category.getId(),
+                category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null, null,
+                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null, decideEachTime);
     }
 
     private static Move move(BankTransaction transaction) {

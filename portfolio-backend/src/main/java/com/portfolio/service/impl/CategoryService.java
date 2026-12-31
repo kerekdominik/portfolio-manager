@@ -5,7 +5,9 @@ import com.portfolio.dto.category.CategoryRequestDto;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.exception.ConflictException;
+import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.CategoryMapper;
 import com.portfolio.repository.BankTransactionRepository;
@@ -75,6 +77,14 @@ public class CategoryService {
             rules.deleteByCategory(category);
         }
         categories.delete(category);
+    }
+
+    /** @param id null if the user chose none, which is refused */
+    CategoryChoice choice(User user, Long id, InvestmentAccount investedIn) {
+        if (id == null) {
+            throw new InvalidStatementException("Category is required");
+        }
+        return CategoryChoice.of(available(user, id), investedIn);
     }
 
     Category available(User user, long id) {

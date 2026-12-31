@@ -1,0 +1,99 @@
+.scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  margin-top: 10px;
+}
+
+.tick {
+  display: flex;
+  min-width: 32px;
+  min-height: 44px;
+  align-items: center;
+}
+
+.tick input {
+  width: 20px;
+  height: 20px;
+}
+
+/* on a phone the choice goes below the text */
+.choice {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.together {
+  /* stays in view below the top bar while more lines are ticked */
+  position: sticky;
+  top: 72px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.together app-category-select {
+  width: 100%;
+}
+
+.single {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--app-line);
+  list-style: none;
+}
+
+.single li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 8px 0;
+}
+
+.others .button {
+  margin-top: 8px;
+}
+
+/* stays in view, because the line it is about has left the list */
+.undo-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 1;
+}
+
+/* above the menu at the bottom, see menu.component.css */
+@media (max-width: 919.98px) {
+  .together {
+    top: 64px;
+    padding: 8px 16px;
+  }
+
+  .undo-bar {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+.undo-bar .card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+}
+
+.undo {
+  flex: none;
+}

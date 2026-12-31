@@ -10,7 +10,7 @@ import { BankAccount, StatementService, Transaction, TransactionPage } from '../
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
 import { categoryName } from '../../shared/category-name/category-name';
-import { INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
+import { INVESTMENT_NAMES, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
@@ -151,7 +151,8 @@ export class TransactionsComponent implements OnInit {
     this.categorised = transaction.id;
     this.category = transaction.categoryId;
     this.investedIn = transaction.investedIn;
-    this.all = false;
+    // a shop mostly has one category, unless the user said otherwise. As in the preview only for the first one
+    this.all = transaction.rememberedBy === 'SHOP' && transaction.categoryId === null && !transaction.decideEachTime;
     this.correctionError = '';
   }
 
@@ -249,20 +250,7 @@ export class TransactionsComponent implements OnInit {
     if (transaction.move) {
       return t(MOVES[transaction.move]);
     }
-    switch (transaction.kind) {
-      case 'CARD':
-        return transaction.shop || t('transactions.card');
-      case 'EXCHANGE':
-        return t('transactions.exchange');
-      case 'CASH':
-        return t('transactions.cash');
-      case 'FEE':
-        return t('transactions.bankFee');
-      case 'INTEREST':
-        return t('transactions.interest');
-      default:
-        return t('transactions.transfer');
-    }
+    return transaction.shop || t(KIND_NAMES[transaction.kind]);
   }
 
   /** An answer that is still on its way belongs to the previous choice. */

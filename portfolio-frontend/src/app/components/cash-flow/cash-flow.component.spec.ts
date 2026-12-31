@@ -16,7 +16,7 @@ describe('CashFlowComponent', () => {
     from: '2026-12-01', to: '2026-12-31', currency: 'HUF', transactions: 8, moneyIn: 600000, moneyOut: 450000.4, saved: 149999.6,
     savingsRate: 0.25 as number | null, invested: 80000, fees: 120,
     spending: [{id: 21, name: null, standard: 'GROCERIES', amount: 300000}, {id: 30, name: 'Pets', standard: null, amount: -500}],
-    withoutCategory: 0, withoutRate: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
+    withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
     incomplete: [] as { accountId: number; months: string[] }[]
   };
 
@@ -100,11 +100,12 @@ describe('CashFlowComponent', () => {
     expect(text('.later')).toBe('There is no data of Everyday before Mar 2, 2026.');
   });
 
-  it('says what is not in the figures and links to the transactions without a category', () => {
-    respond({withoutCategory: 3, withoutRate: 1, oldRateDay: '2026-12-02'});
+  it('says what is not in the figures and links to where categories are sorted out', () => {
+    respond({withoutCategory: 3, uncategorisedIn: 300, uncategorisedOut: 5925.4, withoutRate: 1, oldRateDay: '2026-12-02'});
 
-    expect(text('.without-category')).toContain('⚠ 3 transactions have no category, so they are not in the figures.');
-    expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true');
+    expect(text('.without-category')).toContain('⚠ 3 transactions have no category, so they are not in the other figures.');
+    expect(text('.uncategorised')).toBe('Money in Ft 300 · Money out Ft 5,925');
+    expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions/sort-out?from=2026-12-01&to=2026-12-31');
     expect(text('.without-rate')).toContain('⚠ 1 transaction is not in the figures');
     expect(text('.without-rate')).toContain('It is added once the rates are loaded.');
     expect(text('.old-rate')).toContain('Dec 2, 2026');
@@ -112,7 +113,7 @@ describe('CashFlowComponent', () => {
     enter('.account', '1');
     respond({withoutCategory: 1}, '?from=2026-12-01&to=2026-12-31&account=1');
     expect(text('.without-category')).toContain('1 transaction has no category');
-    expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true&account=1');
+    expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions/sort-out?from=2026-12-01&to=2026-12-31&account=1');
     expect(all('.data span')).toEqual(['Everyday Dec 14, 2026']);
   });
 
@@ -175,6 +176,12 @@ describe('CashFlowComponent', () => {
     press('.hide');
     expect(text('.figures .saved')).toBe('Ft 150,000');
     expect(localStorage.getItem('amountsHidden')).toBe('false');
+  });
+
+  it('hides the amounts without a category as well', () => {
+    respond({withoutCategory: 1, uncategorisedIn: 300, uncategorisedOut: 500});
+    press('.hide');
+    expect(text('.uncategorised')).toBe('Money in •••Hidden · Money out •••Hidden');
   });
 
   it('can hide amounts also if the browser keeps nothing', () => {

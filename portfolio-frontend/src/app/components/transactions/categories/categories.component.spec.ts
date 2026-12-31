@@ -29,6 +29,9 @@ describe('CategoriesComponent', () => {
   function respond(...categories: object[]) {
     http.expectOne('/api/categories').flush(categories);
     fixture.detectChanges();
+    // it stays on the page if the list was loaded again at once
+    http.match('/api/remembered-categories').forEach(request => request.flush([]));
+    fixture.detectChanges();
   }
 
   const rows = () => Array.from(page.querySelectorAll('.category'), row => row.textContent!.replace(/\s+/g, ' ').trim());
@@ -129,5 +132,19 @@ describe('CategoriesComponent', () => {
     click('.error button');
     respond(salary);
     expect(rows()).toHaveSize(1);
+  });
+
+  it('counts the transactions again after a remembered category was changed', () => {
+    http.expectOne('/api/categories').flush([pets]);
+    fixture.detectChanges();
+    http.expectOne('/api/remembered-categories').flush([{id: 1, rememberedBy: 'SHOP', shop: 'Zoo', kind: null, categoryId: 22, investedIn: null,
+      decideEachTime: false, transactions: 2, lastDay: null, lastAmount: null, lastCurrency: null}]);
+    fixture.detectChanges();
+
+    click('.forget');
+    http.expectOne('/api/remembered-categories/1').flush(null);
+    respond({...pets, transactions: 0});
+    click('.delete');
+    expect(page.querySelector('.deletion select')).toBeNull();
   });
 });

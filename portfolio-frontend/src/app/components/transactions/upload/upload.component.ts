@@ -178,7 +178,7 @@ export class UploadComponent implements OnInit {
    * and neither is a change of a category that is known already.
    */
   categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
-      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null),
+      ?? (row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND') && !row.decideEachTime && this.categoryOf(row) === null),
              investedIn: InvestmentAccount | null = null): void {
     if (all) {
       // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back

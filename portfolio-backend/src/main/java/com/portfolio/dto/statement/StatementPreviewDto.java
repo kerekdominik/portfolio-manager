@@ -52,10 +52,11 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
      * @param same          rows with the same number are of the same shop, partner or kind. Null if it is not known
      * @param investedIn    remembered with an investing category
      * @param pair          the other side of a transfer between the user's accounts, null if none was found
+     * @param decideEachTime the user said that its shop or partner gets no category by itself
      */
     public record RowDto(int number, LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status,
                          boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same,
-                         InvestmentAccount investedIn, TransferPairDto pair) {
+                         InvestmentAccount investedIn, TransferPairDto pair, boolean decideEachTime) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

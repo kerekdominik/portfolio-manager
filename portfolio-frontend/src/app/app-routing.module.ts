@@ -32,6 +32,11 @@ export const routes: Routes = [
     canActivate: [AuthGuard]
   },
   {
+    path: 'transactions/sort-out',
+    loadComponent: () => import('./components/transactions/sort-out/sort-out.component').then(m => m.SortOutComponent),
+    canActivate: [AuthGuard]
+  },
+  {
     path: 'transactions/categories',
     loadComponent: () => import('./components/transactions/categories/categories.component').then(m => m.CategoriesComponent),
     canActivate: [AuthGuard]

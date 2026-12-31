@@ -7,7 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** The category new transactions of a shop, a partner or a kind get. */
+/** The category new transactions of a shop, a partner or a kind get, or that the user decides each time. */
 @Entity
 @Getter
 @Setter
@@ -31,7 +31,8 @@ public class CategoryRule {
     @Column(nullable = false)
     private String rememberedValue;
 
-    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    /** Null if the user decides each time, so none is filled in. */
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
 

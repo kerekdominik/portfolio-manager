@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter } from '@angular/router';
+import { Transaction } from '../services/statement.service';
 import { TransactionsComponent } from './transactions.component';
 
 describe('TransactionsComponent', () => {
@@ -14,7 +15,7 @@ describe('TransactionsComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
+  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
   const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
@@ -219,7 +220,7 @@ describe('TransactionsComponent', () => {
 
     correctFirst('22');
     expect(page.querySelector('.category-form')!.textContent).toContain('Also for all others of this shop, past and future');
-    click('.all-same');
+    expect(page.querySelector<HTMLInputElement>('.all-same')!.checked).toBeTrue();
     click('.category-form .primary');
     const request = http.expectOne('/api/transactions/10/category');
     expect(request.request.body).toEqual({categoryId: 22, all: true, investedIn: null});
@@ -307,9 +308,27 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
     click('.category-form .primary');
     const request = http.expectOne('/api/transactions/10/category');
-    expect(request.request.body).toEqual({categoryId: 23, all: false, investedIn: 'MANUAL'});
+    expect(request.request.body).toEqual({categoryId: 23, all: true, investedIn: 'MANUAL'});
     request.flush({changed: [10]});
     fixture.detectChanges();
     expect(rows()[0]).toContain('Investing · Manual');
+  });
+
+  it('offers the category for all only for the first one of a shop', () => {
+    const ticked = (transaction: object) => {
+      fixture.componentInstance.transactions = [transaction as Transaction];
+      fixture.detectChanges();
+      page.querySelector<HTMLElement>('.edit-category')!.click();
+      fixture.detectChanges();
+      const checked = page.querySelector<HTMLInputElement>('.all-same')!.checked;
+      fixture.componentInstance.categorised = null;
+      return checked;
+    };
+    respond([coffee]);
+
+    expect(ticked(coffee)).toBeTrue();
+    expect(ticked({...coffee, categoryId: 21})).toBeFalse();
+    expect(ticked({...coffee, decideEachTime: true})).toBeFalse();
+    expect(ticked({...coffee, rememberedBy: 'PARTNER_SENT'})).toBeFalse();
   });
 });
