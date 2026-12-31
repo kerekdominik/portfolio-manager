@@ -75,7 +75,7 @@ class CashFlowApiTest extends StatementApiSupport {
                 row("Transfer", "2026-12-01 08:00:00", "Payment from Invented Firm", "10000.00", "0.00", "HUF"),
                 row("Card Payment", "2026-12-02 08:00:00", "Bean Cafe", "-3000.00", "50.00", "HUF"),
                 row("Transfer", "2026-12-03 08:00:00", "Transfer from Invented Friend", "1000.00", "0.00", "HUF"),
-                row("Card Payment", "2026-12-04 08:00:00", "Invented Market", "-2500.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-04 08:00:00", "Corner Market", "-2500.00", "0.00", "HUF"),
                 row("Transfer", "2026-12-05 08:00:00", "To Invented Broker", "-2000.00", "0.00", "HUF"),
                 row("Transfer", "2026-12-06 08:00:00", "From Invented Broker", "400.00", "0.00", "HUF"),
                 row("Card Payment", "2026-12-07 08:00:00", "Unknown Shop", "-700.00", "9.00", "HUF"),
@@ -134,7 +134,7 @@ class CashFlowApiTest extends StatementApiSupport {
         saveWith(account("Ours", "HUF", true), token, List.of(
                 row("Transfer", "2026-12-06 08:00:00", "Transfer from Invented Person", "5000.00", "0.00", "HUF"),
                 row("Transfer", "2026-12-07 08:00:00", "To Invented Person", "-1000.00", "0.00", "HUF"),
-                row("Card Payment", "2026-12-08 08:00:00", "Invented Market", "-800.00", "0.00", "HUF")),
+                row("Card Payment", "2026-12-08 08:00:00", "Corner Market", "-800.00", "0.00", "HUF")),
                 null, null, "GROCERIES");
 
         JsonNode flow = get(DECEMBER, token);

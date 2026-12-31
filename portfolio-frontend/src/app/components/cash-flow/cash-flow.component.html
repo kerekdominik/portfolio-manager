@@ -146,7 +146,7 @@
 <!-- a hidden amount is not in the page at all, so nothing can read it out -->
 <ng-template #figure let-value let-flow="flow">
   @if (hidden) {
-    <span role="img" class="hidden-amount" [attr.aria-label]="'cashFlow.hiddenAmount' | t">•••</span>
+    <span class="hidden-amount"><span aria-hidden="true">•••</span><span class="cdk-visually-hidden">{{ 'cashFlow.hiddenAmount' | t }}</span></span>
   } @else {
     {{ amount(value, flow) }}
   }

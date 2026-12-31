@@ -42,7 +42,10 @@ export function canMoveTo(period: Period, today: string): boolean {
 
 /** Keeps the end of the period in view, as far as it has come. */
 export function switched(period: Period, kind: PeriodKind, today: string): Period {
-  return kind === 'custom' ? {...period, kind} : periodOf(kind, period.to < today ? period.to : today);
+  if (kind === 'custom') {
+    return {...period, kind};
+  }
+  return periodOf(kind, period.to < today ? period.to : today);
 }
 
 /** Whether the server accepts the days. An input that is not filled in gives an empty text. */

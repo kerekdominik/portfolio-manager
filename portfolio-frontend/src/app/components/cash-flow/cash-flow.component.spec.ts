@@ -167,11 +167,11 @@ describe('CashFlowComponent', () => {
     expect(text('.hide')).toBe('Show amounts');
     const shown = page.querySelector('.figures')!.outerHTML + page.querySelector('.spending')!.outerHTML;
     expect(shown.replace(/_ng\S+/g, '')).not.toMatch(/Ft|%|\d{3}/);
-    expect(page.querySelectorAll('.hidden-amount[aria-label="Hidden"]').length).toBe(7);
+    expect(Array.from(page.querySelectorAll('.hidden-amount'), hidden => hidden.textContent)).toEqual(Array(7).fill('•••Hidden'));
 
     open();
     respond();
-    expect(text('.figures .saved')).toBe('•••');
+    expect(text('.figures .saved')).toBe('•••Hidden');
     press('.hide');
     expect(text('.figures .saved')).toBe('Ft 150,000');
     expect(localStorage.getItem('amountsHidden')).toBe('false');
@@ -184,7 +184,7 @@ describe('CashFlowComponent', () => {
     const get = spyOn(Storage.prototype, 'getItem').and.throwError('denied');
 
     press('.hide');
-    expect(text('.figures .saved')).toBe('•••');
+    expect(text('.figures .saved')).toBe('•••Hidden');
     open();
     respond();
     expect(text('.figures .saved')).toBe('Ft 150,000');
