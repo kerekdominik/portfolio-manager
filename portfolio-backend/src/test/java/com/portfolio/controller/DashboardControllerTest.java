@@ -7,6 +7,7 @@ import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.PnlCalculationService;
 import com.portfolio.service.impl.PortfolioCompositionService;
 import com.portfolio.service.impl.PortfolioValueService;
+import com.portfolio.service.impl.DashboardService;
 import com.portfolio.service.impl.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -41,6 +43,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @WebMvcTest(value = DashboardController.class, excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class)
+@Import(DashboardService.class)
 @ExtendWith(SpringExtension.class)
 class DashboardControllerTest {
 

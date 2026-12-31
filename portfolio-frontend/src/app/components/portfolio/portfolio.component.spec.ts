@@ -10,7 +10,7 @@ import { PortfolioComponent } from './portfolio.component';
 import { DOLLARS, respondCurrency } from '../../core/services/currency.testing';
 import { MainCurrency } from '../../core/services/currency.service';
 import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
-import { SoldOrMistakeData } from './sold-or-mistake/quantity-change';
+import { SoldOrMistakeData } from './sold-or-mistake/sold-or-mistake-data';
 import { SoldOrMistakeComponent } from './sold-or-mistake/sold-or-mistake.component';
 
 describe('PortfolioComponent', () => {

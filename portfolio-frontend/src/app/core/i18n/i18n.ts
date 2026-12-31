@@ -4,12 +4,12 @@ import { signal } from '@angular/core';
 import { en, Key as CoreKey } from './en';
 import { hu } from './hu';
 import { serverMessages, serverPatterns } from './server-hu';
-import type { CashFlowKey } from '../../components/cash-flow/texts';
-import type { SaleKey } from '../../components/portfolio/sold-or-mistake/texts';
-import type { TransactionKey } from '../../components/transactions/texts';
+
+/** Filled by the texts.ts of each screen that is loaded later, so that nothing here depends on a screen. */
+export interface LazyTexts {}
 
 /** The texts of a screen that is loaded later exist only once that screen has called {@link addTexts}. */
-export type Key = CoreKey | TransactionKey | CashFlowKey | SaleKey;
+export type Key = CoreKey | keyof LazyTexts;
 export type Language = 'en' | 'hu';
 
 export const LANGUAGES: { code: Language; name: string }[] = [

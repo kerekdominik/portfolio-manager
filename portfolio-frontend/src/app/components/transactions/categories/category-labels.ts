@@ -1,7 +1,6 @@
 import '../texts';
-import { Pipe, PipeTransform } from '@angular/core';
 import { Key, t } from '../../../core/i18n/i18n';
-import { Category, CategoryType, InvestmentAccount } from '../../services/category.service';
+import { CategoryType, InvestmentAccount } from '../../services/category.service';
 import { RememberedBy, TransferPair } from '../../services/statement.service';
 
 export const TYPE_NAMES: Record<CategoryType, Key> = {
@@ -24,16 +23,4 @@ const PAIRS: Record<TransferPair['type'], { out: Key; in: Key }> = {
 /** @param amount of the side it is shown on */
 export function pairLabel({type, accountName}: TransferPair, amount: number): string {
   return t(PAIRS[type][amount < 0 ? 'out' : 'in'], {name: accountName});
-}
-
-export function categoryName(category: Pick<Category, 'name' | 'standard'>): string {
-  return category.standard ? t(`categories.${category.standard}`) : category.name ?? '';
-}
-
-/** Impure, so that a change of language shows at once. */
-@Pipe({name: 'categoryName', standalone: true, pure: false})
-export class CategoryNamePipe implements PipeTransform {
-  transform(category: Category): string {
-    return categoryName(category);
-  }
 }

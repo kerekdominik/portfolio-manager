@@ -2,7 +2,8 @@ import '../texts';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CATEGORY_TYPES, Category, CategoryType, INVESTMENT_ACCOUNTS, InvestmentAccount } from '../../services/category.service';
-import { CategoryNamePipe, INVESTMENT_NAMES, TYPE_NAMES } from './category-name';
+import { CategoryNamePipe } from '../../../shared/category-name/category-name';
+import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
 
 /** Picks one of the categories, grouped by their type. */
 @Component({

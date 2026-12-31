@@ -23,7 +23,7 @@ import { TranslatePipe } from '../../../../core/i18n/i18n.pipes';
 import { MatIconModule } from '@angular/material/icon';
 import { StockService, Stock, StockListItem, StockRequest } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
-import { closeOnceSaved, saveEdited } from '../../sold-or-mistake/quantity-change';
+import { closeOnceSaved, saveEdited } from '../../sold-or-mistake/ask-sold-or-mistake';
 import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({

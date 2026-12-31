@@ -60,6 +60,12 @@ flowchart LR
 
 The backend is layered: **controller → service → repository → entity**, with DTOs at the API boundary and MapStruct for mapping. Lombok removes boilerplate. The API is stateless: every request carries a JWT.
 
+`ArchitectureTest` checks this with [ArchUnit](https://www.archunit.org) in every test run, without exceptions:
+- Controllers use services only, never repositories or mappers. Nothing uses a controller.
+- Only services and the configuration use repositories. Only services use mappers.
+- Entities depend on no other layer, and DTOs contain no entities (enums are fine).
+- No endpoint takes or returns an entity. The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
+
 ## Getting started (backend)
 
 ### Prerequisites
@@ -385,8 +391,8 @@ On Windows use `gradlew.bat`. Coverage reports are written to `build/reports/jac
 2. Use JUnit 5 (Jupiter) and follow the existing patterns:
    - `@BeforeEach` for setup, test methods named `test...` plus the behaviour, Arrange-Act-Assert structure.
    - **Entity tests:** constructors, getters/setters, `equals`/`hashCode`, `toString`.
-   - **Service tests:** mock dependencies with Mockito.
-   - **Controller tests:** plain Mockito unit tests that call the controller methods directly (see `CryptoControllerTest`). Pass a fixed `Clock` when the code uses today's date.
+   - **Service tests:** mock dependencies with Mockito. Pass a fixed `Clock` when the code uses today's date.
+   - **Controller tests:** plain Mockito unit tests that call the controller methods directly, with the services mocked (see `CryptoControllerTest`).
    - **Security tests:** `SecurityConfigTest` runs the real filter chain in a `@WebMvcTest` slice.
 
 Example entity test:

@@ -2,8 +2,8 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
-import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.service.ExternalCryptoService;
+import com.portfolio.service.impl.CryptoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class ExternalCryptoController {
     private static final String ERROR = "error";
 
     private final ExternalCryptoService externalCryptoService;
-    private final CryptoListRepository cryptoListRepository;
+    private final CryptoService cryptoService;
 
     @GetMapping("/list")
     @Operation(
@@ -32,17 +32,7 @@ public class ExternalCryptoController {
             description = "Fetches a list of all available cryptocurrencies from the database, including their ID, name, and symbol."
     )
     public ResponseEntity<List<Map<String, String>>> getAllCryptoDetails() {
-        List<Map<String, String>> cryptoDetails = cryptoListRepository.findAll()
-                .stream()
-                .map(crypto -> {
-                    Map<String, String> details = new HashMap<>();
-                    details.put("id", crypto.getId());
-                    details.put("name", crypto.getName());
-                    details.put("symbol", crypto.getSymbol());
-                    return details;
-                })
-                .toList();
-        return ResponseEntity.ok(cryptoDetails);
+        return ResponseEntity.ok(cryptoService.knownCryptos());
     }
 
     @GetMapping("/current/price")

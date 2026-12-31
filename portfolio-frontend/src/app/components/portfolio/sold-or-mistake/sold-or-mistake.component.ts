@@ -14,7 +14,8 @@ import { NumPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { FormErrorComponent } from '../../../shared/components/form-error/form-error.component';
 import { fromIsoDate, toIsoDate } from '../../services/dates';
 import { reason } from '../../services/reason';
-import { QuantityChange, SoldOrMistakeData } from './quantity-change';
+import { QuantityChange } from '../../services/quantity-change';
+import { SoldOrMistakeData } from './sold-or-mistake-data';
 import './texts';
 
 /** Asks why there is less of a holding and saves the answer; closes with true once it is saved. */

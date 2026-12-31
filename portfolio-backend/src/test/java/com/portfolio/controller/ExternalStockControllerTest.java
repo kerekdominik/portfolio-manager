@@ -1,13 +1,11 @@
 package com.portfolio.controller;
 
-import com.portfolio.entity.asset.external.StockListItem;
-import com.portfolio.repository.StockListItemRepository;
+import com.portfolio.service.impl.StockService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 import java.util.Map;
@@ -19,23 +17,16 @@ import static org.mockito.Mockito.when;
 class ExternalStockControllerTest {
 
     @Mock
-    private StockListItemRepository stockListRepository;
+    private StockService stockService;
 
     @InjectMocks
     private ExternalStockController controller;
 
     @Test
-    void getAllStockDetails_mapsListItems() {
-        when(stockListRepository.findAll())
-                .thenReturn(List.of(new StockListItem("AAPL", "Apple Inc.", "NASDAQ", "Stock", "Active")));
+    void getAllStockDetails_answersWithTheKnownOnes() {
+        List<Map<String, String>> known = List.of(Map.of("symbol", "AAPL", "name", "Apple Inc."));
+        when(stockService.knownStocks()).thenReturn(known);
 
-        ResponseEntity<List<Map<String, String>>> response = controller.getAllStockDetails();
-
-        assertEquals(List.of(Map.of(
-                "symbol", "AAPL",
-                "name", "Apple Inc.",
-                "exchange", "NASDAQ",
-                "assetType", "Stock",
-                "status", "Active")), response.getBody());
+        assertEquals(known, controller.getAllStockDetails().getBody());
     }
 }

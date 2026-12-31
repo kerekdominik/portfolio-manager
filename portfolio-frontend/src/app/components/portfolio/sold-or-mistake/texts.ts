@@ -15,9 +15,13 @@ export const en = {
   'sale.saving': 'Saving…'
 };
 
-export type SaleKey = keyof typeof en;
+type Texts = typeof en;
 
-export const hu: Record<SaleKey, string> = {
+declare module '../../../core/i18n/i18n' {
+  interface LazyTexts extends Texts {}
+}
+
+export const hu: Record<keyof Texts, string> = {
   'sale.title': 'Eladtad vagy tévedés volt?',
   'sale.question': 'Mi történt ezzel: {quantity} {symbol}?',
   'sale.sold': 'Eladtam',

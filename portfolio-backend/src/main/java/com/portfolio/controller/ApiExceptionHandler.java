@@ -4,6 +4,7 @@ import com.portfolio.exception.ConflictException;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.exception.NotFoundException;
+import com.portfolio.exception.UnknownAssetException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
@@ -42,6 +43,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(InvalidStatementException.class)
     public ResponseEntity<Object> invalidStatement(InvalidStatementException e) {
+        return error(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(UnknownAssetException.class)
+    public ResponseEntity<Object> unknownAsset(UnknownAssetException e) {
         return error(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 

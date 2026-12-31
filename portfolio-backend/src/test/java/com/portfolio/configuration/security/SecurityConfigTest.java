@@ -6,6 +6,7 @@ import com.portfolio.controller.DashboardController;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.service.impl.DashboardService;
 import com.portfolio.service.impl.JwtService;
 import com.portfolio.service.impl.PnlCalculationService;
 import com.portfolio.service.impl.PortfolioCompositionService;
@@ -44,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Exercises the real security filter chain from {@link SecurityConfig} against one protected controller.
  */
 @WebMvcTest(value = DashboardController.class, excludeAutoConfiguration = OAuth2ClientWebSecurityAutoConfiguration.class)
-@Import({SecurityConfig.class, AuthEntryPoint.class, SecurityConfigTest.OAuth2TestConfig.class})
+@Import({DashboardService.class, SecurityConfig.class, AuthEntryPoint.class, SecurityConfigTest.OAuth2TestConfig.class})
 class SecurityConfigTest {
 
     private static final String PROTECTED_URL = "/api/dashboard/pnl-summary";

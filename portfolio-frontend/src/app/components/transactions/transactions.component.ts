@@ -9,7 +9,8 @@ import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
-import { categoryName, INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-name';
+import { categoryName } from '../../shared/category-name/category-name';
+import { INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
