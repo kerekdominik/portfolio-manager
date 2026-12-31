@@ -98,7 +98,7 @@
       mat-raised-button
       color="primary"
       type="submit"
-      [disabled]="cryptoForm.invalid"
+      [disabled]="cryptoForm.invalid || saving"
     >
       {{ (isEditMode ? 'common.update' : 'common.add') | t }}
     </button>

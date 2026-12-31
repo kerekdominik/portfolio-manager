@@ -187,8 +187,27 @@ describe('CryptoDialogComponent', () => {
       await asked();
 
       answer.next(undefined);
+      answer.complete();
 
       expect(close).not.toHaveBeenCalled();
+      saveQuantity(10);
+      sent();
+    });
+
+    it('asks and saves only once when Update is pressed twice', async () => {
+      const update = (edit.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      saveQuantity(7);
+      edit.componentInstance.onSave();
+      edit.detectChanges();
+      expect(update.disabled).toBeTrue();
+      await asked();
+      answer.complete();
+
+      saveQuantity(12);
+      edit.componentInstance.onSave();
+      sent().flush({error: 'Holding not found'}, {status: 404, statusText: 'Not Found'});
+      edit.detectChanges();
+      expect(update.disabled).withContext('after a refusal').toBeFalse();
     });
 
     it('leaves it to the server to refuse a quantity of nothing', () => {

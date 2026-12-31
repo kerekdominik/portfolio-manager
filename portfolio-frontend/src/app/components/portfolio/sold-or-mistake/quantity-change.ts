@@ -1,5 +1,8 @@
-import { MatDialog } from '@angular/material/dialog';
-import { from, map, Observable, switchMap } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { filter, finalize, from, map, Observable, switchMap } from 'rxjs';
+import { t } from '../../../core/i18n/i18n';
+import { reason } from '../../services/reason';
 
 /** Why a holding has another quantity than before; a sale has a date and a price in US dollars. */
 export interface QuantityChange {
@@ -41,4 +44,24 @@ export function saveEdited(dialog: MatDialog, lot: ChangedLot, quantity: number,
   }
   const raised = quantity > lot.quantity;
   return save(raised ? {reason: 'MISTAKE', previousQuantity: lot.quantity} : undefined).pipe(map(() => true));
+}
+
+/** The form of a purchase; saving is true while the question or the request is open. */
+export interface PurchaseForm {
+  saving: boolean;
+  errorMessage: string;
+  dialogRef: Pick<MatDialogRef<unknown>, 'close'>;
+}
+
+/** Closes the form once it is saved, or shows in it why it was not. Does neither if the user turned back. */
+export function closeOnceSaved(form: PurchaseForm, request: Observable<unknown>): void {
+  form.saving = true;
+  form.errorMessage = '';
+  request.pipe(filter(saved => saved !== false), finalize(() => form.saving = false)).subscribe({
+    next: () => form.dialogRef.close(true),
+    error: (error: HttpErrorResponse) => {
+      console.error('Saving failed:', error);
+      form.errorMessage = reason(error, t('form.saveFailed'));
+    }
+  });
 }

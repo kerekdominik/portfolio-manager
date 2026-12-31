@@ -60,7 +60,7 @@
 
   <div mat-dialog-actions>
     <button mat-button type="button" (click)="onCancel()">{{ 'common.cancel' | t }}</button>
-    <button mat-raised-button color="primary" type="submit" [disabled]="stockForm.invalid">
+    <button mat-raised-button color="primary" type="submit" [disabled]="stockForm.invalid || saving">
       {{ (isEditMode ? 'common.update' : 'common.add') | t }}
     </button>
   </div>

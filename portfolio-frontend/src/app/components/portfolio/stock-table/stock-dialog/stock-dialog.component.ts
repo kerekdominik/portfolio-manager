@@ -13,20 +13,17 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
 import { NgForOf, NgIf, AsyncPipe } from '@angular/common';
-import { filter, map, Observable, startWith } from 'rxjs';
+import { map, Observable, startWith } from 'rxjs';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Group, GroupService } from '../../../services/group.service';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatNativeDateModule } from '@angular/material/core';
 import { CALENDAR_PROVIDERS } from '../../../../core/i18n/calendar';
-import { t } from '../../../../core/i18n/i18n';
 import { TranslatePipe } from '../../../../core/i18n/i18n.pipes';
 import { MatIconModule } from '@angular/material/icon';
 import { StockService, Stock, StockListItem, StockRequest } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
-import { reason } from '../../../services/reason';
-import { saveEdited } from '../../sold-or-mistake/quantity-change';
-import { HttpErrorResponse } from '@angular/common/http';
+import { closeOnceSaved, saveEdited } from '../../sold-or-mistake/quantity-change';
 import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
 @Component({
@@ -61,6 +58,7 @@ export class StockDialogComponent implements OnInit {
   filteredStockList: Observable<StockListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
+  saving = false;
 
   constructor(
     public dialogRef: MatDialogRef<StockDialogComponent>,
@@ -154,18 +152,12 @@ export class StockDialogComponent implements OnInit {
     return typeof value === 'string' ? value : value?.name ?? '';
   }
 
-  private showFailure(error: HttpErrorResponse): void {
-    console.error('Saving failed:', error);
-    this.errorMessage = reason(error, t('form.saveFailed'));
-  }
-
   onCancel(): void {
     this.dialogRef.close();
   }
 
   onSave(): void {
-    if (this.stockForm.valid) {
-      this.errorMessage = '';
+    if (this.stockForm.valid && !this.saving) {
       const formData = this.stockForm.getRawValue();
 
       const formattedDate = toIsoDate(new Date(formData.purchaseDate));
@@ -185,10 +177,7 @@ export class StockDialogComponent implements OnInit {
         ? saveEdited(this.dialog, {...lot, purchaseDate: formattedDate}, formData.quantity,
           change => this.stockService.updateStock(lot.id, {...stockData, change}))
         : this.stockService.createStock(stockData);
-      request.pipe(filter(saved => saved !== false)).subscribe({
-        next: () => this.dialogRef.close(true),
-        error: (error) => this.showFailure(error)
-      });
+      closeOnceSaved(this, request);
     }
   }
 }
