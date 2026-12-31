@@ -47,7 +47,7 @@
     </mat-form-field>
 
     <!-- Quantity Field -->
-    <mat-form-field appearance="fill" class="full-width">
+    <mat-form-field appearance="fill" [subscriptSizing]="isEditMode ? 'dynamic' : 'fixed'" class="full-width">
       <mat-label>{{ 'form.quantity' | t }}</mat-label>
       <input
         matInput
@@ -58,6 +58,9 @@
       <mat-error *ngIf="cryptoForm.get('quantity')?.invalid">
         {{ 'form.quantityRequired' | t }}
       </mat-error>
+      @if (isEditMode) {
+        <mat-hint>{{ 'form.quantityHint' | t }}</mat-hint>
+      }
     </mat-form-field>
 
     <!-- Purchase Date Field -->

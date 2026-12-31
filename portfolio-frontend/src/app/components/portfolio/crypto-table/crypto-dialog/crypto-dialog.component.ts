@@ -2,6 +2,7 @@ import { Component, Inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogRef,
   MatDialogTitle,
   MatDialogContent,
@@ -12,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
 import { NgForOf, NgIf, AsyncPipe } from '@angular/common';
-import { map, Observable, startWith } from 'rxjs';
+import { filter, map, Observable, startWith } from 'rxjs';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Group, GroupService } from '../../../services/group.service';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -24,6 +25,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { CryptoService, Crypto, CryptoListItem, CryptoRequest } from '../../../services/crypto.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
+import { saveEdited } from '../../sold-or-mistake/quantity-change';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
@@ -59,13 +61,13 @@ export class CryptoDialogComponent implements OnInit {
   filteredCryptoList: Observable<CryptoListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  cryptoId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<CryptoDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { element?: Crypto; cryptoList: CryptoListItem[] },
     private readonly groupService: GroupService,
-    private readonly cryptoService: CryptoService
+    private readonly cryptoService: CryptoService,
+    private readonly dialog: MatDialog
   ) {
     this.isEditMode = !!data.element;
 
@@ -93,7 +95,6 @@ export class CryptoDialogComponent implements OnInit {
             ? this.groups.find(g => g.name === this.data.element!.groupName)
             : undefined;
 
-          this.cryptoId = this.data.element.id;
           this.cryptoForm.patchValue({
             name: this.data.element.name,
             id: this.data.element.coinId,
@@ -177,17 +178,15 @@ export class CryptoDialogComponent implements OnInit {
         groupId: formData.groupId,
       };
 
-      if (this.isEditMode && this.cryptoId) {
-        this.cryptoService.updateCrypto(this.cryptoId, cryptoData).subscribe({
-          next: () => this.dialogRef.close(true),
-          error: (error) => this.showFailure(error)
-        });
-      } else {
-        this.cryptoService.createCrypto(cryptoData).subscribe({
-          next: () => this.dialogRef.close(true),
-          error: (error) => this.showFailure(error)
-        });
-      }
+      const lot = this.data.element;
+      const request: Observable<unknown> = lot
+        ? saveEdited(this.dialog, {...lot, purchaseDate: formattedDate}, formData.quantity,
+          change => this.cryptoService.updateCrypto(lot.id, {...cryptoData, change}))
+        : this.cryptoService.createCrypto(cryptoData);
+      request.pipe(filter(saved => saved !== false)).subscribe({
+        next: () => this.dialogRef.close(true),
+        error: (error) => this.showFailure(error)
+      });
     }
   }
 }

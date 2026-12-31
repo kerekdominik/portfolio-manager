@@ -111,7 +111,6 @@ export const hu: Record<Key, string> = {
   'holdings.gainInDollars': 'Nyereség amerikai dollárban',
   'holdings.lot': '{quantity} db, egységár: {price}',
   'holdings.noneOfKind': 'Ilyen típusú eszközöd még nincs.',
-  'holdings.confirmDelete': 'Törlöd ezt a vásárlást: {quantity} {symbol}?',
   'holdings.deleteFailed': 'Nem sikerült törölni a vásárlást: {name}.',
 
   'groups.none': 'Nincs csoport',
@@ -133,6 +132,7 @@ export const hu: Record<Key, string> = {
   'form.exchange': 'Tőzsde',
   'form.price': 'Ár (USD)',
   'form.quantity': 'Mennyiség',
+  'form.quantityHint': 'A nagyobb mennyiség a múltat is javítja. Ha többet vettél, adj hozzá új vásárlást.',
   'form.purchaseDate': 'Vásárlás dátuma',
   'form.group': 'Csoport',
   'form.selectDate': 'Válassz dátumot',

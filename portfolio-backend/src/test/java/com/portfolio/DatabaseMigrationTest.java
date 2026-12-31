@@ -58,10 +58,17 @@ class DatabaseMigrationTest {
         for (String expected : List.of("users", "group", "portfolio", "portfolio_asset", "common_asset",
                 "stock", "cryptocurrency", "stock_list", "crypto_list",
                 "watchlist_item", "asset_price", "holding_snapshot", "exchange_rate",
-                "bank_account", "statement_import", "bank_transaction", "pocket", "confirmed_balance", "category", "category_rule", "transfer_pair")) {
+                "bank_account", "statement_import", "bank_transaction", "pocket", "confirmed_balance", "category", "category_rule", "transfer_pair", "manual_sale")) {
             assertTrue(tables.contains(expected), "missing table " + expected + ", found " + tables);
         }
         assertEquals(1, jdbcTemplate.queryForObject(
                 "select count(*) from information_schema.sequences where sequence_name = 'users_seq'", Integer.class));
+    }
+
+    @Test
+    void aSaleOutlivesItsHoldingButNotItsAsset() {
+        assertEquals(List.of("fk_manual_sale_asset", "fk_manual_sale_user"), jdbcTemplate.queryForList("""
+                select constraint_name from information_schema.table_constraints
+                where table_name = 'manual_sale' and constraint_type = 'FOREIGN KEY' order by constraint_name""", String.class));
     }
 }

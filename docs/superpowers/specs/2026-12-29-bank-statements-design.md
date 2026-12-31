@@ -173,7 +173,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
-| `manual_sale` | holding, date, quantity, price |
+| `manual_sale` | user, holding, asset, date, quantity, price, currency. Kept when the holding is gone |
 
 - **Finding duplicates:** OTP gives every row a unique id. Revolut has none, so there it is a fingerprint: a keyed hash of the row's own data plus its number among identical rows in the file, unique per account.
 - **Deleting a user** in the admin app must delete all of this too; today it knows only the existing tables.

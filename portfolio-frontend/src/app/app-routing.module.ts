@@ -5,7 +5,6 @@ import {LoginGuard} from './core/guards/login.guard';
 import {RegisterComponent} from './components/register/register.component';
 import {Oauth2RedirectComponent} from './components/oauth2-redirect/oauth2-redirect.component';
 import {AuthGuard} from './core/guards/auth.guard';
-import {PortfolioComponent} from './components/portfolio/portfolio.component';
 import {NotFoundComponent} from './components/not-found/not-found.component';
 
 export const routes: Routes = [
@@ -17,7 +16,11 @@ export const routes: Routes = [
     loadChildren: () => import('./components/dashboard/dashboard.module').then(m => m.DashboardModule),
     canActivate: [AuthGuard]
   },
-  { path: 'portfolio', component: PortfolioComponent, canActivate: [AuthGuard] },
+  {
+    path: 'portfolio',
+    loadComponent: () => import('./components/portfolio/portfolio.component').then(m => m.PortfolioComponent),
+    canActivate: [AuthGuard]
+  },
   {
     path: 'transactions',
     loadComponent: () => import('./components/transactions/transactions.component').then(m => m.TransactionsComponent),

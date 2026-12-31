@@ -8,7 +8,9 @@ import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.CategoryRule;
 import com.portfolio.entity.ConfirmedBalance;
+import com.portfolio.entity.ManualSale;
 import com.portfolio.entity.Pocket;
+import com.portfolio.entity.PortfolioAsset;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.TransferPair;
 import com.portfolio.entity.User;
@@ -24,7 +26,9 @@ import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.CategoryRepository;
 import com.portfolio.repository.CategoryRuleRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
+import com.portfolio.repository.ManualSaleRepository;
 import com.portfolio.repository.PocketRepository;
+import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.StockRepository;
 import com.portfolio.repository.TransferPairRepository;
@@ -70,7 +74,11 @@ class AdminApiTest {
     @Autowired
     private HoldingSnapshotRepository snapshots;
     @Autowired
+    private ManualSaleRepository sales;
+    @Autowired
     private StockRepository stockRepository;
+    @Autowired
+    private PortfolioRepository portfolios;
     @Autowired
     private BankAccountRepository bankAccounts;
     @Autowired
@@ -131,6 +139,9 @@ class AdminApiTest {
         snapshot.setUser(users.findById(account.id()).orElseThrow());
         snapshot.setAsset(stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")));
         snapshot.setQuantity(BigDecimal.ONE);
+        PortfolioAsset sold = new PortfolioAsset(deletedHolding, portfolios.findByUser(snapshot.getUser()).orElseThrow(),
+                snapshot.getAsset(), null, 0, snapshot.getDay(), 100, 110);
+        sales.save(new ManualSale(sold, snapshot.getDay(), BigDecimal.ONE, BigDecimal.TEN, "USD"));
         return snapshots.save(snapshot);
     }
 
@@ -247,6 +258,7 @@ class AdminApiTest {
 
         assertTrue(users.findById(user.id()).isEmpty());
         assertEquals(List.of(ofSomeoneElse.getId()), snapshots.findAll().stream().map(HoldingSnapshot::getId).toList());
+        assertEquals(List.of(someoneElse.id()), sales.findAll().stream().map(ManualSale::getHoldingId).toList());
         assertEquals(List.of(transactionOfSomeoneElse.getId()),
                 transactions.findAll().stream().map(BankTransaction::getId).toList());
         assertEquals(1, bankAccounts.count());

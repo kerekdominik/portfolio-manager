@@ -8,8 +8,12 @@ export const serverMessages: Record<string, string> = {
   'Portfolio not found for user': 'A felhasználó portfóliója nem található',
   'Invalid asset ID': 'Érvénytelen eszközazonosító',
   'Invalid stock symbol': 'Érvénytelen ticker',
-  'Crypto asset not found': 'A kriptoeszköz nem található',
-  'Stock asset not found': 'A részvény nem található',
+  'Holding not found': 'Az eszköz nem található',
+  'The saved quantity is another one. Reload the page, or say whether the difference was sold or entered by mistake':
+    'Időközben más lett a mennyiség. Töltsd újra az oldalt, vagy add meg, hogy a különbséget eladtad, vagy tévedés volt',
+  'The quantity has changed in the meantime. Reload the page and try again':
+    'Időközben más lett a mennyiség. Töltsd újra az oldalt, és próbáld újra',
+  'The purchase cannot be after a sale of the holding': 'A vásárlás nem lehet az eszköz egy eladása után',
   'Already on the watchlist': 'Már rajta van a figyelőlistán',
   'Not on the watchlist': 'Nincs rajta a figyelőlistán',
   'Unknown asset': 'Ismeretlen eszköz',
@@ -25,6 +29,7 @@ export const serverMessages: Record<string, string> = {
   'Price cannot be negative': 'Az ár nem lehet negatív',
   'Quantity is required': 'A mennyiség megadása kötelező',
   'Quantity must be more than 0': 'A mennyiség legyen nagyobb nullánál',
+  'Quantity is too large': 'A mennyiség túl nagy',
   'Purchase date cannot be in the future': 'A vásárlás dátuma nem lehet a jövőben',
   'Username is mandatory': 'A felhasználónév megadása kötelező',
   'Email should be valid': 'Adj meg érvényes e-mail-címet',

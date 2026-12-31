@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import type { QuantityChange } from '../portfolio/sold-or-mistake/quantity-change';
 import { ApiMessage } from './api-message';
 import { environment } from '../../../environments/environment';
 
@@ -54,11 +55,11 @@ export class CryptoService {
     return this.http.post<ApiMessage>(`${this.baseUrl}/crypto`, crypto);
   }
 
-  updateCrypto(id: number, crypto: CryptoRequest): Observable<ApiMessage> {
+  updateCrypto(id: number, crypto: CryptoRequest & { change?: QuantityChange }): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(`${this.baseUrl}/crypto/${id}`, crypto);
   }
 
-  deleteCrypto(id: number): Observable<ApiMessage> {
-    return this.http.delete<ApiMessage>(`${this.baseUrl}/crypto/${id}`);
+  deleteCrypto(id: number, change: QuantityChange): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/crypto/${id}`, {body: change});
   }
 }

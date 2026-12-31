@@ -4,10 +4,11 @@ import { signal } from '@angular/core';
 import { en, Key as CoreKey } from './en';
 import { hu } from './hu';
 import { serverMessages, serverPatterns } from './server-hu';
+import type { SaleKey } from '../../components/portfolio/sold-or-mistake/texts';
 import type { TransactionKey } from '../../components/transactions/texts';
 
 /** The texts of a screen that is loaded later exist only once that screen has called {@link addTexts}. */
-export type Key = CoreKey | TransactionKey;
+export type Key = CoreKey | SaleKey | TransactionKey;
 export type Language = 'en' | 'hu';
 
 export const LANGUAGES: { code: Language; name: string }[] = [

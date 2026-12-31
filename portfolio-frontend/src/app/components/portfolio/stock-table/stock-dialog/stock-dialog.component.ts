@@ -2,6 +2,7 @@ import { Component, Inject, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import {
   MAT_DIALOG_DATA,
+  MatDialog,
   MatDialogRef,
   MatDialogTitle,
   MatDialogContent,
@@ -12,7 +13,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
 import { NgForOf, NgIf, AsyncPipe } from '@angular/common';
-import { map, Observable, startWith } from 'rxjs';
+import { filter, map, Observable, startWith } from 'rxjs';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { Group, GroupService } from '../../../services/group.service';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -24,6 +25,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { StockService, Stock, StockListItem, StockRequest } from '../../../services/stock.service';
 import { fromIsoDate, toIsoDate } from '../../../services/dates';
 import { reason } from '../../../services/reason';
+import { saveEdited } from '../../sold-or-mistake/quantity-change';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormErrorComponent } from '../../../../shared/components/form-error/form-error.component';
 
@@ -59,13 +61,13 @@ export class StockDialogComponent implements OnInit {
   filteredStockList: Observable<StockListItem[]>;
   isEditMode: boolean;
   errorMessage = '';
-  stockId?: number;
 
   constructor(
     public dialogRef: MatDialogRef<StockDialogComponent>,
     @Inject(MAT_DIALOG_DATA) public data: { element?: Stock; stockList: StockListItem[] },
     private readonly groupService: GroupService,
-    private readonly stockService: StockService
+    private readonly stockService: StockService,
+    private readonly dialog: MatDialog
   ) {
     this.isEditMode = !!data.element;
 
@@ -79,10 +81,6 @@ export class StockDialogComponent implements OnInit {
       purchaseDate: new FormControl(new Date(), Validators.required),
       groupId: new FormControl(''),
     });
-
-    if (this.isEditMode && data.element) {
-      this.stockId = data.element.id;
-    }
 
     this.filteredStockList = new Observable<StockListItem[]>();
   }
@@ -182,17 +180,15 @@ export class StockDialogComponent implements OnInit {
         groupId: formData.groupId,
       };
 
-      if (this.isEditMode && this.stockId) {
-        this.stockService.updateStock(this.stockId, stockData).subscribe({
-          next: () => this.dialogRef.close(true),
-          error: (error) => this.showFailure(error)
-        });
-      } else {
-        this.stockService.createStock(stockData).subscribe({
-          next: () => this.dialogRef.close(true),
-          error: (error) => this.showFailure(error)
-        });
-      }
+      const lot = this.data.element;
+      const request: Observable<unknown> = lot
+        ? saveEdited(this.dialog, {...lot, purchaseDate: formattedDate}, formData.quantity,
+          change => this.stockService.updateStock(lot.id, {...stockData, change}))
+        : this.stockService.createStock(stockData);
+      request.pipe(filter(saved => saved !== false)).subscribe({
+        next: () => this.dialogRef.close(true),
+        error: (error) => this.showFailure(error)
+      });
     }
   }
 }
