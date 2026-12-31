@@ -340,4 +340,60 @@ describe('TransactionsComponent', () => {
     expect(rows()[0]).toContain('O*** Zs***');
     expect(rows()[0]).toContain('Transfer · Made');
   });
+
+  const paidIn = {...rent, id: 20, amount: 300, contribution: 'BY_OTHERS'};
+
+  it('says who paid money into the joint account and lets the user mark it as theirs', () => {
+    respond([paidIn, {...paidIn, id: 21, contribution: 'BY_USER'}, {...paidIn, id: 22, categoryId: 21, contribution: 'NONE'}, rent]);
+    expect(rows()[0]).toContain('Paid in by others');
+    expect(rows()[0]).not.toContain('No category');
+    expect(rows()[1]).toContain('Paid in by you');
+    expect(rows()[2]).toContain('Groceries');
+    const buttons = Array.from(page.querySelectorAll('.transaction'), row => row.querySelector('.mark')?.textContent!.trim());
+    expect(buttons).toEqual(['I paid this in', 'Not paid in by me', 'I paid this in', undefined]);
+    // its category does not count
+    expect(page.querySelectorAll('.edit-category')).toHaveSize(3);
+
+    click('.mark');
+    const request = http.expectOne('/api/transactions/20/contribution');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({byUser: true});
+    expect(page.querySelector<HTMLButtonElement>('.mark')!.disabled).toBeTrue();
+    request.flush({...paidIn, contribution: 'BY_USER'});
+    fixture.detectChanges();
+    expect(rows()[0]).toContain('Paid in by you');
+
+    click('.mark');
+    const back = http.expectOne('/api/transactions/20/contribution');
+    expect(back.request.body).toEqual({byUser: false});
+    back.flush(paidIn);
+    fixture.detectChanges();
+    expect(rows()[0]).toContain('Paid in by others');
+  });
+
+  it('keeps the payment as it was if the mark cannot be saved', () => {
+    respond([rent, paidIn]);
+    click('.mark');
+    http.expectOne('/api/transactions/20/contribution').flush(null, {status: 500, statusText: 'Server Error'});
+    fixture.detectChanges();
+
+    expect(rows()[1]).toContain('Paid in by others');
+    expect(page.querySelectorAll('.transaction')[1].querySelector('[role="alert"]')!.textContent).toContain('could not be saved');
+    expect(page.querySelector<HTMLButtonElement>('.mark')!.disabled).toBeFalse();
+  });
+
+  it('asks the server again who paid money in after its category was changed', () => {
+    respond([paidIn]);
+    click('.edit-category');
+    const select = page.querySelector<HTMLSelectElement>('.category-form select')!;
+    select.value = '21';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    click('.category-form .primary');
+    http.expectOne('/api/transactions/20/category').flush({changed: [20]});
+    http.expectOne('/api/transactions?page=0').flush({transactions: [{...paidIn, categoryId: 21, contribution: 'NONE'}], more: false});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Groceries');
+  });
 });

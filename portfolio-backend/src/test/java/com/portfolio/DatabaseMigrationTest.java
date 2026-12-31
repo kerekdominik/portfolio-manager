@@ -79,7 +79,7 @@ class DatabaseMigrationTest {
     /** The other tests look at all schemas. */
     @AfterEach
     void dropTheOlderSchema() {
-        jdbcTemplate.execute("drop schema if exists before_v14 cascade");
+        jdbcTemplate.execute("drop schema if exists older cascade");
     }
 
     /** Without a transaction, whose locks the migration would wait for. */
@@ -88,21 +88,40 @@ class DatabaseMigrationTest {
     void whatWasRememberedForAPartnerCountsForMoneySentAndReceived() {
         migrate("13");
         jdbcTemplate.update("""
-                insert into before_v14.users (id, username, email, password, first_name, last_name) values (1, 'a', 'a@example.com', 'x', 'A', 'B')""");
-        jdbcTemplate.update("insert into before_v14.category (id, name, type, fixed, user_id) values (1000, 'Rent', 'SPENDING', true, 1)");
+                insert into older.users (id, username, email, password, first_name, last_name) values (1, 'a', 'a@example.com', 'x', 'A', 'B')""");
+        jdbcTemplate.update("insert into older.category (id, name, type, fixed, user_id) values (1000, 'Rent', 'SPENDING', true, 1)");
         jdbcTemplate.update("""
-                insert into before_v14.category_rule (user_id, remembered_by, remembered_value, category_id)
+                insert into older.category_rule (user_id, remembered_by, remembered_value, category_id)
                 values (1, 'PARTNER', 'hash', 1000), (1, 'SHOP', 'Bean Cafe', 1000)""");
 
         migrate("14");
 
         assertEquals(List.of("PARTNER_RECEIVED hash 1000", "PARTNER_SENT hash 1000", "SHOP Bean Cafe 1000"), jdbcTemplate.queryForList("""
-                select remembered_by || ' ' || remembered_value || ' ' || category_id from before_v14.category_rule order by remembered_by""", String.class));
+                select remembered_by || ' ' || remembered_value || ' ' || category_id from older.category_rule order by remembered_by""", String.class));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void whatWasPaidInBeforeIsNotMarkedAsPaidByTheUser() {
+        migrate("15");
+        jdbcTemplate.update("""
+                insert into older.users (id, username, email, password, first_name, last_name) values (1, 'a', 'a@example.com', 'x', 'A', 'B')""");
+        jdbcTemplate.update("insert into older.bank_account (id, user_id, bank, currency, name, joint) values (1000, 1, 'REVOLUT', 'HUF', 'Ours', true)");
+        jdbcTemplate.update("""
+                insert into older.statement_import (id, account_id, imported_at, first_day, last_day, row_count)
+                values (1000, 1000, now(), '2026-12-01', '2026-12-01', 1)""");
+        jdbcTemplate.update("""
+                insert into older.bank_transaction (account_id, import_id, kind, started_at, completed_at, amount, fee, fingerprint)
+                values (1000, 1000, 'TRANSFER', '2026-12-01', '2026-12-01', 100, 0, 'x')""");
+
+        migrate("16");
+
+        assertEquals(List.of(false), jdbcTemplate.queryForList("select paid_by_user from older.bank_transaction", Boolean.class));
     }
 
     /** In a schema of its own, next to the one that is up to date. */
     private void migrate(String version) {
         Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-                .schemas("before_v14").target(version).load().migrate();
+                .schemas("older").target(version).load().migrate();
     }
 }

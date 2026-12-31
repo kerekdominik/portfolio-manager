@@ -5,6 +5,7 @@ import com.portfolio.dto.CategoryPaymentsDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.CashFlowService;
 import com.portfolio.service.impl.CategoryPaymentsService;
+import com.portfolio.service.impl.JointCashFlowService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -27,15 +28,18 @@ import java.time.LocalDate;
 public class CashFlowController {
 
     private final CashFlowService cashFlow;
+    private final JointCashFlowService jointCashFlow;
     private final CategoryPaymentsService payments;
 
     @GetMapping
     @Operation(summary = "Get the cash flow of a period in the main currency",
-            description = "Of one personal account or of all. Without days it is the month of the newest data.")
+            description = "Of one personal account or of all, or with joint=true of one joint account or of all. "
+                    + "Without days it is the month of the newest data.")
     public CashFlowDto get(@RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
                            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
-                           @RequestParam(required = false) Long account, @AuthenticationPrincipal User user) {
-        return cashFlow.cashFlow(user, from, to, account);
+                           @RequestParam(required = false) Long account, @RequestParam(defaultValue = "false") boolean joint,
+                           @AuthenticationPrincipal User user) {
+        return joint ? jointCashFlow.cashFlow(user, from, to, account) : cashFlow.cashFlow(user, from, to, account);
     }
 
     @GetMapping("/categories/{id}")
@@ -45,8 +49,9 @@ public class CashFlowController {
                                         @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,
                                         @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate to,
                                         @RequestParam(required = false) Long account,
+                                        @RequestParam(defaultValue = "false") boolean joint,
                                         @RequestParam(defaultValue = "0") @PositiveOrZero int page,
                                         @AuthenticationPrincipal User user) {
-        return payments.payments(user, id, from, to, account, page);
+        return joint ? payments.jointPayments(user, id, from, to, account, page) : payments.payments(user, id, from, to, account, page);
     }
 }

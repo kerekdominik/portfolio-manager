@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.enums.CategoryType;
@@ -30,6 +31,8 @@ class CashFlowTotals {
     private final Map<Long, CategoryAmount> income = new HashMap<>();
     private BigDecimal uncategorisedIn = BigDecimal.ZERO;
     private BigDecimal uncategorisedOut = BigDecimal.ZERO;
+    private BigDecimal paidInByUser = BigDecimal.ZERO;
+    private BigDecimal paidInByOthers = BigDecimal.ZERO;
     private int withoutCategory;
     private int withoutRate;
     private int leftOut;
@@ -53,14 +56,39 @@ class CashFlowTotals {
             addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
             // nothing to convert, so a missing rate does not matter
-        } else if (rate == null) {
+        } else if (addFee(transaction, rate)) {
+            addAmount(category, transaction.getAccount().isJoint(), transaction.getAmount().multiply(rate.rate()));
+        }
+    }
+
+    /**
+     * It is money in without being income.
+     *
+     * @param by   the user or others
+     * @param rate from its currency on its day, null if it is not known
+     */
+    void addContribution(BankTransaction transaction, Contribution by, DayRate rate) {
+        if (addFee(transaction, rate)) {
+            BigDecimal amount = transaction.getAmount().multiply(rate.rate());
+            in = in.add(amount);
+            if (by == Contribution.BY_USER) {
+                paidInByUser = paidInByUser.add(amount);
+            } else {
+                paidInByOthers = paidInByOthers.add(amount);
+            }
+        }
+    }
+
+    /** @return false if it cannot be converted, so it is in no figure */
+    private boolean addFee(BankTransaction transaction, DayRate rate) {
+        if (rate == null) {
             withoutRate++;
             leftOut++;
-        } else {
-            addAmount(category, transaction.getAmount().multiply(rate.rate()));
-            fees = fees.add(transaction.getFee().multiply(rate.rate()));
-            noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
+            return false;
         }
+        fees = fees.add(transaction.getFee().multiply(rate.rate()));
+        noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
+        return true;
     }
 
     /** Its fee is money out, as it will be once it has a category. */
@@ -82,9 +110,13 @@ class CashFlowTotals {
         }
     }
 
-    /** @param amount less than zero for money that left the account */
-    private void addAmount(Category category, BigDecimal amount) {
-        switch (category.getType()) {
+    /**
+     * @param joint  whether it is of a joint account. What is invested from there is gone for it, so it is spending
+     * @param amount less than zero for money that left the account
+     */
+    private void addAmount(Category category, boolean joint, BigDecimal amount) {
+        CategoryType type = category.getType();
+        switch (joint && type == CategoryType.INVESTING ? CategoryType.SPENDING : type) {
             case INCOME -> {
                 in = in.add(amount);
                 income.merge(category.getId(), new CategoryAmount(category, amount), CategoryAmount::plus);
@@ -123,6 +155,15 @@ class CashFlowTotals {
 
     BigDecimal fees() {
         return fees;
+    }
+
+    /** Less what went back to them. */
+    BigDecimal paidInByUser() {
+        return paidInByUser;
+    }
+
+    BigDecimal paidInByOthers() {
+        return paidInByOthers;
     }
 
     /** Money in that has no category yet, so it is in no other figure. */

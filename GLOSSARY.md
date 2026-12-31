@@ -33,7 +33,7 @@ A bank account the user shares with someone else. It has its own view and is not
 _Avoid_: Shared account
 
 **Contribution**:
-Money paid into a joint account, by the user or by others.
+Money paid into a joint account, by the user or by others. What goes back to the user makes theirs less. It is neither income nor spending of the joint account.
 
 **Investment account**:
 A place where holdings are kept: an IBKR account, a TBSZ at IBKR, or Manual for everything entered by hand.

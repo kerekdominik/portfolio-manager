@@ -40,7 +40,7 @@ export interface Transaction {
   kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
-  /** the short name of the other side of a transfer, or the full one of a company. Null if it is not known */
+  /** the short name of the other side of a transfer, or the full one of a company. Null if it is not known, and if others paid into a joint account */
   partner: string | null;
   amount: number;
   fee: number;
@@ -66,6 +66,8 @@ export interface Transaction {
   pair: TransferPair | null;
   /** why an own transfer has no pair, null for anything else */
   missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
+  /** Who paid it into a joint account. NONE if its category counts, null if the user cannot say so */
+  contribution: 'BY_USER' | 'BY_OTHERS' | 'NONE' | null;
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -253,6 +255,11 @@ export class StatementService {
   /** @param name the pocket the transaction belongs to, null if it is not known */
   correct(transactionId: number, name: string | null, madeByOther: boolean): Observable<void> {
     return this.http.put<void>(`${this.url}/transactions/${transactionId}/pocket`, {name, madeByOther});
+  }
+
+  /** @param byUser whether the user paid the money into the joint account. Answers with the transaction as it is now */
+  markContribution(transactionId: number, byUser: boolean): Observable<Transaction> {
+    return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/contribution`, {byUser});
   }
 
   /** The two sides are not paired again. */

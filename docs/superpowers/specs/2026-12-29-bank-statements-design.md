@@ -112,6 +112,9 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] In the personal view, money moved to it is spending in the category Joint account; money moved back reduces that category.
 - [ ] The joint view has the Cash flow screen without invested, runway and net worth, and adds how much the user and others paid in.
 - [ ] A payment in counts as the user's own when it pairs with a row on one of their accounts, or when it is a top-up they mark as theirs. All others are shown together as other contributions, without a name.
+- [ ] A pair goes before the mark, and the mark before the category. Without either, a payment in with an income or spending category is that income or refund, and no contribution.
+- [ ] Money sent back to the user makes their contribution less. What is invested from a joint account is spending there.
+- [ ] The balance shown is that of the newest data, whatever the period is.
 
 **Net worth**
 

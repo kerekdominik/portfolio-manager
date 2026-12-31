@@ -13,6 +13,7 @@ import { CategoryLinkComponent } from './category-link.component';
 import { ChangesComponent } from './charts/changes.component';
 import { FigureComponent } from '../../shared/cash-flow/figure.component';
 import { MonthBars, MonthsComponent } from '../../shared/cash-flow/months.component';
+import { JointFiguresComponent } from './joint/joint-figures.component';
 import { Sankey, sankeyOf } from './charts/sankey';
 import { SankeyComponent } from './charts/sankey.component';
 import { amountsHidden, rememberAmountsHidden } from '../../shared/cash-flow/hidden-amounts';
@@ -25,11 +26,17 @@ const KIND_NAMES: Record<PeriodKind, Key> = {
 };
 
 const ID = /^[1-9]\d*$/;
+const JOINT = 'joint';
+
+/** Left out of the address for the personal view. */
+function viewParam(joint: boolean): string | null {
+  return joint ? JOINT : null;
+}
 
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
@@ -44,10 +51,14 @@ export class CashFlowComponent implements OnInit {
   period: Period | null = null;
   /** null for all accounts */
   account: number | null = null;
+  /** those of the view that is shown */
   accounts: AccountData[] = [];
+  /** the view of joint accounts instead of the personal one */
+  joint = false;
+  hasJointAccount = false;
   flow?: CashFlow;
   wrongDays = false;
-  /** the days or the account of the address could not be shown */
+  /** the days, the account or the view of the address could not be shown */
   linkRefused = false;
 
   /** the user picks the days, also if they are those of a month */
@@ -63,13 +74,14 @@ export class CashFlowComponent implements OnInit {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(address => this.follow(address));
   }
 
-  /** The address says which days and account are shown. The choices change it, and so do the menu and going back. */
+  /** The address says which days, account and view are shown. The choices change it, and so do the menu and going back. */
   private follow(address: ParamMap): void {
     const from = address.get('from');
     const to = address.get('to');
     const account = address.get('account');
+    const view = address.get('view');
     const daysFit = (from === null && to === null) || isValid(from ?? '', to ?? '', this.today());
-    if (!daysFit || !ID.test(account ?? '1')) {
+    if (!daysFit || !ID.test(account ?? '1') || ![null, JOINT].includes(view)) {
       this.startAgain();
       return;
     }
@@ -77,6 +89,7 @@ export class CashFlowComponent implements OnInit {
     this.startingAgain = false;
     this.wrongDays = false;
     this.account = account === null ? null : Number(account);
+    this.changeView(view === JOINT);
     if (from && to) {
       this.period = this.custom ? {kind: 'custom', from, to} : periodBetween(from, to);
     } else {
@@ -84,6 +97,13 @@ export class CashFlowComponent implements OnInit {
       this.period = null;
     }
     this.load();
+  }
+
+  private changeView(joint: boolean): void {
+    if (this.joint !== joint) {
+      this.joint = joint;
+      this.accounts = [];
+    }
   }
 
   /** With the newest month of all accounts, because the address has days or an account that cannot be shown. */
@@ -98,10 +118,11 @@ export class CashFlowComponent implements OnInit {
     // an answer that is still on its way belongs to the previous choice
     this.request?.unsubscribe();
     this.state = 'loading';
-    this.request = this.cashFlow.get(this.period, this.account).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.cashFlow.get(this.period, this.account, this.joint).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: flow => {
         this.flow = flow;
         this.accounts = flow.accounts;
+        this.hasJointAccount = flow.hasJointAccount;
         this.period ??= periodOf('month', flow.from);
         this.state = 'ready';
       },
@@ -119,6 +140,11 @@ export class CashFlowComponent implements OnInit {
   toggleHidden(): void {
     this.hidden = !this.hidden;
     rememberAmountsHidden(this.hidden);
+  }
+
+  /** Of the same period, but the accounts are others. */
+  chooseView(joint: boolean): void {
+    this.goTo(this.period, null, joint);
   }
 
   chooseAccount(account: string): void {
@@ -160,13 +186,19 @@ export class CashFlowComponent implements OnInit {
   }
 
   /** The choices before are no pages of their own to go back to. */
-  private goTo(period: Period | null, account: number | string | null): void {
-    void this.router.navigate([], {relativeTo: this.route, queryParams: {from: period?.from, to: period?.to, account}, replaceUrl: true});
+  private goTo(period: Period | null, account: number | string | null, joint = this.joint): void {
+    const queryParams = {from: period?.from, to: period?.to, account, view: viewParam(joint)};
+    void this.router.navigate([], {relativeTo: this.route, queryParams, replaceUrl: true});
   }
 
-  /** The same days and account for another screen. */
+  /** The same days, account and view for another screen. */
   paramsOf({from, to}: CashFlow): Params {
-    return {from, to, account: this.account};
+    return {from, to, account: this.account, view: viewParam(this.joint)};
+  }
+
+  /** The list of transactions is of one account, or of all, personal ones included. */
+  get transactionParams(): Params {
+    return {account: this.shownAccounts.length === 1 ? this.shownAccounts[0].id : null};
   }
 
   /** The accounts the figures are of. */

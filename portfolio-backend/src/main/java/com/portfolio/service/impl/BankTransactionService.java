@@ -3,6 +3,7 @@ package com.portfolio.service.impl;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
+import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.dto.statement.TransactionDto.Move;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.dto.statement.TransferPairDto;
@@ -33,7 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /** The saved transactions of a user, the bank accounts they are on and the imports they came with. */
 @Service
@@ -64,6 +67,12 @@ public class BankTransactionService {
         }
         return mapper.toDto(account, lastBalance(account, false), lastBalance(account, true),
                 pockets.findByAccountOrderByName(account), List.of());
+    }
+
+    /** @return the newest balance with the pockets, null if it is not known */
+    BigDecimal balance(BankAccount account) {
+        BankAccountDto dto = toDto(account);
+        return Stream.of(dto.available(), dto.inPockets()).filter(Objects::nonNull).reduce(BigDecimal::add).orElse(null);
     }
 
     private BigDecimal lastBalance(BankAccount account, boolean inPockets) {
@@ -101,7 +110,7 @@ public class BankTransactionService {
     private TransactionDto paired(BankTransaction transaction, TransferPairDto pair) {
         Category category = ownTransfers.categoryOf(pair.type());
         return mapper.toDto(transaction, null,
-                category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false), pair, null);
+                category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false, null), pair, null);
     }
 
     private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime) {
@@ -109,11 +118,12 @@ public class BankTransactionService {
         CategoryKey key = CategoryKey.of(transaction);
         RememberedBy rememberedBy = key == null ? null : key.by();
         boolean decideEachTime = decidedEachTime.contains(key);
-        if (category == null) {
-            return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime), null, null);
+        Contribution contribution = JointContributions.canBeMarked(transaction) ? JointContributions.of(transaction, null) : null;
+        if (category == null || contribution != null && contribution != Contribution.NONE) {
+            return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime, contribution), null, null);
         }
         InvestmentAccount investedIn = category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null;
-        return mapper.toDto(transaction, null, new CategoryOfTransaction(category.getId(), investedIn, rememberedBy, decideEachTime), null,
+        return mapper.toDto(transaction, null, new CategoryOfTransaction(category.getId(), investedIn, rememberedBy, decideEachTime, contribution), null,
                 category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
     }
 

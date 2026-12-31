@@ -53,6 +53,8 @@ export class CategoryPaymentsComponent implements OnInit {
   private days: Days = null;
   /** null for all accounts */
   private account: number | null = null;
+  /** whether it is of joint accounts */
+  joint = false;
   private pages = 1;
   private request?: Subscription;
   private readonly cashFlow = inject(CashFlowService);
@@ -67,6 +69,7 @@ export class CategoryPaymentsComponent implements OnInit {
     this.categoryId = Number(paramMap.get('id'));
     this.days = from && to ? {from, to} : null;
     this.account = Number(queryParamMap.get('account')) || null;
+    this.joint = queryParamMap.get('view') === 'joint';
     this.load();
   }
 
@@ -129,7 +132,7 @@ export class CategoryPaymentsComponent implements OnInit {
   }
 
   private page(page: number): Observable<CategoryPayments> {
-    return this.cashFlow.payments(this.categoryId, this.days, this.account, page);
+    return this.cashFlow.payments(this.categoryId, this.days, this.account, this.joint, page);
   }
 
   private show(pages: CategoryPayments[]): void {
@@ -164,7 +167,7 @@ export class CategoryPaymentsComponent implements OnInit {
   /** The cash flow the user came from. */
   get backParams(): Params {
     const {from, to} = this.found ?? this.days ?? {};
-    return {from, to, account: this.account};
+    return {from, to, account: this.account, view: this.joint ? 'joint' : null};
   }
 
   get isIncome(): boolean {

@@ -33,13 +33,43 @@ export interface CashFlow {
   withoutRate: number;
   /** the day of the last known rate, if it is too old for some of the amounts */
   oldRateDay: string | null;
-  /** all personal accounts, also if one was chosen */
+  /** all accounts of the view, also if one was chosen */
   accounts: AccountData[];
   incomplete: { accountId: number; months: string[] }[];
   /** up to six until the end of the period, the oldest first */
   months: MonthFlow[];
   /** null unless the period is one month of the calendar */
   changes: Changes | null;
+  /** whether there is a view of a joint account */
+  hasJointAccount: boolean;
+  /** null for personal accounts */
+  contributions: Contributions | null;
+  /** null for personal accounts */
+  balance: Balance | null;
+}
+
+/** What was paid into joint accounts. It is part of the money in, but no income. */
+export interface Contributions {
+  /** less what went back to them, so it can be negative */
+  byUser: number;
+  /** all others together */
+  byOthers: number;
+}
+
+export interface Balance {
+  /** null if the balance or the exchange rate of an account is not known */
+  amount: number | null;
+  accounts: AccountBalance[];
+}
+
+export interface AccountBalance {
+  accountId: number;
+  /** the last one with data, null without a statement */
+  day: string | null;
+  /** in the currency of the account, null if it is not known */
+  amount: number | null;
+  /** in the main currency, null if the amount or the exchange rate is not known */
+  converted: number | null;
 }
 
 export interface MonthFlow {
@@ -50,6 +80,8 @@ export interface MonthFlow {
   complete: boolean;
   /** how many transactions are in no figure */
   leftOut: number;
+  /** null for personal accounts */
+  contributions: Contributions | null;
 }
 
 export interface Changes {
@@ -86,7 +118,7 @@ export interface CategoryPayments {
   from: string;
   to: string;
   currency: string;
-  /** null for all personal accounts */
+  /** null for all accounts of the view */
   accountName: string | null;
   /** its amount is of all payments, not only of those on this page */
   category: CategoryAmount;
@@ -123,22 +155,26 @@ export class CashFlowService {
 
   /**
    * @param days null for the month of the newest data
-   * @param account null for all personal accounts
+   * @param account null for all accounts of the view
+   * @param joint whether it is of joint accounts instead of personal ones
    */
-  get(days: Days, account: number | null): Observable<CashFlow> {
-    return this.http.get<CashFlow>(this.url, {params: paramsOf(days, account)});
+  get(days: Days, account: number | null, joint: boolean): Observable<CashFlow> {
+    return this.http.get<CashFlow>(this.url, {params: paramsOf(days, account, joint)});
   }
 
-  /** Of a category of income or spending, for the same days and account as the cash flow. */
-  payments(category: number, days: Days, account: number | null, page: number): Observable<CategoryPayments> {
-    return this.http.get<CategoryPayments>(`${this.url}/categories/${category}`, {params: paramsOf(days, account).set('page', page)});
+  /** Of a category of income or spending, for the same days, account and view as the cash flow. */
+  payments(category: number, days: Days, account: number | null, joint: boolean, page: number): Observable<CategoryPayments> {
+    return this.http.get<CategoryPayments>(`${this.url}/categories/${category}`, {params: paramsOf(days, account, joint).set('page', page)});
   }
 }
 
-function paramsOf(days: Days, account: number | null): HttpParams {
+function paramsOf(days: Days, account: number | null, joint: boolean): HttpParams {
   let params = new HttpParams();
   if (days) {
     params = params.set('from', days.from).set('to', days.to);
   }
-  return account === null ? params : params.set('account', account);
+  if (account !== null) {
+    params = params.set('account', account);
+  }
+  return joint ? params.set('joint', true) : params;
 }

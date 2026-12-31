@@ -42,6 +42,8 @@ export class TransactionsComponent implements OnInit {
   categorised: number | null = null;
   /** the id of the transaction whose pair is being undone, or could not be */
   undoing: number | null = null;
+  /** the id of the transaction the user says they paid in or not, if that is not saved yet */
+  marking: number | null = null;
 
   private page = 0;
   private request?: Subscription;
@@ -115,8 +117,30 @@ export class TransactionsComponent implements OnInit {
 
   editCategory(transaction: Transaction): void {
     this.edited = null;
+    this.undoing = null;
+    this.marking = null;
     this.categorised = transaction.id;
     this.correctionError = '';
+  }
+
+  mark(transaction: Transaction, byUser: boolean): void {
+    this.edited = null;
+    this.categorised = null;
+    this.undoing = null;
+    this.correcting = true;
+    this.correctionError = '';
+    this.marking = transaction.id;
+    this.statements.markContribution(transaction.id, byUser).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: marked => {
+        this.correcting = false;
+        this.marking = null;
+        this.transactions = this.transactions.map(listed => listed.id === marked.id ? marked : listed);
+      },
+      error: err => {
+        this.correcting = false;
+        this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
   }
 
   /** The two sides can be on different pages and can have found others, so the list is loaded again. */
@@ -125,6 +149,7 @@ export class TransactionsComponent implements OnInit {
     this.categorised = null;
     this.correcting = true;
     this.correctionError = '';
+    this.marking = null;
     this.undoing = transaction.id;
     this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
@@ -146,12 +171,12 @@ export class TransactionsComponent implements OnInit {
       next: changed => {
         this.correcting = false;
         this.categorised = null;
-        if (this.withoutCategory || category.type === 'TRANSFER') {
-          // the pages have moved without the corrected ones, or the server knows about the other side
+        const ids = new Set(changed);
+        if (this.withoutCategory || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
+          // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in
           this.reload();
           return;
         }
-        const ids = new Set(changed);
         this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId: category.id, investedIn, missingSide: null} : listed);
       },
       error: err => {
@@ -163,6 +188,7 @@ export class TransactionsComponent implements OnInit {
 
   edit(transaction: Transaction): void {
     this.categorised = null;
+    this.marking = null;
     this.edited = transaction.id;
     this.madeByOther = transaction.madeByOther;
     this.correctionError = '';
@@ -202,6 +228,7 @@ export class TransactionsComponent implements OnInit {
     this.edited = null;
     this.categorised = null;
     this.undoing = null;
+    this.marking = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }

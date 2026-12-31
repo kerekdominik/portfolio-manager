@@ -1,0 +1,54 @@
+<section class="card balance">
+  <h3>{{ 'cashFlow.balance' | t }}</h3>
+  @if (balance.amount !== null) {
+    <p class="amount"><app-figure [value]="balance.amount" [currency]="currency" [hidden]="hidden"></app-figure></p>
+  }
+  @if (isDetailed) {
+    <ul>
+      @for (one of balance.accounts; track one.accountId) {
+        @let account = accountOf(one);
+        <li>
+          <span>{{ account?.name }} · {{ one.day ? (one.day | day) : ('cashFlow.noData' | t) }}</span>
+          @if (one.amount !== null && account) {
+            <span class="numbers">
+              <b><app-figure [value]="one.amount" [currency]="account.currency" [hidden]="hidden" [exact]="true"></app-figure></b>
+              @if (one.converted !== null && account.currency !== currency) {
+                <small><app-figure [value]="one.converted" [currency]="currency" [hidden]="hidden"></app-figure></small>
+              }
+            </span>
+          } @else if (one.day) {
+            <span>{{ 'cashFlow.balanceNotKnown' | t }}</span>
+          }
+        </li>
+      }
+    </ul>
+    @if (isUnknown) {
+      <p class="unknown">{{ 'cashFlow.balanceUnknown' | t }}</p>
+    }
+    @if (lacksRate) {
+      <p class="unknown no-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.balanceWithoutRate' | t }}</p>
+    }
+  } @else if (balance.accounts[0].day) {
+    <p class="day">{{ balance.accounts[0].day | day }}</p>
+  }
+</section>
+
+<section class="card contributions">
+  <h3>{{ 'cashFlow.contributions' | t }}</h3>
+  <dl>
+    <div>
+      <dt>{{ byUser | t }}</dt>
+      <dd><app-figure [value]="contributions.byUser" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+    </div>
+    <div>
+      <dt>{{ byOthers | t }}</dt>
+      <dd><app-figure [value]="contributions.byOthers" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+    </div>
+  </dl>
+  <p class="hint">{{ 'cashFlow.contributionsHint' | t }}</p>
+  <a class="button" routerLink="/transactions" [queryParams]="params">{{ 'cashFlow.showTransactions' | t }}</a>
+  @if (months.length) {
+    <h3 class="by-month">{{ 'cashFlow.contributionsByMonth' | t }}</h3>
+    <app-months [months]="bars" [currency]="currency" [hidden]="hidden"></app-months>
+  }
+</section>

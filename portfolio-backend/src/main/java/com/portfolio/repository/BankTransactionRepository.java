@@ -31,8 +31,11 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
 
     String PAIRED = " exists (select p from TransferPair p where p.undone = false and (p.outgoing = t or p.incoming = t)) ";
 
-    /** Neither an own transfer nor a move between pockets, which need no category. */
-    String NEEDS_CATEGORY = " not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
+    /** Money paid into a joint account, by whomever. {@code JointContributions} says the same. */
+    String PAID_IN = " (t.account.joint = true and t.amount > 0 and (t.kind = TRANSFER or t.kind = CASH) and (t.category is null or t.paidByUser = true)) ";
+
+    /** Neither an own transfer nor a move between pockets nor a contribution, which need no category. */
+    String NEEDS_CATEGORY = " not " + PAID_IN + " and not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
 
     /**
      * Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out.

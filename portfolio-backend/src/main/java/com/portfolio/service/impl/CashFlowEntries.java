@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
 import com.portfolio.service.impl.ExchangeRateService.DayRate;
@@ -15,10 +16,12 @@ import java.util.stream.Stream;
 /**
  * Transactions with what is needed to add them up for any days among them.
  *
- * @param categories what each transaction counts as, by its id. One without a category is missing
+ * @param categories what each transaction counts as, by its id. One without a category is missing, and so is a contribution
+ * @param contributions the money paid into joint accounts, by the id of the transaction
  * @param currency   the main currency
  */
-record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> categories, Rates rates, String currency) {
+record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> categories, Map<Long, Contribution> contributions,
+                       Rates rates, String currency) {
 
     /** Both days are part of it. */
     record Period(LocalDate from, LocalDate to) {
@@ -60,7 +63,7 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return new CashFlowEntries(transactions.stream().filter(transaction -> {
             Category category = categories.get(transaction.getId());
             return category != null && category.getId() == categoryId;
-        }).toList(), categories, rates, currency);
+        }).toList(), categories, contributions, rates, currency);
     }
 
     List<BankTransaction> newestFirst(Period period) {
@@ -75,7 +78,14 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
 
     CashFlowTotals totals(Period period) {
         CashFlowTotals totals = new CashFlowTotals();
-        within(period).forEach(transaction -> totals.add(transaction, categories.get(transaction.getId()), rate(transaction)));
+        within(period).forEach(transaction -> {
+            Contribution contribution = contributions.get(transaction.getId());
+            if (contribution == null) {
+                totals.add(transaction, categories.get(transaction.getId()), rate(transaction));
+            } else {
+                totals.addContribution(transaction, contribution, rate(transaction));
+            }
+        });
         return totals;
     }
 }

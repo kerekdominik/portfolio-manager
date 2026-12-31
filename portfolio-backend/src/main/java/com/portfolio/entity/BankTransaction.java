@@ -70,6 +70,9 @@ public class BankTransaction {
     /** The user said which pocket it is and who made it, so neither is worked out again. */
     @Column(nullable = false)
     private boolean confirmed;
+    /** The user said that they paid this money into the joint account. Of no matter if it has a pair. */
+    @Column(nullable = false)
+    private boolean paidByUser;
 
     /** Null if it has none yet, and for money moved to or from a pocket. */
     @ManyToOne(fetch = FetchType.LAZY)
