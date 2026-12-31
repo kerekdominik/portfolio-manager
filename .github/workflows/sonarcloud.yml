@@ -9,9 +9,7 @@ on:
       - '.github/workflows/sonarcloud.yml'
   pull_request:
     types: [opened, synchronize, reopened]
-    paths:
-      - 'portfolio-backend/**'
-      - '.github/workflows/sonarcloud.yml'
+    # without paths: the check is required for merging, and one that never starts would block the pull request
   workflow_dispatch:
 
 jobs:
@@ -56,4 +54,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         working-directory: portfolio-backend
-        run: ./gradlew sonar
+        run: ./gradlew sonar -Dsonar.qualitygate.wait=true  # fails if the quality gate does

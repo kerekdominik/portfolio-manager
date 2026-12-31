@@ -378,7 +378,7 @@ erDiagram
 - External APIs are never called in tests: the CoinGecko, Alpha Vantage and ECB clients take an injectable `HttpClient`, so tests pass a Mockito mock.
 - CI ([`.github/workflows`](../.github/workflows)) runs `./gradlew build jacocoTestReport sonar` for backend changes on every push to `main` and on pull requests (the frontend has its own workflow and SonarCloud project, `portfolio-manager-frontend`), publishing results to [SonarCloud](https://sonarcloud.io) (project `portfolio-manager-backend`). It needs the repository secrets `SONAR_TOKEN` and `JWT_SECRET_KEY`.
 
-CI builds and tests both projects on every pull request and push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`).
+CI builds and tests both projects on every pull request, and on a push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`). The job waits for the quality gate and fails if it is red.
 
 ### Running tests
 ```bash
