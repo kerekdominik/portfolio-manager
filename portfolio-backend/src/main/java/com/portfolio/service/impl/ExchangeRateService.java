@@ -1,6 +1,7 @@
 package com.portfolio.service.impl;
 
 import com.portfolio.entity.ExchangeRate;
+import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ExchangeRateRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.service.ExternalRateService;
@@ -13,14 +14,21 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
-/** The stored ECB reference rates, back to the earliest purchase. */
+/** The stored ECB reference rates, back to the earliest purchase or bank transaction. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -33,6 +41,7 @@ public class ExchangeRateService {
 
     private final ExchangeRateRepository rates;
     private final PortfolioAssetRepository holdings;
+    private final BankTransactionRepository transactions;
     private final ExternalRateService ecb;
     private final Clock clock;
 
@@ -43,10 +52,18 @@ public class ExchangeRateService {
     public record DayRate(BigDecimal rate, LocalDate day) {
     }
 
+    /** Rates that were loaded together. */
+    @FunctionalInterface
+    public interface Rates {
+        /** @return the rate of that day or the last earlier one, empty if none is stored */
+        Optional<DayRate> rate(String from, String to, LocalDate day);
+    }
+
     /** Stores the days that are missing. The whole history is downloaded only when the small file is not enough. */
     public void refresh() throws IOException, InterruptedException {
         LocalDate today = LocalDate.now(clock);
-        LocalDate from = holdings.findEarliestPurchaseDate().filter(day -> day.isBefore(today)).orElse(today);
+        LocalDate from = Stream.of(holdings.findEarliestPurchaseDate(), transactions.findEarliestTime().map(LocalDateTime::toLocalDate))
+                .flatMap(Optional::stream).filter(day -> day.isBefore(today)).min(Comparator.naturalOrder()).orElse(today);
         TreeSet<LocalDate> stored = new TreeSet<>(rates.findDays());
         NavigableMap<LocalDate, Map<String, BigDecimal>> published =
                 reachesBackTo(from, stored) && stored.last().isAfter(today.minusDays(RECENT_DAYS))
@@ -71,20 +88,36 @@ public class ExchangeRateService {
 
     /** @return the rate of that day or the last earlier one, empty if none is stored */
     public Optional<DayRate> rate(String from, String to, LocalDate day) {
+        return rate(from, to, day, currency -> rates.findFirstByCurrencyAndDayLessThanEqualOrderByDayDesc(currency, day));
+    }
+
+    /** For many conversions between those currencies on days of one period, without a query for each. */
+    public Rates between(Set<String> currencies, LocalDate first, LocalDate last) {
+        Map<String, NavigableMap<LocalDate, ExchangeRate>> loaded = new HashMap<>();
+        if (currencies.size() > 1) {
+            Stream.concat(rates.findByCurrencyInAndDayBetween(currencies, first, last).stream(),
+                    // the first days of the period may have no rate of their own
+                    currencies.stream().flatMap(currency -> rates.findFirstByCurrencyAndDayLessThanEqualOrderByDayDesc(currency, first).stream()))
+                    .forEach(rate -> loaded.computeIfAbsent(rate.getCurrency(), currency -> new TreeMap<>()).put(rate.getDay(), rate));
+        }
+        return (from, to, day) -> rate(from, to, day, currency -> Optional.ofNullable(loaded.get(currency))
+                .map(days -> days.floorEntry(day)).map(Map.Entry::getValue));
+    }
+
+    private static Optional<DayRate> rate(String from, String to, LocalDate day, Function<String, Optional<ExchangeRate>> stored) {
         if (from.equals(to)) {
             return Optional.of(new DayRate(BigDecimal.ONE, day));
         }
-        return perEuro(from, day).flatMap(source -> perEuro(to, day).map(target -> new DayRate(
+        return perEuro(from, day, stored).flatMap(source -> perEuro(to, day, stored).map(target -> new DayRate(
                 target.rate().divide(source.rate(), MathContext.DECIMAL64),
                 source.day().isBefore(target.day()) ? source.day() : target.day())));
     }
 
     /** How much of the currency one euro is worth. */
-    private Optional<DayRate> perEuro(String currency, LocalDate day) {
+    private static Optional<DayRate> perEuro(String currency, LocalDate day, Function<String, Optional<ExchangeRate>> stored) {
         if (EURO.equals(currency)) {
             return Optional.of(new DayRate(BigDecimal.ONE, day));
         }
-        return rates.findFirstByCurrencyAndDayLessThanEqualOrderByDayDesc(currency, day)
-                .map(stored -> new DayRate(stored.getRate(), stored.getDay()));
+        return stored.apply(currency).map(rate -> new DayRate(rate.getRate(), rate.getDay()));
     }
 }

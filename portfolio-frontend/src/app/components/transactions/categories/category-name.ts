@@ -26,7 +26,7 @@ export function pairLabel({type, accountName}: TransferPair, amount: number): st
   return t(PAIRS[type][amount < 0 ? 'out' : 'in'], {name: accountName});
 }
 
-export function categoryName(category: Category): string {
+export function categoryName(category: Pick<Category, 'name' | 'standard'>): string {
   return category.standard ? t(`categories.${category.standard}`) : category.name ?? '';
 }
 

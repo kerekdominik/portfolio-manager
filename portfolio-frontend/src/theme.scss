@@ -48,6 +48,7 @@ $dark-theme: mat.define-theme((
   --app-loss: #f2877d;
   --app-info: #7fb0e0;
   --app-warn: #e6a85a;
+  --app-spending: #b9a5e6;
 
   @include accent-tokens;
 }
@@ -68,6 +69,7 @@ html {
   --app-loss: #b3261e;
   --app-info: #2f5d8a;
   --app-warn: #d9902f;
+  --app-spending: #6b4fa0;
 
   @include accent-tokens;
 }

@@ -1,0 +1,305 @@
+package com.portfolio.service.impl;
+
+import com.portfolio.dto.CashFlowDto;
+import com.portfolio.dto.CashFlowDto.IncompleteDto;
+import com.portfolio.dto.statement.TransferPairDto;
+import com.portfolio.dto.statement.TransferPairDto.PairType;
+import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
+import com.portfolio.entity.ConfirmedBalance;
+import com.portfolio.entity.StatementImport;
+import com.portfolio.entity.User;
+import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.MainCurrency;
+import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.exception.NotFoundException;
+import com.portfolio.mapper.CategoryMapper;
+import com.portfolio.repository.BankAccountRepository;
+import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.ConfirmedBalanceRepository;
+import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.service.impl.ExchangeRateService.DayRate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CashFlowServiceTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 15);
+    private static final LocalDate FIRST = LocalDate.of(2026, 11, 1);
+    private static final LocalDate LAST = LocalDate.of(2026, 11, 30);
+
+    @Mock
+    private BankAccountRepository accounts;
+    @Mock
+    private BankTransactionRepository transactions;
+    @Mock
+    private StatementImportRepository imports;
+    @Mock
+    private ConfirmedBalanceRepository confirmedBalances;
+    @Mock
+    private OwnTransferService ownTransfers;
+    @Mock
+    private ExchangeRateService exchangeRates;
+
+    private final User user = User.builder().id(1).build();
+    private final BankAccount everyday = account(1, "HUF", false);
+    private final BankAccount euros = account(2, "EUR", false);
+    private final Category salary = category(10, StandardCategory.SALARY);
+    private final Category groceries = category(11, StandardCategory.GROCERIES);
+    private final Category health = category(12, StandardCategory.HEALTH);
+    private final Category ownTransfer = category(13, StandardCategory.OWN_TRANSFER);
+    private final Category jointAccount = category(14, StandardCategory.JOINT_ACCOUNT);
+    private CashFlowService service;
+    private long lastId;
+
+    private BankAccount account(long id, String currency, boolean joint) {
+        BankAccount account = new BankAccount(user, Bank.REVOLUT, currency, "Account " + id, joint);
+        ReflectionTestUtils.setField(account, "id", id);
+        return account;
+    }
+
+    private static Category category(long id, StandardCategory standard) {
+        Category category = new Category(standard);
+        category.setId(id);
+        return category;
+    }
+
+    private BankTransaction transaction(BankAccount account, String day, String amount, String fee, Category category) {
+        BankTransaction transaction = new BankTransaction(statement(account, day, day), "fingerprint");
+        transaction.setId(++lastId);
+        transaction.setCompletedAt(LocalDate.parse(day).atTime(12, 0));
+        transaction.setAmount(new BigDecimal(amount));
+        transaction.setFee(new BigDecimal(fee));
+        transaction.setCategory(category);
+        return transaction;
+    }
+
+    private StatementImport statement(BankAccount account, String first, String last) {
+        StatementImport statement = new StatementImport(account, Instant.EPOCH, LocalDate.parse(first), LocalDate.parse(last), 1);
+        ReflectionTestUtils.setField(statement, "id", ++lastId);
+        return statement;
+    }
+
+    @BeforeEach
+    void setUp() {
+        user.setMainCurrency(MainCurrency.HUF);
+        service = new CashFlowService(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
+                Mappers.getMapper(CategoryMapper.class), Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC));
+        lenient().when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, euros));
+        lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
+                Optional.of(new DayRate(from.equals(to) ? BigDecimal.ONE : new BigDecimal("400.123"), day)));
+        lenient().when(ownTransfers.categoryOf(PairType.OWN_TRANSFER)).thenReturn(ownTransfer);
+        lenient().when(ownTransfers.categoryOf(PairType.JOINT_ACCOUNT)).thenReturn(jointAccount);
+    }
+
+    private CashFlowDto november(BankTransaction... found) {
+        lenient().when(transactions.findCompletedBetween(any(), any(), any())).thenReturn(Arrays.asList(found));
+        return service.cashFlow(user, FIRST, LAST, null);
+    }
+
+    private static void assertAmount(String expected, BigDecimal actual) {
+        assertEquals(new BigDecimal(expected), actual);
+    }
+
+    @Test
+    void testRoundsOnlyTheSums() {
+        // 0.401 forints each, which would be 1.20 if each was rounded
+        BigDecimal cent = new BigDecimal("0.401");
+        when(exchangeRates.between(Set.of("HUF", "EUR"), FIRST, LAST)).thenReturn((from, to, day) ->
+                Optional.of(new DayRate(cent, day)));
+
+        CashFlowDto flow = november(transaction(euros, "2026-11-02", "-1", "0", groceries),
+                transaction(euros, "2026-11-03", "-1", "0", groceries), transaction(euros, "2026-11-04", "-1.99", "0", groceries));
+
+        assertAmount("1.60", flow.moneyOut());
+        assertAmount("1.60", flow.spending().get(0).amount());
+    }
+
+    @Test
+    void testARefundReducesItsCategoryAndCanMakeItNegative() {
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "1000", "0", salary),
+                transaction(everyday, "2026-11-03", "-300", "0", groceries), transaction(everyday, "2026-11-04", "500", "0", health));
+
+        assertAmount("-200.00", flow.moneyOut());
+        assertAmount("1200.00", flow.saved());
+        assertEquals(new BigDecimal("1.2000"), flow.savingsRate());
+        assertEquals(List.of(StandardCategory.GROCERIES, StandardCategory.HEALTH), flow.spending().stream().map(CashFlowDto.CategorySpendingDto::standard).toList());
+        assertAmount("-500.00", flow.spending().get(1).amount());
+    }
+
+    @Test
+    void testThereIsNoRateWithoutIncome() {
+        assertNull(november(transaction(everyday, "2026-11-03", "-300", "0", groceries)).savingsRate());
+        assertNull(november(transaction(everyday, "2026-11-03", "-300", "0", salary)).savingsRate());
+    }
+
+    @Test
+    void testAPairOverridesTheCategoryOfItsTransactions() {
+        BankTransaction own = transaction(everyday, "2026-11-02", "-1000", "5", groceries);
+        BankTransaction toJoint = transaction(everyday, "2026-11-03", "-2000", "0", ownTransfer);
+        BankTransaction fromJoint = transaction(everyday, "2026-11-04", "500", "0", null);
+        when(ownTransfers.pairsOf(user)).thenReturn(Map.of(own.getId(), pair(PairType.OWN_TRANSFER),
+                toJoint.getId(), pair(PairType.JOINT_ACCOUNT), fromJoint.getId(), pair(PairType.JOINT_ACCOUNT)));
+
+        CashFlowDto flow = november(own, toJoint, fromJoint);
+
+        assertAmount("1505.00", flow.moneyOut());
+        assertAmount("5.00", flow.fees());
+        assertEquals(List.of(StandardCategory.JOINT_ACCOUNT), flow.spending().stream().map(CashFlowDto.CategorySpendingDto::standard).toList());
+        assertEquals(0, flow.withoutCategory());
+    }
+
+    private static TransferPairDto pair(PairType type) {
+        return new TransferPairDto(type, "Other", FIRST, 99L, null);
+    }
+
+    @Test
+    void testTheFeeOfAMoveToAPocketIsMoneyOut() {
+        BankTransaction move = transaction(everyday, "2026-11-02", "-1000", "3", null);
+        BankTransaction unknown = transaction(everyday, "2026-11-02", "-70", "2", null);
+        when(transactions.findMoves(List.of(move, unknown))).thenReturn(Set.of(move.getId()));
+
+        CashFlowDto flow = november(move, unknown);
+
+        assertAmount("3.00", flow.moneyOut());
+        assertEquals(1, flow.withoutCategory());
+    }
+
+    @Test
+    void testACategoryOfTheUserCountsByItsType() {
+        Category pets = new Category(user, "Pets", CategoryType.SPENDING, false);
+        pets.setId(20L);
+
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "-70", "0", pets));
+
+        assertEquals("Pets", flow.spending().get(0).name());
+        assertAmount("70.00", flow.moneyOut());
+    }
+
+    @Test
+    void testUnknownAndOldRatesAreReported() {
+        LocalDate stored = LocalDate.of(2026, 11, 6);
+        when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
+                day.isBefore(stored) ? Optional.empty() : Optional.of(new DayRate(BigDecimal.TEN, stored)));
+
+        CashFlowDto flow = november(transaction(euros, "2026-11-02", "-1", "0", groceries),
+                transaction(euros, "2026-11-11", "-1", "0", groceries));
+        assertEquals(1, flow.withoutRate());
+        assertAmount("10.00", flow.moneyOut());
+        assertNull(flow.oldRateDay());
+
+        assertEquals(stored, november(transaction(euros, "2026-11-12", "-1", "0", groceries)).oldRateDay());
+        // an own transfer needs no rate
+        assertEquals(0, november(transaction(euros, "2026-11-02", "-1", "0", ownTransfer)).withoutRate());
+    }
+
+    @Test
+    void testAnAccountThatEndsEarlyMakesTheMonthsFromThereNotComplete() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-01-05", "2026-10-20"),
+                statement(euros, "2026-01-01", "2026-12-14")));
+
+        CashFlowDto year = service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), null);
+
+        // the current month is not complete either
+        assertEquals(List.of(new IncompleteDto(1L, months("2026-10", "2026-11", "2026-12")), new IncompleteDto(2L, months("2026-12"))),
+                year.incomplete());
+        assertEquals(LocalDate.of(2026, 1, 5), year.accounts().get(0).dataFrom());
+        assertEquals(LocalDate.of(2026, 10, 20), year.accounts().get(0).dataUntil());
+        assertEquals(List.of(new IncompleteDto(2L, months("2026-12"))),
+                service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), 2L).incomplete());
+        // only the chosen days have to be there
+        assertEquals(List.of(), service.cashFlow(user, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 20), null).incomplete());
+    }
+
+    private static List<YearMonth> months(String... months) {
+        return Arrays.stream(months).map(YearMonth::parse).toList();
+    }
+
+    @Test
+    void testAMonthMissingBetweenTwoStatementsIsNotComplete() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-05-02", "2026-06-28"),
+                statement(everyday, "2026-08-03", "2026-12-31")));
+
+        CashFlowDto year = service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), 1L);
+
+        // nothing is known about the time before the first statement, and an account may not have existed then
+        assertEquals(List.of(new IncompleteDto(1L, months("2026-07"))), year.incomplete());
+    }
+
+    @Test
+    void testAnAccountWithoutAStatementHasNoDays() {
+        CashFlowDto flow = november();
+
+        assertNull(flow.accounts().get(0).dataUntil());
+        assertEquals(List.of(), flow.incomplete());
+        assertAmount("0.00", flow.saved());
+    }
+
+    @Test
+    void testAnOtpStatementReachesToTheDayOfItsBalance() {
+        StatementImport statement = statement(everyday, "2026-11-02", "2026-11-20");
+        when(imports.findByUser(user)).thenReturn(List.of(statement));
+        when(confirmedBalances.findByUser(user)).thenReturn(List.of(new ConfirmedBalance(statement, LAST, true, BigDecimal.ZERO)));
+
+        CashFlowDto flow = november();
+
+        assertEquals(LAST, flow.accounts().get(0).dataUntil());
+        assertEquals(List.of(), flow.incomplete());
+    }
+
+    @Test
+    void testWithoutDaysItIsTheMonthOfTheNewestData() {
+        assertEquals(LocalDate.of(2026, 12, 1), service.cashFlow(user, null, null, null).from());
+
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-08-01", "2026-09-10"),
+                statement(euros, "2026-01-01", "2026-02-14")));
+        CashFlowDto flow = service.cashFlow(user, null, null, null);
+        assertEquals(LocalDate.of(2026, 9, 1), flow.from());
+        assertEquals(LocalDate.of(2026, 9, 30), flow.to());
+        assertEquals(LocalDate.of(2026, 2, 28), service.cashFlow(user, null, null, 2L).to());
+    }
+
+    @Test
+    void testAJointAccountIsNeitherOfferedNorShown() {
+        BankAccount ours = account(3, "HUF", true);
+        when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, ours));
+
+        assertEquals(1, november().accounts().size());
+        assertThrows(NotFoundException.class, () -> service.cashFlow(user, FIRST, LAST, 3L));
+    }
+
+    @Test
+    void testRefusesDaysThatMakeNoSense() {
+        assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, LAST, FIRST, null));
+        assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, null, LAST, null));
+        assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, FIRST, LocalDate.of(2028, 1, 1), null));
+    }
+}

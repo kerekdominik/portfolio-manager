@@ -16,6 +16,7 @@ export class MenuComponent {
     {label: 'nav.overview', path: '/dashboard'},
     {label: 'nav.holdings', path: '/portfolio'},
     {label: 'nav.transactions', path: '/transactions'},
+    {label: 'nav.cashFlow', path: '/cash-flow'},
     {label: 'nav.profile', path: '/profile'}
   ] as const;
 

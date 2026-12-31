@@ -32,6 +32,7 @@ export const hu: Record<Key, string> = {
   'nav.overview': 'Áttekintés',
   'nav.holdings': 'Portfólió',
   'nav.transactions': 'Tranzakciók',
+  'nav.cashFlow': 'Pénzforgalom',
   'nav.profile': 'Profil',
 
   'login.email': 'E-mail',
