@@ -115,7 +115,7 @@ class CategoryApiTest extends StatementApiSupport {
         long groceries = standard("GROCERIES", token);
         JsonNode rows = transactions(token);
         assertEquals("SHOP", rows.get(0).path("rememberedBy").asText());
-        assertEquals("PARTNER", rows.get(1).path("rememberedBy").asText());
+        assertEquals("PARTNER_SENT", rows.get(1).path("rememberedBy").asText());
 
         assertEquals(1, json.readTree(correct(rows.get(0), groceries, false, token).body()).path("changed").size());
         assertEquals(Arrays.asList(groceries, null, null), categories(transactions(token)));
@@ -144,9 +144,9 @@ class CategoryApiTest extends StatementApiSupport {
         saveConfirmed(HEADER + RENT + PAID_BACK, NEW_CURRENT, token);
         long eatingOut = standard("EATING_OUT", token);
 
-        // sent to and received from the same person
+        // what was sent to the same person can be for something else
         assertEquals(200, correct(transactions(token).get(0), eatingOut, true, token).statusCode());
-        assertEquals(List.of(eatingOut, eatingOut), categories(transactions(token)));
+        assertEquals(Arrays.asList(eatingOut, null), categories(transactions(token)));
 
         assertFalse(jdbc.queryForList("select * from category_rule").toString().contains("Invented"));
         assertFalse(output.getAll().contains("Invented Person"));

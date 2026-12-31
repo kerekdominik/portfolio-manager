@@ -1,5 +1,6 @@
 package com.portfolio.mapper;
 
+import com.portfolio.dto.category.UncategorisedDto.LineTransactionDto;
 import com.portfolio.dto.CashFlowDto.AccountDataDto;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.PocketDto;
@@ -36,11 +37,23 @@ public interface BankMapper {
     @Mapping(target = "currency", source = "transaction.account.currency")
     @Mapping(target = "accountName", source = "transaction.account.name")
     @Mapping(target = "pocket", source = "transaction.pocket.name")
-    @Mapping(target = "categoryId", source = "categoryId")
-    @Mapping(target = "investedIn", source = "investedIn")
+    @Mapping(target = "categoryId", source = "category.id")
+    @Mapping(target = "investedIn", source = "category.investedIn")
+    @Mapping(target = "rememberedBy", source = "category.rememberedBy")
+    @Mapping(target = "decideEachTime", source = "category.decideEachTime")
     @Mapping(target = "pair", source = "pair")
-    TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, RememberedBy rememberedBy, Long categoryId,
-                         InvestmentAccount investedIn, TransferPairDto pair, TransactionDto.MissingSide missingSide);
+    TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, CategoryOfTransaction category, TransferPairDto pair,
+                         TransactionDto.MissingSide missingSide);
+
+    /** What a transaction counts as, and what a category would be remembered for. */
+    record CategoryOfTransaction(Long id, InvestmentAccount investedIn, RememberedBy rememberedBy, boolean decideEachTime) {
+    }
+
+    @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")
+    @Mapping(target = "currency", source = "account.currency")
+    @Mapping(target = "accountName", source = "account.name")
+    @Mapping(target = "pocket", source = "pocket.name")
+    LineTransactionDto toLineTransaction(BankTransaction transaction);
 
     @Mapping(target = "accountName", source = "otherSide.account.name")
     @Mapping(target = "day", expression = "java(otherSide.getCompletedAt().toLocalDate())")

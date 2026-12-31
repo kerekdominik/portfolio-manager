@@ -12,6 +12,7 @@ import { Category, CategoryService, InvestmentAccount } from '../../services/cat
 import { reason } from '../../services/reason';
 import { pairLabel, SAME_LABELS } from '../categories/category-labels';
 import { CategorySelectComponent } from '../categories/category-select.component';
+import { details } from '../details';
 
 /** The server takes a little more, but the form around the file counts as well. */
 const MAX_BYTES = 1_000_000;
@@ -61,6 +62,7 @@ export class UploadComponent implements OnInit {
 
   categories: Category[] = [];
   readonly sameLabels = SAME_LABELS;
+  readonly details = details;
   /** what the user chose, by the number of the row */
   private readonly chosen = new Map<number, CategoryChoice>();
   /** the row whose choice counts for all of the same, by their number */
@@ -178,7 +180,7 @@ export class UploadComponent implements OnInit {
    * and neither is a change of a category that is known already.
    */
   categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
-      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null),
+      ?? (row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND') && !row.decideEachTime && this.categoryOf(row) === null),
              investedIn: InvestmentAccount | null = null): void {
     if (all) {
       // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back

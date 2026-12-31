@@ -19,6 +19,8 @@ import java.util.List;
  * @param fees            what the bank took on top of the amounts, also for own transfers
  * @param spending        per category, the largest first. With the fees it makes up the money out
  * @param withoutCategory how many transactions are in no figure because they have no category
+ * @param uncategorisedIn  the money in without a category, which is in no other figure
+ * @param uncategorisedOut the money out without a category, fees included
  * @param withoutRate     how many are in no figure because no exchange rate is known for their day
  * @param oldRateDay      the day of the last known rate if some later amounts had to be converted at it, otherwise null
  * @param accounts        all personal accounts, also if one was chosen
@@ -26,7 +28,8 @@ import java.util.List;
  */
 public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, int transactions, BigDecimal moneyIn,
                           BigDecimal moneyOut, BigDecimal saved, BigDecimal savingsRate, BigDecimal invested, BigDecimal fees,
-                          List<CategorySpendingDto> spending, int withoutCategory, int withoutRate, LocalDate oldRateDay,
+                          List<CategorySpendingDto> spending, int withoutCategory, BigDecimal uncategorisedIn,
+                          BigDecimal uncategorisedOut, int withoutRate, LocalDate oldRateDay,
                           List<AccountDataDto> accounts, List<IncompleteDto> incomplete) {
 
     /**

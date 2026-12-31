@@ -12,11 +12,12 @@ import { reason } from '../../services/reason';
 import { CategoryNamePipe } from '../../../shared/category-name/category-name';
 import { TYPE_NAMES } from './category-labels';
 import { CategorySelectComponent } from './category-select.component';
+import { RememberedCategoriesComponent } from './remembered-categories.component';
 
 @Component({
   selector: 'app-categories',
   standalone: true,
-  imports: [CategoryNamePipe, CategorySelectComponent, MatProgressSpinner, NgTemplateOutlet, RouterLink, TranslatePipe],
+  imports: [CategoryNamePipe, CategorySelectComponent, MatProgressSpinner, NgTemplateOutlet, RememberedCategoriesComponent, RouterLink, TranslatePipe],
   templateUrl: './categories.component.html',
   styleUrl: '../transactions.component.css'
 })
@@ -50,6 +51,17 @@ export class CategoriesComponent implements OnInit {
         this.categories = categories;
         this.state = 'ready';
       },
+      error: err => {
+        console.error('Failed to load the categories', err);
+        this.state = 'error';
+      }
+    });
+  }
+
+  /** How many transactions each has can have changed. The page stays as it is meanwhile. */
+  refresh(): void {
+    this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: categories => this.categories = categories,
       error: err => {
         console.error('Failed to load the categories', err);
         this.state = 'error';

@@ -10,8 +10,9 @@ import { BankAccount, StatementService, Transaction, TransactionPage } from '../
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
 import { categoryName } from '../../shared/category-name/category-name';
-import { INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
+import { choiceName, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
+import { details } from './details';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
@@ -49,6 +50,7 @@ export class TransactionsComponent implements OnInit {
   all = false;
   investedIn: InvestmentAccount | null = null;
   readonly sameLabels = SAME_LABELS;
+  readonly details = details;
   readonly pairLabel = pairLabel;
   /** the id of the transaction whose pair is being undone, or could not be */
   undoing: number | null = null;
@@ -131,7 +133,7 @@ export class TransactionsComponent implements OnInit {
     if (this.lacksPlace(transaction)) {
       return `${categoryName(category)} · ${t('categories.investedIn')}`;
     }
-    return transaction.investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[transaction.investedIn])}` : categoryName(category);
+    return choiceName(category, transaction.investedIn);
   }
 
   /** An investment that was not asked where it went, for example one moved there from a deleted category. */
@@ -151,7 +153,8 @@ export class TransactionsComponent implements OnInit {
     this.categorised = transaction.id;
     this.category = transaction.categoryId;
     this.investedIn = transaction.investedIn;
-    this.all = false;
+    // a shop mostly has one category, unless the user said otherwise. As in the preview only for the first one
+    this.all = transaction.rememberedBy === 'SHOP' && transaction.categoryId === null && !transaction.decideEachTime;
     this.correctionError = '';
   }
 
@@ -249,20 +252,7 @@ export class TransactionsComponent implements OnInit {
     if (transaction.move) {
       return t(MOVES[transaction.move]);
     }
-    switch (transaction.kind) {
-      case 'CARD':
-        return transaction.shop || t('transactions.card');
-      case 'EXCHANGE':
-        return t('transactions.exchange');
-      case 'CASH':
-        return t('transactions.cash');
-      case 'FEE':
-        return t('transactions.bankFee');
-      case 'INTEREST':
-        return t('transactions.interest');
-      default:
-        return t('transactions.transfer');
-    }
+    return transaction.shop || t(KIND_NAMES[transaction.kind]);
   }
 
   /** An answer that is still on its way belongs to the previous choice. */

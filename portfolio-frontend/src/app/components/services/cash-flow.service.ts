@@ -23,6 +23,9 @@ export interface CashFlow {
   spending: CategorySpending[];
   /** how many transactions are in no figure because they have no category */
   withoutCategory: number;
+  /** the money in and out of those, fees included */
+  uncategorisedIn: number;
+  uncategorisedOut: number;
   /** how many are in no figure because no exchange rate is known */
   withoutRate: number;
   /** the day of the last known rate, if it is too old for some of the amounts */

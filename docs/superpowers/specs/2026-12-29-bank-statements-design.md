@@ -83,7 +83,10 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Defaults, shown in both languages: salary, other income, housing and utilities, groceries, eating out, transport, shopping, subscriptions, health, other, investing, own transfer. Users can add their own.
 - [ ] Each category is income, spending, investing or transfer; spending is also fixed or flexible.
-- [ ] Correcting a row offers to apply it to all rows of the same shop or the same partner, past and future.
+- [ ] Correcting a row offers to apply it to all rows of the same shop or the same partner, past and future. For a partner, money sent and money received are remembered separately.
+- [ ] Sort out categories: a page with one line per shop, partner or kind without a category, so that they are not categorised one by one. A choice is saved at once, always remembered, and can be undone.
+- [ ] A shop or partner can be marked as decide each time. The Categories page lists everything that is remembered, to change or forget it.
+- [ ] The app suggests a category for well-known shops. Saving an upload confirms the suggestions the user left in the preview.
 - [ ] Currency exchanges are own transfers. So are two opposite rows on own accounts: at Revolut with the same start time, also when the currencies and so the amounts differ; between banks with equal amounts within three days. The preview shows the pair and lets the user undo it.
 - [ ] OTP shows a Revolut top-up as a card payment to Revolut. It is an own transfer, also when no matching row is found, unless it pairs with a row on a joint account.
 - [ ] An own transfer to an account that is not in the app is not spending. It is listed as moved out of tracking.
@@ -199,8 +202,8 @@ Uploads stay under 1 MB, the current default of both nginx and Spring. A larger 
 ## Privacy
 
 - Administrators see no transactions, balances or categories; the admin API does not change.
-- **Stored:** dates, amounts, currencies, balances, categories, the shop name of card payments, and the names of pockets.
-- **Not stored:** names of people, account numbers, card numbers, and the message of a transfer. A transfer is shown as "Transfer" with its category. A keyed hash of the partner lets a corrected category and the recurring payments work without keeping the name. Its key is an environment variable, so it is not in the database or its backups.
+- **Stored:** dates, amounts, currencies, balances, categories, the shop name of card payments, the names of pockets, the full name of a partner that is clearly a company, and the short name of any other partner (names from #231 on), see [ADR 0002](../../adr/0002-short-names-of-partners.md).
+- **Not stored:** full names of people, account numbers, card numbers, and the message of a transfer. A transfer is shown with the name of its partner as far as it is stored, and its category. A keyed hash of the partner lets a corrected category and the recurring payments work without keeping the name. Its key is an environment variable, so it is not in the database or its backups.
 - If a row cannot be told apart as a card payment, it is treated as a transfer and its text is dropped.
 - Whether someone else added money to a pocket is stored, but not who.
 - Nothing from a statement is ever logged.

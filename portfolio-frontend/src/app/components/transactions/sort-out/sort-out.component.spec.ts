@@ -1,0 +1,253 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter } from '@angular/router';
+import { SortOutComponent } from './sort-out.component';
+
+describe('SortOutComponent', () => {
+  let fixture: ComponentFixture<SortOutComponent>;
+  let http: HttpTestingController;
+  let page: HTMLElement;
+
+  const LAST_YEAR = '/api/uncategorised?from=2025-12-20';
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
+  const everyday = {id: 1, name: 'Everyday', currency: 'HUF'};
+  const one = (id: number, amount: number) => ({id, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, fee: 0, pocket: null as string | null, amount, currency: 'HUF', accountName: 'Everyday'});
+  const cafe = {
+    transactionId: 10, rememberedBy: 'SHOP', shop: 'Bean Cafe', kind: 'CARD', lastDay: '2026-12-02', converted: -1000 as number | null,
+    totals: [{currency: 'EUR', amount: -2}, {currency: 'HUF', amount: -200}], transactions: [one(10, -900), one(9, -100)]
+  };
+  const person = {
+    transactionId: 8, rememberedBy: 'PARTNER_SENT', shop: null, kind: 'TRANSFER', lastDay: '2026-12-01', converted: -5000,
+    totals: [{currency: 'HUF', amount: -5000}], transactions: [one(8, -5000)]
+  };
+  const fees = {...person, transactionId: 7, rememberedBy: 'KIND', kind: 'FEE', converted: null, transactions: [one(7, -5)]};
+  const before = {transactionIds: [10], remembered: []};
+
+  beforeEach(async () => {
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date(2026, 11, 20));
+    await TestBed.configureTestingModule({
+      imports: [SortOutComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    http.verify();
+  });
+
+  function open(lines: object[], {others = 0, params = {}, url = LAST_YEAR} = {}) {
+    TestBed.inject(ActivatedRoute).snapshot = {queryParamMap: convertToParamMap(params)} as ActivatedRouteSnapshot;
+    fixture = TestBed.createComponent(SortOutComponent);
+    page = fixture.nativeElement;
+    fixture.detectChanges();
+    http.expectOne('/api/categories').flush([groceries, investing]);
+    http.expectOne('/api/bank-accounts').flush([everyday]);
+    list(lines, url, others);
+  }
+
+  function list(lines: object[], url = LAST_YEAR, others = 0) {
+    http.expectOne(url).flush({lines, others});
+    fixture.detectChanges();
+  }
+
+  const text = (selector: string) => page.querySelector(selector)?.textContent!.replace(/\s+/g, ' ').trim();
+  const names = () => Array.from(page.querySelectorAll('.line > .who b'), name => name.textContent);
+  const press = (selector: string) => {
+    page.querySelector<HTMLElement>(selector)!.click();
+    fixture.detectChanges();
+  };
+
+  function choose(selector: string, value: string) {
+    const select = page.querySelector<HTMLSelectElement>(selector)!;
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  }
+
+  function saved(body: object, answer: object = before) {
+    const request = http.expectOne('/api/uncategorised');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual(body);
+    request.flush(answer);
+  }
+
+  it('shows the last 12 months, and everything on request', () => {
+    open([cafe, person, fees], {others: 2});
+
+    expect(names()).toEqual(['Bean Cafe', 'Sent to a person or company', 'Bank fee']);
+    expect(text('.line .who')).toContain('2 transactions · Dec 2, 2026');
+    expect(text('.line .totals')).toBe('-€2.00 · -Ft 200.00');
+    expect(text('.scope')).toContain('Since Dec 20, 2025');
+    expect(page.querySelector('.partners')).not.toBeNull();
+    expect(text('.others')).toContain('2 more transactions');
+    expect(page.querySelector('.others a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true');
+
+    press('.everything');
+    http.expectOne('/api/categories').flush([groceries]);
+    http.expectOne('/api/bank-accounts').flush([everyday]);
+    list([cafe], '/api/uncategorised');
+    expect(text('.scope')).toBe('All transactions');
+    expect(page.querySelector('.partners')).toBeNull();
+  });
+
+  it('shows only the period and account of the cash flow', () => {
+    open([], {params: {from: '2026-11-01', to: '2026-11-30', account: '1'}, url: '/api/uncategorised?from=2026-11-01&to=2026-11-30&account=1'});
+
+    expect(text('.scope')).toContain('Nov 1, 2026 – Nov 30, 2026 · Everyday');
+    expect(page.querySelector('.heading a')!.getAttribute('href')).toBe('/cash-flow');
+    expect(text('.empty')).toBe('Nothing is left to sort out in this part.');
+  });
+
+  it('can be sorted by amount, where one without an exchange rate comes last', () => {
+    open([fees, cafe, person]);
+    choose('.order', 'amount');
+    expect(names()).toEqual(['Sent to a person or company', 'Bean Cafe', 'Bank fee']);
+    choose('.order', 'count');
+    expect(names()[0]).toBe('Bank fee');
+  });
+
+  it('shows the latest transactions of a partner without opening the line', () => {
+    open([cafe, {...person, transactions: [one(8, -5000), one(6, -1), one(5, -2), one(4, -3)]}]);
+
+    expect(page.querySelectorAll('.latest')).toHaveSize(3);
+    expect(text('.latest')).toBe('Dec 2, 2026 · -Ft 5,000.00 · Everyday');
+  });
+
+  it('saves a choice at once and can undo it', () => {
+    open([cafe, person]);
+    choose('.line select', '21');
+    saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: false});
+    list([person]);
+
+    expect(names()).toEqual(['Sent to a person or company']);
+    expect(text('.undo-bar')).toContain('Bean Cafe: Groceries');
+
+    press('.undo');
+    const undone = http.expectOne('/api/uncategorised/undo');
+    expect(undone.request.body).toEqual(before);
+    undone.flush(null);
+    list([cafe, person]);
+    expect(names()).toHaveSize(2);
+    expect(page.querySelector('.undo')).toBeNull();
+  });
+
+  it('undoes one choice after the other, the last one first', () => {
+    open([cafe, person]);
+    choose('.line select', '21');
+    saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: false});
+    list([person]);
+    press('.line .each-time');
+    saved({transactionIds: [8], decideEachTime: true, onlyThese: false}, {transactionIds: [], remembered: []});
+    list([]);
+    expect(text('.undo-bar')).toContain('Sent to a person or company: Decide each time');
+
+    press('.undo');
+    http.expectOne('/api/uncategorised/undo').flush(null);
+    list([person]);
+    expect(text('.undo-bar')).toContain('Bean Cafe: Groceries');
+  });
+
+  it('asks where an investment went before it is saved', () => {
+    open([person]);
+    choose('.line select', '23');
+    http.expectNone('/api/uncategorised');
+    choose('.line .invested-in', 'IBKR');
+    saved({transactionIds: [8], categoryId: 23, investedIn: 'IBKR', onlyThese: false});
+    list([]);
+    expect(text('.undo-bar')).toContain('Investing · IBKR');
+  });
+
+  it('gives several lines one category together', () => {
+    open([cafe, person, fees]);
+    expect(page.querySelector('.together')).toBeNull();
+    press('.tick-all');
+    expect(text('.together')).toContain('3 ticked');
+    // fees are not decided each time
+    expect(page.querySelector('.together .each-time')).toBeNull();
+    expect(page.querySelectorAll('.line .each-time')).toHaveSize(2);
+    page.querySelectorAll<HTMLElement>('.tick input')[2].click();
+    fixture.detectChanges();
+    expect(page.querySelector('.together .each-time')).not.toBeNull();
+
+    choose('.together select', '21');
+    saved({transactionIds: [10, 8], categoryId: 21, investedIn: null, onlyThese: false});
+    list([fees]);
+    expect(text('.undo-bar')).toContain('2 together: Groceries');
+    expect(page.querySelector('.together')).toBeNull();
+  });
+
+  it('gives a single transaction another category and keeps the line open', () => {
+    open([cafe]);
+    press('.open');
+    expect(page.querySelectorAll('.single li')).toHaveSize(2);
+    expect(text('.single .details')).toBe('At 8:14 AM');
+
+    choose('.single select', '21');
+    saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: true});
+    list([{...cafe, transactionId: 9, transactions: [one(9, -100)]}]);
+
+    expect(page.querySelectorAll('.single li')).toHaveSize(1);
+    expect(text('.undo-bar')).toContain('Dec 2, 2026, -Ft 900.00: Groceries');
+  });
+
+  it('says why a choice was not saved, and loads the list again if it has changed', () => {
+    open([cafe]);
+    choose('.line select', '21');
+    http.expectOne('/api/uncategorised').flush({}, {status: 500, statusText: 'Error'});
+    fixture.detectChanges();
+    expect(text('.failure')).toBe('The change could not be saved. Please try again.');
+    expect(page.querySelector<HTMLSelectElement>('.line select')!.value).toBe('');
+
+    choose('.line select', '21');
+    http.expectOne('/api/uncategorised').flush({error: 'Some of these transactions have a category by now'}, {status: 409, statusText: 'Conflict'});
+    list([]);
+    expect(text('.failure')).toBe('Some of these transactions have a category by now');
+    expect(page.querySelector('.undo')).toBeNull();
+  });
+
+  it('can be loaded again after a failure, and can still undo then', () => {
+    open([cafe]);
+    choose('.line select', '21');
+    saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: false});
+    http.expectOne(LAST_YEAR).flush(null, {status: 500, statusText: 'Error'});
+    fixture.detectChanges();
+    expect(page.querySelector('.undo')).not.toBeNull();
+
+    press('.error button');
+    http.expectOne('/api/categories').flush([groceries]);
+    http.expectOne('/api/bank-accounts').flush([everyday]);
+    list([]);
+    expect(page.querySelector('.empty')).not.toBeNull();
+  });
+
+  it('shows 50 lines at first', () => {
+    open(Array.from({length: 60}, (_, i) => ({...cafe, transactionId: 100 + i, transactions: [one(100 + i, -1)]})));
+    expect(names()).toHaveSize(50);
+    press('.more');
+    expect(names()).toHaveSize(60);
+    expect(page.querySelector('.more')).toBeNull();
+  });
+
+  it('leaves no line ticked that is not shown any more', () => {
+    const lines = Array.from({length: 60}, (_, i) => ({...cafe, transactionId: 100 + i, converted: -i, transactions: [one(100 + i, -1)]}));
+    open(lines);
+    press('.tick-all');
+    expect(text('.together')).toContain('50 ticked');
+    choose('.order', 'amount');
+    // the 10 smallest are not shown now
+    expect(text('.together')).toContain('40 ticked');
+  });
+
+  it('fits a phone of 360 px', () => {
+    open([{...cafe, shop: 'A'.repeat(100)}, person, fees], {others: 1});
+    page.style.cssText = 'display: block; width: 360px';
+    press('.open');
+    press('.tick-all');
+    expect(page.scrollWidth).toBeLessThanOrEqual(360);
+  });
+});

@@ -16,6 +16,8 @@ public interface CategoryRuleRepository extends JpaRepository<CategoryRule, Long
     @EntityGraph(attributePaths = "category")
     List<CategoryRule> findByUser(User user);
 
+    Optional<CategoryRule> findByIdAndUser(Long id, User user);
+
     Optional<CategoryRule> findByUserAndRememberedByAndRememberedValue(User user, RememberedBy rememberedBy, String rememberedValue);
 
     @Modifying

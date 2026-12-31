@@ -1,0 +1,50 @@
+<section class="card">
+  <h2>{{ 'remembered.title' | t }}</h2>
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'remembered.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <div class="error" role="alert">
+        <p>{{ 'remembered.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </div>
+    }
+    @case ('ready') {
+      <p class="hint">{{ (remembered.length ? 'remembered.hint' : 'remembered.empty') | t }}</p>
+      @for (one of remembered; track one.id) {
+        <div class="remembered transaction">
+          <span class="who">
+            <b>{{ sameName(one) }}</b>
+            <small>{{ choiceOf(one) }}</small>
+            <small>{{ details(one) }}</small>
+          </span>
+          @if (edited !== one) {
+            <span class="links">
+              <button type="button" class="change" [disabled]="busy" (click)="edit(one)"
+                      [attr.aria-label]="'categories.editOf' | t:{name: sameName(one)}">{{ 'categories.edit' | t }}</button>
+              <button type="button" class="forget" [disabled]="busy" (click)="forget(one)"
+                      [attr.aria-label]="'remembered.forgetOf' | t:{name: sameName(one)}">{{ 'remembered.forget' | t }}</button>
+            </span>
+          } @else {
+            <form class="correction" (submit)="$event.preventDefault(); save(one)">
+              <app-category-select [categories]="categories" [value]="category" [disabled]="busy" [investedIn]="investedIn"
+                                   [label]="'upload.categoryOf' | t:{text: sameName(one)}" (chosen)="category = $event" (invested)="investedIn = $event"></app-category-select>
+              <p class="hint">{{ 'remembered.changeHint' | t }}</p>
+              <span class="links">
+                <button type="submit" class="primary" [disabled]="busy || category === null || (investing && !investedIn)">{{ 'common.save' | t }}</button>
+                @if (one.rememberedBy !== 'KIND' && !one.decideEachTime) {
+                  <button type="button" class="each-time" [disabled]="busy" (click)="decideEachTime(one)">{{ 'sortOut.decideEachTime' | t }}</button>
+                }
+                <button type="button" [disabled]="busy" (click)="edited = null">{{ 'common.cancel' | t }}</button>
+              </span>
+            </form>
+          }
+          @if (failed === one) {
+            <p class="correction failure" role="alert">{{ errorMessage }}</p>
+          }
+        </div>
+      }
+    }
+  }
+</section>

@@ -87,12 +87,26 @@ The user's own money sent to an account that is not in the app. It is neither sp
 **Category**:
 What a bank transaction was for. It is income, spending, investing or a transfer; spending is also fixed or flexible.
 
+**Partner**:
+The person or company on the other side of a transfer. Money sent to a partner and money received from them are categorised separately.
+_Avoid_: Counterparty, recipient
+
+**Short name**:
+A partner's name reduced to the first letter of each part, such as O*** Zs***. Companies keep their full name.
+_Avoid_: Masked name, initials
+
 **Default category**:
 A category every user has and nobody can change. Its name depends on the language.
 
 **Remembered category**:
-The category that all transactions of the same shop, partner or kind get, past and future, after the user corrected one of them.
+The category that all transactions of the same shop, partner or kind get, past and future, after the user chose it for one of them.
 _Avoid_: Rule (in the app)
+
+**Suggested category**:
+A category the app proposes for a shop. It counts only once the user confirms it.
+
+**Decide each time**:
+What the user says of a shop or partner whose transactions belong to different categories. The app then neither remembers nor suggests one.
 
 **Own transfer**:
 Money moved between accounts of the same user, joint accounts excluded. It is neither income nor spending.

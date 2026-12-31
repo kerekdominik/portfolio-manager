@@ -14,7 +14,7 @@ describe('UploadComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', text, amount: -900, fee: 0, status, categorisable: false,
+  const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, text, amount: -900, fee: 0, status, categorisable: false,
     categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null});
   const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
     ({...row(text), number, categorisable: true, rememberedBy: 'SHOP', same, categoryId});
@@ -462,13 +462,23 @@ describe('UploadComponent', () => {
 
   it('does not apply the category of a person to all of their transfers unless asked', () => {
     choose();
-    const friend = (number: number) => ({...shop(number, 'Invented Person', 0), rememberedBy: 'PARTNER'});
+    const friend = (number: number) => ({...shop(number, 'Invented Person', 0), rememberedBy: 'PARTNER_SENT'});
     preview(current(1, friend(3), friend(4)));
 
     categorise(0, '21');
 
     expect(categories()).toEqual(['21', '']);
     expect(page.querySelector<HTMLInputElement>('.all-same')!.checked).toBeFalse();
+  });
+
+  it('does not apply a category to all of a shop that is decided each time', () => {
+    choose();
+    const mixed = (number: number) => ({...shop(number, 'Everything Shop', 0), decideEachTime: true});
+    preview(current(1, mixed(3), mixed(4)));
+
+    categorise(0, '21');
+
+    expect(categories()).toEqual(['21', '']);
   });
 
   const undone = async (request: TestRequest) => JSON.parse(await (request.request.body.get('undonePairs') as Blob).text());
@@ -483,7 +493,7 @@ describe('UploadComponent', () => {
     page.querySelector<HTMLButtonElement>('.undo-pair')!.click();
     let request = http.expectOne('/api/statements/preview');
     expect(await undone(request)).toEqual([{row: 4, transactionId: 77}]);
-    request.flush({rowsMayBeMissing: false, sections: [current(1, {...shop(4, 'From someone', 0), rememberedBy: 'PARTNER'})]});
+    request.flush({rowsMayBeMissing: false, sections: [current(1, {...shop(4, 'From someone', 0), rememberedBy: 'PARTNER_SENT'})]});
     fixture.detectChanges();
     expect(page.querySelector('.pair')).toBeNull();
     expect(categories()).toEqual(['']);
@@ -510,7 +520,7 @@ describe('UploadComponent', () => {
 
   it('asks where an investment went before saving', async () => {
     choose();
-    preview(current(1, {...shop(3, 'Invented Broker', 0), rememberedBy: 'PARTNER'}));
+    preview(current(1, {...shop(3, 'Invented Broker', 0), rememberedBy: 'PARTNER_SENT'}));
     categorise(0, '23');
     expect(save().disabled).toBeTrue();
     expect(text('.actions')).toContain('IBKR or to Manual');

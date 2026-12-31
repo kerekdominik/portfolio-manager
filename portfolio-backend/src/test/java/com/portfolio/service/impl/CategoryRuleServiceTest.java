@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -62,20 +63,23 @@ class CategoryRuleServiceTest {
         ReflectionTestUtils.setField(transaction, "id", id);
         transaction.setKind(TransactionKind.TRANSFER);
         transaction.setPartnerHash(partnerHash);
+        transaction.setAmount(BigDecimal.valueOf(-5));
         return transaction;
     }
 
     @Test
-    void testChangesTheRuleAndAllOfThePartnerButNoMoves() {
+    void testChangesTheRuleAndAllMoneySentToThePartnerButNoMoves() {
         BankTransaction rent = transfer(7, "hash");
         BankTransaction before = transfer(8, "hash");
         BankTransaction move = transfer(9, "hash");
-        CategoryRule rule = new CategoryRule(user, RememberedBy.PARTNER, "hash", other);
+        BankTransaction received = transfer(10, "hash");
+        received.setAmount(BigDecimal.TEN);
+        CategoryRule rule = new CategoryRule(user, RememberedBy.PARTNER_SENT, "hash", other);
         when(transactions.findByIdAndUser(7L, user)).thenReturn(Optional.of(rent));
         when(categories.available(user, 3)).thenReturn(housing);
         when(transactions.findMoves(List.of(rent))).thenReturn(Set.of());
-        when(rules.findByUserAndRememberedByAndRememberedValue(user, RememberedBy.PARTNER, "hash")).thenReturn(Optional.of(rule));
-        when(transactions.findByPartner(user, "hash")).thenReturn(List.of(rent, before, move));
+        when(rules.findByUserAndRememberedByAndRememberedValue(user, RememberedBy.PARTNER_SENT, "hash")).thenReturn(Optional.of(rule));
+        when(transactions.findByPartner(user, "hash")).thenReturn(List.of(rent, before, move, received));
         when(transactions.findMoves(List.of(rent, before, move))).thenReturn(Set.of(9L));
 
         assertEquals(List.of(7L, 8L), service.correct(user, 7, 3, true, null));
@@ -83,6 +87,7 @@ class CategoryRuleServiceTest {
         assertSame(housing, rule.getCategory());
         assertSame(housing, before.getCategory());
         assertNull(move.getCategory());
+        assertNull(received.getCategory());
     }
 
     @Test

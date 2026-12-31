@@ -33,6 +33,10 @@ export interface Pocket {
 export interface Transaction {
   id: number;
   day: string;
+  /** when it was made, in the time of the bank */
+  startedAt: string;
+  /** null for OTP, whose statements have no balances */
+  balanceAfter: number | null;
   kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
@@ -53,6 +57,8 @@ export interface Transaction {
   categoryId: number | null;
   /** what others can get the same category by, null if nothing */
   rememberedBy: RememberedBy | null;
+  /** the user said that its shop or partner gets no category by itself */
+  decideEachTime: boolean;
   /** for an investing category, null if the user was not asked yet */
   investedIn: InvestmentAccount | null;
   pair: TransferPair | null;
@@ -79,7 +85,8 @@ export interface UndonePair {
   otherRow?: number;
 }
 
-export type RememberedBy = 'SHOP' | 'PARTNER' | 'KIND';
+/** Money sent to a partner and money received from them are remembered separately. */
+export type RememberedBy = 'SHOP' | 'PARTNER_SENT' | 'PARTNER_RECEIVED' | 'KIND';
 
 export interface TransactionPage {
   transactions: Transaction[];
@@ -90,6 +97,8 @@ export interface StatementRow {
   /** its place in the file */
   number: number;
   day: string;
+  startedAt: string;
+  balanceAfter: number | null;
   text: string;
   amount: number;
   fee: number;
@@ -101,6 +110,8 @@ export interface StatementRow {
   rememberedBy: RememberedBy | null;
   /** rows with the same number are of the same shop, partner or kind, null if that is not known */
   same: number | null;
+  /** the user said that its shop or partner gets no category by itself */
+  decideEachTime: boolean;
   /** remembered with an investing category */
   investedIn: InvestmentAccount | null;
   pair: TransferPair | null;

@@ -6,9 +6,12 @@ import com.portfolio.entity.enums.TransactionKind;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * @param day         the day it was completed
+ * @param startedAt   when it was made, in the time of the bank
+ * @param balanceAfter null for OTP, whose statements have no balances
  * @param shop        null for anything but a card payment
  * @param inPockets   whether it changed the balance of the pockets only
  * @param move        null if no money was moved to, from or between the user's pockets
@@ -20,11 +23,12 @@ import java.time.LocalDate;
  * @param investedIn   for an investing category, null if the user was not asked yet
  * @param pair         the other side of a transfer between the user's accounts, null if there is none
  * @param missingSide  why an own transfer has no pair, null for anything else
+ * @param decideEachTime the user said that its shop or partner gets no category by itself
  */
-public record TransactionDto(Long id, LocalDate day, TransactionKind kind, String shop, BigDecimal amount, BigDecimal fee,
-                             String currency, String accountName, boolean inPockets, Move move, String pocket,
+public record TransactionDto(Long id, LocalDate day, LocalDateTime startedAt, TransactionKind kind, String shop, BigDecimal amount, BigDecimal fee,
+                             BigDecimal balanceAfter, String currency, String accountName, boolean inPockets, Move move, String pocket,
                              boolean madeByOther, boolean confirmed, Long categoryId, RememberedBy rememberedBy,
-                             InvestmentAccount investedIn, TransferPairDto pair, MissingSide missingSide) {
+                             InvestmentAccount investedIn, TransferPairDto pair, MissingSide missingSide, boolean decideEachTime) {
 
     public enum MissingSide {
         /** Moved out of tracking, or back. */

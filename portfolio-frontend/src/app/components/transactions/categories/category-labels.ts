@@ -1,7 +1,8 @@
 import '../texts';
 import { Key, t } from '../../../core/i18n/i18n';
-import { CategoryType, InvestmentAccount } from '../../services/category.service';
-import { RememberedBy, TransferPair } from '../../services/statement.service';
+import { categoryName } from '../../../shared/category-name/category-name';
+import { Category, CategoryType, InvestmentAccount } from '../../services/category.service';
+import { RememberedBy, Transaction, TransferPair } from '../../services/statement.service';
 
 export const TYPE_NAMES: Record<CategoryType, Key> = {
   INCOME: 'categories.typeIncome', SPENDING: 'categories.typeSpending', INVESTING: 'categories.typeInvesting', TRANSFER: 'categories.typeTransfer'
@@ -9,8 +10,25 @@ export const TYPE_NAMES: Record<CategoryType, Key> = {
 
 /** What a category can be remembered for. */
 export const SAME_LABELS: Record<RememberedBy, Key> = {
-  SHOP: 'categories.sameShop', PARTNER: 'categories.samePartner', KIND: 'categories.sameKind'
+  SHOP: 'categories.sameShop', PARTNER_SENT: 'categories.sameSent', PARTNER_RECEIVED: 'categories.sameReceived', KIND: 'categories.sameKind'
 };
+
+export const KIND_NAMES: Record<Transaction['kind'], Key> = {
+  CARD: 'transactions.card', TRANSFER: 'transactions.transfer', EXCHANGE: 'transactions.exchange', CASH: 'transactions.cash',
+  FEE: 'transactions.bankFee', INTEREST: 'transactions.interest'
+};
+
+/** The shop, partner or kind that transactions have in common. The name of a partner is not saved. */
+export function sameName({rememberedBy, shop, kind}: { rememberedBy: RememberedBy; shop: string | null; kind: Transaction['kind'] | null }): string {
+  switch (rememberedBy) {
+    case 'PARTNER_SENT':
+      return t('sortOut.sentTo');
+    case 'PARTNER_RECEIVED':
+      return t('sortOut.receivedFrom');
+    default:
+      return shop ?? (kind ? t(KIND_NAMES[kind]) : '');
+  }
+}
 
 export const INVESTMENT_NAMES: Record<InvestmentAccount, Key> = {IBKR: 'categories.ibkr', MANUAL: 'categories.manual'};
 
@@ -23,4 +41,8 @@ const PAIRS: Record<TransferPair['type'], { out: Key; in: Key }> = {
 /** @param amount of the side it is shown on */
 export function pairLabel({type, accountName}: TransferPair, amount: number): string {
   return t(PAIRS[type][amount < 0 ? 'out' : 'in'], {name: accountName});
+}
+
+export function choiceName(category: Category, investedIn: InvestmentAccount | null): string {
+  return investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[investedIn])}` : categoryName(category);
 }

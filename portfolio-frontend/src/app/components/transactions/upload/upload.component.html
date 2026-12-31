@@ -112,6 +112,7 @@
                     <td class="date">{{ row.day | day }}</td>
                     <td class="text">
                       {{ row.text }}
+                      <small class="details">{{ details(row, section.currency) }}</small>
                       @if (row.pair) {
                         <div class="pair">
                           <small>{{ pairLabel(row.pair, row.amount) }}, {{ row.pair.day | day }}</small>
@@ -139,9 +140,6 @@
                     </td>
                     <td class="numbers">
                       {{ row.amount | amount:section.currency }}
-                      @if (row.fee) {
-                        <small>{{ 'transactions.fee' | t:{amount: (row.fee | amount:section.currency)} }}</small>
-                      }
                     </td>
                     <td class="row-status">{{ statusLabels[row.status] | t }}</td>
                   </tr>
