@@ -59,6 +59,7 @@ button,
 }
 
 .warning {
+  display: block;
   margin: 8px 0;
   font-size: 14px;
   overflow-wrap: anywhere;

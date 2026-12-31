@@ -7,7 +7,7 @@
   </div>
 
   @if (linkRefused) {
-    <p class="warning refused" role="status"><span aria-hidden="true">⚠</span> {{ 'cashFlow.linkRefused' | t }}</p>
+    <output class="warning refused"><span aria-hidden="true">⚠</span> {{ 'cashFlow.linkRefused' | t }}</output>
   }
 
   @if (accounts.length && period) {
