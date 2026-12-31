@@ -15,12 +15,12 @@ describe('TransactionsComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const coffee = {id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
+  const coffee = {id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, kind: 'CARD', shop: 'Bean Cafe', partner: null as string | null, amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
-  const rent = {id: 11, day: '2026-12-01', startedAt: '2026-11-30T21:05:00', balanceAfter: 40, kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
+  const rent = {id: 11, day: '2026-12-01', startedAt: '2026-11-30T21:05:00', balanceAfter: 40, kind: 'TRANSFER', shop: null, partner: null as string | null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
 
-  const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
+  const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, partner: null as string | null, amount: 500, move: 'FROM_POCKET'};
   const added = {...withdrawal, id: 13, move: null, inPockets: true, pocket: 'Holiday', madeByOther: true};
 
   beforeEach(async () => {
@@ -45,7 +45,7 @@ describe('TransactionsComponent', () => {
 
   const rows = () => Array.from(page.querySelectorAll('.transaction'), row => row.textContent!.replace(/\s+/g, ' ').trim());
 
-  it('lists each transaction in the currency of its account, without a name for transfers', () => {
+  it('lists each transaction in the currency of its account', () => {
     expect(page.querySelector('mat-spinner')).not.toBeNull();
     respond([coffee, rent]);
 
@@ -332,5 +332,11 @@ describe('TransactionsComponent', () => {
     expect(ticked({...coffee, categoryId: 21})).toBeFalse();
     expect(ticked({...coffee, decideEachTime: true})).toBeFalse();
     expect(ticked({...coffee, rememberedBy: 'PARTNER_SENT'})).toBeFalse();
+  });
+
+  it('shows the short name of a partner', () => {
+    respond([{...rent, partner: 'O*** Zs***'}]);
+    expect(rows()[0]).toContain('O*** Zs***');
+    expect(rows()[0]).toContain('Transfer · Made');
   });
 });

@@ -44,22 +44,27 @@ public class RememberedCategoryService {
             return List.of();
         }
         Map<CategoryKey, BankTransaction> newest = new HashMap<>();
+        Map<CategoryKey, String> names = new HashMap<>();
         Map<CategoryKey, Integer> counts = new HashMap<>();
         for (BankTransaction transaction : transactions.findByUserNewestFirst(user)) {
             CategoryKey key = CategoryKey.of(transaction);
             if (key != null) {
                 newest.putIfAbsent(key, transaction);
+                if (transaction.getPartnerName() != null) {
+                    names.putIfAbsent(key, transaction.getPartnerName());
+                }
                 counts.merge(key, 1, Integer::sum);
             }
         }
-        return remembered.stream().map(rule -> toDto(rule, newest.get(CategoryKey.of(rule)), counts.getOrDefault(CategoryKey.of(rule), 0)))
+        return remembered.stream().map(rule -> toDto(rule, names.get(CategoryKey.of(rule)), newest.get(CategoryKey.of(rule)),
+                        counts.getOrDefault(CategoryKey.of(rule), 0)))
                 .sorted(ORDER).toList();
     }
 
-    private static RememberedCategoryDto toDto(CategoryRule rule, BankTransaction newest, int count) {
+    private static RememberedCategoryDto toDto(CategoryRule rule, String partner, BankTransaction newest, int count) {
         RememberedBy by = rule.getRememberedBy();
         Category category = rule.getCategory();
-        return new RememberedCategoryDto(rule.getId(), by, by == RememberedBy.SHOP ? rule.getRememberedValue() : null,
+        return new RememberedCategoryDto(rule.getId(), by, by == RememberedBy.SHOP ? rule.getRememberedValue() : null, partner,
                 by == RememberedBy.KIND ? TransactionKind.valueOf(rule.getRememberedValue()) : null,
                 category == null ? null : category.getId(), rule.getInvestedIn(), category == null, count,
                 newest == null ? null : newest.getCompletedAt().toLocalDate(), newest == null ? null : newest.getAmount(),

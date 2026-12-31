@@ -16,7 +16,11 @@
     }
     @case ('done') {
       <section class="card status done">
-        <output>{{ (saved === 1 ? 'upload.savedOne' : 'upload.savedMany') | t:{count: saved} }}</output>
+        <output>{{ (saved === 1 ? 'upload.savedOne' : 'upload.savedMany') | t:{count: saved} }}
+          @if (named) {
+            {{ (named === 1 ? 'upload.namedOne' : 'upload.namedMany') | t:{count: named} }}
+          }
+        </output>
         <a class="button primary" routerLink="/transactions">{{ 'upload.see' | t }}</a>
       </section>
     }
@@ -162,6 +166,9 @@
             <p>{{ 'upload.nothingNew' | t }}</p>
           } @else if (missing) {
             <p>{{ missing | t }}</p>
+          }
+          @if (withoutName) {
+            <p class="without-name">{{ (withoutName === 1 ? 'upload.withoutNameOne' : 'upload.withoutNameMany') | t:{count: withoutName} }}</p>
           }
           @if (broken && hasNew) {
             <label class="check">

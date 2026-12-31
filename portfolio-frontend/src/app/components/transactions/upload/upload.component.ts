@@ -56,6 +56,10 @@ export class UploadComponent implements OnInit {
   /** the user wants to save although the balances do not add up */
   confirmed = false;
   saved = 0;
+  /** how many transactions saved earlier got a name */
+  named = 0;
+  /** how many would get one */
+  withoutName = 0;
   readonly statusLabels: Record<StatementRow['status'], Key> = {
     NEW: 'upload.isNew', SAVED: 'upload.isSaved', SKIPPED: 'upload.isSkipped'
   };
@@ -112,6 +116,7 @@ export class UploadComponent implements OnInit {
     this.undone = [];
     this.confirmed = false;
     this.rowsMayBeMissing = false;
+    this.withoutName = 0;
     this.errorMessage = '';
     this.file = file;
     if (file.size > MAX_BYTES) {
@@ -135,11 +140,12 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.saving = true;
     this.errorMessage = '';
-    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.undone, this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: saved => {
+    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.undone, this.broken && (this.confirmed || !this.hasNew)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({saved, named}) => {
         this.busy = false;
         this.saving = false;
         this.saved = saved;
+        this.named = named;
         this.state = 'done';
       },
       error: err => this.fail(err, 'upload.saveFailed')
@@ -254,7 +260,7 @@ export class UploadComponent implements OnInit {
   }
 
   get canSave(): boolean {
-    return !this.busy && this.hasNew && (!this.broken || this.confirmed) && !this.missing;
+    return !this.busy && (this.hasNew ? (!this.broken || this.confirmed) && !this.missing : this.withoutName > 0 && this.sections.every(({choice}) => choice));
   }
 
   /** what the user still has to fill in */
@@ -321,9 +327,10 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.errorMessage = '';
     this.request = this.statements.preview(file, this.choices(), undone).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({sections, rowsMayBeMissing}) => {
+      next: ({sections, rowsMayBeMissing, withoutName}) => {
         this.busy = false;
         this.rowsMayBeMissing = rowsMayBeMissing;
+        this.withoutName = withoutName;
         this.undone = undone;
         this.sections = sections.map(section => this.withChoice(section));
         this.assignCategories();

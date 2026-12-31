@@ -382,6 +382,57 @@ class SortOutApiTest extends StatementApiSupport {
     }
 
     @Test
+    void aPartnerIsShownUnderAShortNameEverywhere(CapturedOutput output) throws Exception {
+        saved(transfer("2026-12-01", "To Olga Zsiráf", "-5000.00"), transfer("2026-12-02", "Payment from Minta Kft.", "300.00"));
+
+        assertEquals(List.of("Minta Kft.", "O*** Zs***"), lines().findValuesAsText("partner"));
+        assertEquals(List.of("Minta Kft.", "O*** Zs***"), get("/api/transactions", token).path("transactions").findValuesAsText("partner"));
+        chosen(category(standard("HOUSING")), lines().get(1));
+        assertEquals("O*** Zs***", remembered().get(0).path("partner").asText());
+        assertEquals(0, jdbc.queryForObject("select count(*) from bank_transaction where lower(partner_name) like '%olga%'", Integer.class));
+        assertFalse(output.getAll().contains("Olga"));
+    }
+
+    @Test
+    void transactionsSavedEarlierGetTheNameWhenTheirPartnerIsUploadedAgain() throws Exception {
+        String first = transfer("2026-11-01", "To Olga Zsiráf", "-1.00");
+        String second = transfer("2026-11-02", "Transfer from Olga Zsiráf", "2.00");
+        String intoPocket = second.replace("Current", "Savings");
+        saved(first, second, intoPocket);
+        chosen(category(standard("HOUSING")), lines().get(0));
+        List<Long> before = categories();
+        jdbc.update("update bank_transaction set partner_name = null");
+
+        assertEquals(2, tree(upload("/api/statements/preview", HEADER + second, null, token)).path("withoutName").asInt());
+        String into = into(onlyAccount(token));
+        JsonNode again = tree(upload("/api/statements?confirmed=true", HEADER + second, into, token));
+
+        assertEquals(0, again.path("saved").asInt());
+        assertEquals(2, again.path("named").asInt());
+        assertEquals(before, categories());
+        // who put money into the pocket stays without a name
+        assertEquals(1, jdbc.queryForObject("select count(*) from bank_transaction where partner_name is null and account_id = ?",
+                Integer.class, onlyAccount(token)));
+        assertEquals(0, tree(upload("/api/statements?confirmed=true", HEADER + second, into, token)).path("named").asInt());
+    }
+
+    @Test
+    void anOtpStatementUploadedAgainForTheNamesNeedsNoBalance() throws Exception {
+        byte[] file = new OtpFile().row("3", "2026-12-05", "ÁTUTALÁS", "MINTA OLGA", "-100.0").bytes();
+        assertEquals(200, upload("/api/statements", file, "[{\"currency\":\"HUF\",\"newName\":\"Salary\",\"balance\":1}]", token).statusCode());
+        assertEquals("M*** O***", lines().get(0).path("partner").asText());
+        jdbc.update("update bank_transaction set partner_name = null");
+
+        assertEquals(1, tree(upload("/api/statements", file, into(onlyAccount(token)), token)).path("named").asInt());
+        assertEquals("M*** O***", lines().get(0).path("partner").asText());
+    }
+
+    private JsonNode tree(HttpResponse<String> response) throws Exception {
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body());
+    }
+
+    @Test
     void theCashFlowSaysHowMuchHasNoCategory() throws Exception {
         saved(card("2026-12-01", "Bean Cafe", "-900.00"), transfer("2026-12-02", "Transfer from Invented Person", "300.00"));
         saveConfirmed(HEADER + "Transfer,Current,2026-12-03 09:00:00,2026-12-03 09:00:05,To Invented Person,-5000.00,25.00,HUF,COMPLETED,4075.00\n",

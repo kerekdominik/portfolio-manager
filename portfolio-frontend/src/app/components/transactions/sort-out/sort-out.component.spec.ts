@@ -15,11 +15,11 @@ describe('SortOutComponent', () => {
   const everyday = {id: 1, name: 'Everyday', currency: 'HUF'};
   const one = (id: number, amount: number) => ({id, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, fee: 0, pocket: null as string | null, amount, currency: 'HUF', accountName: 'Everyday'});
   const cafe = {
-    transactionId: 10, rememberedBy: 'SHOP', shop: 'Bean Cafe', kind: 'CARD', lastDay: '2026-12-02', converted: -1000 as number | null,
+    transactionId: 10, rememberedBy: 'SHOP', shop: 'Bean Cafe', partner: null, kind: 'CARD', lastDay: '2026-12-02', converted: -1000 as number | null,
     totals: [{currency: 'EUR', amount: -2}, {currency: 'HUF', amount: -200}], transactions: [one(10, -900), one(9, -100)]
   };
   const person = {
-    transactionId: 8, rememberedBy: 'PARTNER_SENT', shop: null, kind: 'TRANSFER', lastDay: '2026-12-01', converted: -5000,
+    transactionId: 8, rememberedBy: 'PARTNER_SENT', shop: null, partner: null as string | null, kind: 'TRANSFER', lastDay: '2026-12-01', converted: -5000,
     totals: [{currency: 'HUF', amount: -5000}], transactions: [one(8, -5000)]
   };
   const fees = {...person, transactionId: 7, rememberedBy: 'KIND', kind: 'FEE', converted: null, transactions: [one(7, -5)]};
@@ -83,7 +83,7 @@ describe('SortOutComponent', () => {
     expect(text('.line .who')).toContain('2 transactions · Dec 2, 2026');
     expect(text('.line .totals')).toBe('-€2.00 · -Ft 200.00');
     expect(text('.scope')).toContain('Since Dec 20, 2025');
-    expect(page.querySelector('.partners')).not.toBeNull();
+    expect(page.querySelector('.partners a')!.getAttribute('href')).toBe('/transactions/upload');
     expect(text('.others')).toContain('2 more transactions');
     expect(page.querySelector('.others a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true');
 
@@ -116,6 +116,13 @@ describe('SortOutComponent', () => {
 
     expect(page.querySelectorAll('.latest')).toHaveSize(3);
     expect(text('.latest')).toBe('Dec 2, 2026 · -Ft 5,000.00 · Everyday');
+  });
+
+  it('names the partners, and says how to get the names that are missing', () => {
+    const received = {...person, transactionId: 6, rememberedBy: 'PARTNER_RECEIVED', partner: 'Minta Kft.'};
+    open([{...person, partner: 'O*** Zs***'}, received]);
+    expect(names()).toEqual(['Sent: O*** Zs***', 'Received: Minta Kft.']);
+    expect(page.querySelector('.partners')).toBeNull();
   });
 
   it('saves a choice at once and can undo it', () => {

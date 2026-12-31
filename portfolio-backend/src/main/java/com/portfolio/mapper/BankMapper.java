@@ -36,6 +36,7 @@ public interface BankMapper {
     @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")
     @Mapping(target = "currency", source = "transaction.account.currency")
     @Mapping(target = "accountName", source = "transaction.account.name")
+    @Mapping(target = "partner", source = "transaction.partnerName")
     @Mapping(target = "pocket", source = "transaction.pocket.name")
     @Mapping(target = "categoryId", source = "category.id")
     @Mapping(target = "investedIn", source = "category.investedIn")

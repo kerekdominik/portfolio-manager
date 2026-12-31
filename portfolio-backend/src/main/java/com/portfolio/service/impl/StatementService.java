@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
+import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.StatementPreviewDto.PartDto;
 import com.portfolio.dto.statement.StatementPreviewDto.RowDto;
@@ -44,7 +45,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -55,8 +55,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class StatementService {
 
-    /** What Revolut writes in front of the name, so that money sent to and received from a partner get the same hash. */
-    private static final Pattern DIRECTION = Pattern.compile("^(?:(?:payment|transfer) )?(?:to|from) ", Pattern.CASE_INSENSITIVE);
     private static final int LONGEST_NAME = 100;
     private static final int LONGEST_SHOP = 255;
 
@@ -81,6 +79,10 @@ public class StatementService {
      * @param move        money moved to, from or between pockets
      */
     private record MarkedRow(int number, StatementRow row, String fingerprint, String shop, String partnerHash, boolean move) {
+
+        String partnerName() {
+            return move || row.inPockets() ? null : row.partnerName();
+        }
 
         /** @return null if it has no category, or if nothing tells which others are the same */
         CategoryKey categoryKey() {
@@ -128,6 +130,13 @@ public class StatementService {
         boolean hasBalances() {
             return balanceDay == null;
         }
+
+        /** The names by the hash of the partner. Who put money into a pocket is left out. */
+        Map<String, String> partnerNames() {
+            return sections.values().stream().flatMap(List::stream)
+                    .filter(row -> row.partnerHash() != null && row.partnerName() != null)
+                    .collect(Collectors.toMap(MarkedRow::partnerHash, MarkedRow::partnerName, (first, other) -> first));
+        }
     }
 
     /** The rows of one currency with the account they are compared with, empty if it is new or not known. */
@@ -164,7 +173,8 @@ public class StatementService {
         });
         Known known = new Known(categoryRules.rules(user), new HashMap<>(), statement.bank(),
                 ownTransfers.standard(StandardCategory.OWN_TRANSFER), pairs(user, statement, sections, undonePairs));
-        return new StatementPreviewDto(statement.rowsMayBeMissing(),
+        Set<String> partners = statement.partnerNames().keySet();
+        return new StatementPreviewDto(statement.rowsMayBeMissing(), partners.isEmpty() ? 0 : transactions.countWithoutName(user, partners),
                 sections.stream().map(section -> toDto(statement, section, known)).toList());
     }
 
@@ -254,10 +264,10 @@ public class StatementService {
      * @param chosenCategories for rows of the file
      * @param undonePairs the pairs of the preview the user does not want
      * @param confirmed the user wants to save it although its balances do not add up
-     * @return how many transactions were added
+     * @return how many transactions were added, and how many saved earlier got the name of their partner
      */
     @Transactional
-    public int save(User user, byte[] file, List<AccountChoiceDto> choices, List<RowCategoryDto> chosenCategories,
+    public SavedStatementDto save(User user, byte[] file, List<AccountChoiceDto> choices, List<RowCategoryDto> chosenCategories,
                     List<UndonePairDto> undonePairs, boolean confirmed) {
         // two uploads at once would not see each other's rows
         users.lock(user.getId());
@@ -281,7 +291,7 @@ public class StatementService {
             AccountChoiceDto choice = chosen.get(section.getKey());
             Optional<BankAccount> chosenAccount = chosenAccount(statement, choice, user);
             refuseIfSavedElsewhere(section.getValue(), choice.accountId(), section.getKey(), user);
-            if (!statement.hasBalances()) {
+            if (!statement.hasBalances() && hasNew(section.getValue(), chosenAccount)) {
                 ConfirmedBalanceService.validate(choice.balance());
             }
             BankAccount account = chosenAccount.orElseGet(() -> create(statement, choice, user));
@@ -300,7 +310,14 @@ public class StatementService {
         if (added > 0) {
             events.publishEvent(StatementEvent.SAVED);
         }
-        return added;
+        // at the end, because this changes the database only and not what is loaded
+        int named = statement.partnerNames().entrySet().stream()
+                .mapToInt(partner -> transactions.giveName(user, Set.of(partner.getKey()), partner.getValue())).sum();
+        return new SavedStatementDto(added, named);
+    }
+
+    private boolean hasNew(List<MarkedRow> rows, Optional<BankAccount> account) {
+        return !unsaved(rows, account.map(transactions::findFingerprints).orElse(Set.of())).isEmpty();
     }
 
     private void keepApart(User user, List<UndonePairDto> undonePairs, Map<Integer, BankTransaction> savedRows) {
@@ -518,7 +535,7 @@ public class StatementService {
     private String partnerHash(StatementRow row, User user) {
         String description = PocketService.clean(row.description());
         return row.kind() != TransactionKind.TRANSFER || description.isEmpty() ? null
-                : hasher.hash("partner", String.valueOf(user.getId()), DIRECTION.matcher(description).replaceFirst("").toLowerCase());
+                : hasher.hash("partner", String.valueOf(user.getId()), PartnerName.withoutDirection(description).toLowerCase());
     }
 
     private BankTransaction toTransaction(MarkedRow marked, StatementImport statementImport, CategoryChoice choice) {
@@ -532,6 +549,7 @@ public class StatementService {
         transaction.setBalanceAfter(row.balance());
         transaction.setShop(marked.shop());
         transaction.setPartnerHash(marked.partnerHash());
+        transaction.setPartnerName(marked.partnerName());
         transaction.setCategory(choice.category());
         transaction.setInvestedIn(choice.investedIn());
         String description = PocketService.clean(row.description());

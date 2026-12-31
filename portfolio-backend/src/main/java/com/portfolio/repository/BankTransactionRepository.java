@@ -87,6 +87,18 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t from BankTransaction t where t.account.user = :user and t.partnerHash = :partnerHash")
     List<BankTransaction> findByPartner(User user, String partnerHash);
 
+    /** Who put money into a pocket is not saved. */
+    String LACKS_NAME = " t.partnerHash in :partnerHashes and t.partnerName is null and t.inPockets = false ";
+
+    @Query("select count(t) from BankTransaction t where t.account.user = :user and " + LACKS_NAME)
+    int countWithoutName(User user, Set<String> partnerHashes);
+
+    /** @return how many were changed */
+    @Modifying
+    @Query("update BankTransaction t set t.partnerName = :name where t.account in (select a from BankAccount a where a.user = :user) and "
+            + LACKS_NAME)
+    int giveName(User user, Set<String> partnerHashes, String name);
+
     @Query("select t from BankTransaction t where t.account.user = :user and t.kind = :kind")
     List<BankTransaction> findByKind(User user, TransactionKind kind);
 

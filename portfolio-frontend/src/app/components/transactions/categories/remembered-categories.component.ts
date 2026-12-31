@@ -62,7 +62,7 @@ export class RememberedCategoriesComponent implements OnInit {
     return category ? choiceName(category, investedIn) : t('sortOut.decideEachTime');
   }
 
-  /** The last transaction tells partners apart, whose names are not saved. */
+  /** The last transaction tells partners apart that have no name or the same one. */
   details({transactions, lastDay, lastAmount, lastCurrency}: Remembered): string {
     const count = t(transactions === 1 ? 'accounts.addedOne' : 'accounts.addedMany', {count: transactions});
     return lastDay && lastAmount !== null && lastCurrency

@@ -33,6 +33,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -113,7 +114,8 @@ public class SortOutService {
         BigDecimal total = converted.stream().allMatch(Optional::isPresent)
                 ? converted.stream().flatMap(Optional::stream).reduce(BigDecimal.ZERO, BigDecimal::add).setScale(CENTS, RoundingMode.HALF_UP)
                 : null;
-        return new LineDto(newest.getId(), key.by(), key.by() == RememberedBy.SHOP ? newest.getShop() : null, newest.getKind(), day(newest),
+        return new LineDto(newest.getId(), key.by(), key.by() == RememberedBy.SHOP ? newest.getShop() : null,
+                same.stream().map(BankTransaction::getPartnerName).filter(Objects::nonNull).findFirst().orElse(null), newest.getKind(), day(newest),
                 totals.entrySet().stream().map(one -> new TotalDto(one.getKey(), one.getValue())).toList(), total,
                 same.stream().map(mapper::toLineTransaction).toList());
     }

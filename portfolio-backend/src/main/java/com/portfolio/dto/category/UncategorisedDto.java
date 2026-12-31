@@ -19,12 +19,14 @@ public record UncategorisedDto(List<LineDto> lines, int others) {
     /**
      * @param transactionId the newest of its transactions, which stands for the line in a choice
      * @param shop          null for anything but a shop
+     * @param partner       the short name, or the full one of a company. Null if it is not known
      * @param kind          of the newest transaction
      * @param lastDay       the day of the newest transaction
      * @param converted     the total in the main currency, null if an exchange rate is missing
      * @param transactions  the newest first
      */
-    public record LineDto(Long transactionId, RememberedBy rememberedBy, String shop, TransactionKind kind, LocalDate lastDay,
+    public record LineDto(Long transactionId, RememberedBy rememberedBy, String shop, String partner, TransactionKind kind,
+                          LocalDate lastDay,
                           List<TotalDto> totals, BigDecimal converted, List<LineTransactionDto> transactions) {
     }
 

@@ -13,8 +13,9 @@ import java.util.List;
  * What is in a statement. It holds names and messages that are only shown, never saved.
  *
  * @param rowsMayBeMissing the file was filtered by more than its dates
+ * @param withoutName      how many transactions saved earlier would get the name of their partner
  */
-public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sections) {
+public record StatementPreviewDto(boolean rowsMayBeMissing, int withoutName, List<SectionDto> sections) {
 
     public enum RowStatus {
         NEW,

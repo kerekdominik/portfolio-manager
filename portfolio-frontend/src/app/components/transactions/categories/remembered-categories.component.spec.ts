@@ -15,7 +15,7 @@ describe('RememberedCategoriesComponent', () => {
     {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0}
   ];
   const cafe = {
-    id: 1, rememberedBy: 'SHOP', shop: 'Bean Cafe', kind: null, categoryId: 21, investedIn: null, decideEachTime: false,
+    id: 1, rememberedBy: 'SHOP', shop: 'Bean Cafe', partner: null, kind: null, categoryId: 21, investedIn: null, decideEachTime: false,
     transactions: 2, lastDay: '2026-12-02', lastAmount: -900, lastCurrency: 'HUF'
   };
   const broker = {...cafe, id: 2, rememberedBy: 'PARTNER_SENT', shop: null, categoryId: 23, investedIn: 'IBKR', transactions: 1};
