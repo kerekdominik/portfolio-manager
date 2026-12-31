@@ -38,12 +38,15 @@ record DataCoverage(List<Span> spans) {
 
     /** Whether there is a statement both before the end and after the start. */
     boolean touches(LocalDate from, LocalDate to) {
-        return !spans.isEmpty() && !from().isAfter(to) && !until().isBefore(from);
+        LocalDate first = from();
+        LocalDate last = until();
+        return first != null && last != null && !first.isAfter(to) && !last.isBefore(from);
     }
 
     /** Whether the data has the whole month. It can start a few days late, because a statement starts with a transaction. */
     boolean covers(YearMonth month, LocalDate today) {
-        return !spans.isEmpty() && !from().isAfter(month.atDay(1).plusDays(IGNORED_IN_MONTH))
+        LocalDate first = from();
+        return first != null && !first.isAfter(month.atDay(1).plusDays(IGNORED_IN_MONTH))
                 && incompleteMonths(month.atDay(1), month.atEndOfMonth(), today).isEmpty();
     }
 
