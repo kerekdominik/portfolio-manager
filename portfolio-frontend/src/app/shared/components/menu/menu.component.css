@@ -80,7 +80,7 @@
 
   .bottom-nav a {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto; /* the longest Hungarian names only fit at 360 px by their own width */
     align-items: center;
     justify-content: center;
     height: 56px;
