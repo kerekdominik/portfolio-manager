@@ -2,7 +2,6 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.GroupRequestDto;
 import com.portfolio.dto.GroupResponseDto;
-import com.portfolio.entity.Group;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.GroupService;
 import org.junit.jupiter.api.Test;
