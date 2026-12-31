@@ -13,8 +13,11 @@ describe('TransactionsComponent', () => {
   const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: 1, inPockets: null, pockets: []};
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
-  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null};
-  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
+  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
+    pair: null as object | null, missingSide: null as string | null};
+  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
+    pair: null as object | null, missingSide: null as string | null};
 
   const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
   const added = {...withdrawal, id: 13, move: null, inPockets: true, pocket: 'Holiday', madeByOther: true};
@@ -34,7 +37,7 @@ describe('TransactionsComponent', () => {
 
   function respond(transactions: object[], more = false) {
     http.expectOne('/api/bank-accounts').flush([everyday, ours]);
-    http.expectOne('/api/categories').flush([groceries, pets]);
+    http.expectOne('/api/categories').flush([groceries, pets, investing]);
     http.expectOne('/api/transactions?page=0').flush({transactions, more});
     fixture.detectChanges();
   }
@@ -205,7 +208,7 @@ describe('TransactionsComponent', () => {
     click('.all-same');
     click('.category-form .primary');
     const request = http.expectOne('/api/transactions/10/category');
-    expect(request.request.body).toEqual({categoryId: 22, all: true});
+    expect(request.request.body).toEqual({categoryId: 22, all: true, investedIn: null});
     request.flush({changed: [10, 14]});
     fixture.detectChanges();
 
@@ -242,5 +245,57 @@ describe('TransactionsComponent', () => {
     http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false});
     fixture.detectChanges();
     expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
+  });
+
+  it('shows both sides of transfers between own accounts, and lets the user undo one', () => {
+    const pair = (type: string, accountName: string) => ({type, accountName, day: '2026-12-05', transactionId: 99, row: null});
+    respond([
+      {...rent, id: 20, pair: pair('OWN_TRANSFER', 'Salary')},
+      {...rent, id: 21, amount: 500, pair: pair('JOINT_ACCOUNT', 'Ours')},
+      {...rent, id: 22, amount: 500, pair: pair('CONTRIBUTION', 'Everyday')},
+      {...rent, id: 23, missingSide: 'OUTSIDE'},
+      {...rent, id: 24, missingSide: 'NOT_UPLOADED'},
+      {...rent, id: 25, categoryId: 23}
+    ]);
+    expect(rows()[0]).toContain('Own transfer to Salary');
+    expect(rows()[0]).not.toContain('No category');
+    expect(rows()[1]).toContain('Back from the joint account Ours');
+    expect(rows()[2]).toContain('Paid in by you from Everyday');
+    expect(rows()[3]).toContain('Moved out of tracking');
+    expect(rows()[4]).toContain('not uploaded yet');
+    expect(rows()[5]).toContain('Investing · Where did it go?');
+    expect(page.querySelectorAll('.undo-pair')).toHaveSize(3);
+
+    click('.undo-pair');
+    const request = http.expectOne('/api/transactions/20/pair');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
+    http.expectOne('/api/transactions?page=0').flush({transactions: [rent], more: false});
+    fixture.detectChanges();
+    expect(rows()[0]).toContain('No category');
+  });
+
+  it('says when a transfer could not be undone', () => {
+    respond([{...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}]);
+    click('.undo-pair');
+    http.expectOne(request => request.url.endsWith('/pair')).flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+    expect(page.querySelector('[role=alert]')!.textContent).toContain('could not be saved');
+  });
+
+  it('asks where an investment went', () => {
+    respond([coffee]);
+    correctFirst('23');
+    expect(page.querySelector<HTMLButtonElement>('.category-form .primary')!.disabled).toBeTrue();
+    const place = page.querySelector<HTMLSelectElement>('.category-form .invested-in')!;
+    place.value = 'MANUAL';
+    place.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    click('.category-form .primary');
+    const request = http.expectOne('/api/transactions/10/category');
+    expect(request.request.body).toEqual({categoryId: 23, all: false, investedIn: 'MANUAL'});
+    request.flush({changed: [10]});
+    fixture.detectChanges();
+    expect(rows()[0]).toContain('Investing · Manual');
   });
 });

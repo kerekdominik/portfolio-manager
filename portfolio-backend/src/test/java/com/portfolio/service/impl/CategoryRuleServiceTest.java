@@ -12,6 +12,7 @@ import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.CategoryRuleRepository;
+import com.portfolio.repository.TransferPairRepository;
 import com.portfolio.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +47,8 @@ class CategoryRuleServiceTest {
     private CategoryRuleRepository rules;
     @Mock
     private BankTransactionRepository transactions;
+    @Mock
+    private TransferPairRepository pairs;
     @InjectMocks
     private CategoryRuleService service;
 
@@ -75,7 +78,7 @@ class CategoryRuleServiceTest {
         when(transactions.findByPartner(user, "hash")).thenReturn(List.of(rent, before, move));
         when(transactions.findMoves(List.of(rent, before, move))).thenReturn(Set.of(9L));
 
-        assertEquals(List.of(7L, 8L), service.correct(user, 7, 3, true));
+        assertEquals(List.of(7L, 8L), service.correct(user, 7, 3, true, null));
 
         assertSame(housing, rule.getCategory());
         assertSame(housing, before.getCategory());
@@ -89,7 +92,7 @@ class CategoryRuleServiceTest {
         when(categories.available(user, 3)).thenReturn(housing);
         when(transactions.findMoves(List.of(unknown))).thenReturn(Set.of());
 
-        assertEquals(List.of(7L), service.correct(user, 7, 3, true));
+        assertEquals(List.of(7L), service.correct(user, 7, 3, true, null));
 
         assertSame(housing, unknown.getCategory());
         verify(rules, never()).save(any());
@@ -101,6 +104,6 @@ class CategoryRuleServiceTest {
         when(transactions.findByIdAndUser(7L, user)).thenReturn(Optional.of(move));
         when(transactions.findMoves(List.of(move))).thenReturn(Set.of(7L));
 
-        assertThrows(InvalidStatementException.class, () -> service.correct(user, 7, 3, false));
+        assertThrows(InvalidStatementException.class, () -> service.correct(user, 7, 3, false, null));
     }
 }

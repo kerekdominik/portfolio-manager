@@ -7,10 +7,10 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, Subscription } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { Key, t } from '../../../core/i18n/i18n';
-import { AccountChoice, BankAccount, RowCategory, StatementPart, StatementRow, StatementSection, StatementService } from '../../services/statement.service';
-import { Category, CategoryService } from '../../services/category.service';
+import { AccountChoice, BankAccount, RowCategory, StatementPart, StatementRow, StatementSection, StatementService, TransferPair, UndonePair } from '../../services/statement.service';
+import { Category, CategoryService, InvestmentAccount } from '../../services/category.service';
 import { reason } from '../../services/reason';
-import { SAME_LABELS } from '../categories/category-name';
+import { pairLabel, SAME_LABELS } from '../categories/category-name';
 import { CategorySelectComponent } from '../categories/category-select.component';
 
 /** The server takes a little more, but the form around the file counts as well. */
@@ -31,6 +31,7 @@ interface Section extends StatementSection {
 }
 
 type CategoryChoice = Omit<RowCategory, 'row'>;
+type CategoryAndPlace = Omit<CategoryChoice, 'all'>;
 
 @Component({
   selector: 'app-upload',
@@ -65,7 +66,10 @@ export class UploadComponent implements OnInit {
   /** the row whose choice counts for all of the same, by their number */
   private readonly lastForAll = new Map<number, number>();
   /** the category each row gets, by its number */
-  private categoryByRow = new Map<number, number>();
+  private choiceByRow = new Map<number, CategoryAndPlace>();
+  /** the pairs the user does not want */
+  private undone: UndonePair[] = [];
+  readonly pairLabel = pairLabel;
 
   private accounts: BankAccount[] = [];
   private file?: File;
@@ -103,6 +107,7 @@ export class UploadComponent implements OnInit {
     this.sections = [];
     this.shownInFull.clear();
     this.chosen.clear();
+    this.undone = [];
     this.confirmed = false;
     this.rowsMayBeMissing = false;
     this.errorMessage = '';
@@ -128,7 +133,7 @@ export class UploadComponent implements OnInit {
     this.busy = true;
     this.saving = true;
     this.errorMessage = '';
-    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.save(this.file, this.choices(), this.chosenCategories(), this.undone, this.broken && this.confirmed).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: saved => {
         this.busy = false;
         this.saving = false;
@@ -140,7 +145,27 @@ export class UploadComponent implements OnInit {
   }
 
   categoryOf(row: StatementRow): number | null {
-    return this.categoryByRow.get(row.number) ?? null;
+    return this.choiceByRow.get(row.number)?.categoryId ?? null;
+  }
+
+  investedIn(row: StatementRow): InvestmentAccount | null {
+    return this.choiceByRow.get(row.number)?.investedIn ?? null;
+  }
+
+  /** What the row is paired with depends on whether the account is joint. */
+  setJoint(section: Section, joint: boolean): void {
+    section.joint = joint;
+    if (this.file) {
+      this.compare(this.file);
+    }
+  }
+
+  /** The rows are compared again, because each side can have another one. */
+  undoPair(row: StatementRow, {transactionId, row: otherRow}: TransferPair): void {
+    if (this.file) {
+      const pair = transactionId === null ? {row: row.number, otherRow: otherRow!} : {row: row.number, transactionId};
+      this.compare(this.file, [...this.undone, pair]);
+    }
   }
 
   /** @returns whether the choice for the row counts for all of the same shop, partner or kind, null if it has no choice that counts */
@@ -153,7 +178,8 @@ export class UploadComponent implements OnInit {
    * and neither is a change of a category that is known already.
    */
   categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
-      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null)): void {
+      ?? (row.same !== null && row.rememberedBy !== 'PARTNER' && this.categoryOf(row) === null),
+             investedIn: InvestmentAccount | null = null): void {
     if (all) {
       // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back
       this.allRows().filter(({number, same}) => same === row.same && !this.chosen.get(number)?.all)
@@ -161,7 +187,7 @@ export class UploadComponent implements OnInit {
     }
     // to the end, because the last one counts
     this.chosen.delete(row.number);
-    this.chosen.set(row.number, {categoryId, all});
+    this.chosen.set(row.number, {categoryId, all, investedIn});
     this.assignCategories();
   }
 
@@ -237,6 +263,10 @@ export class UploadComponent implements OnInit {
     if (this.sections.some(section => section.choice === 'new' && !section.newName.trim())) {
       return 'upload.missingName';
     }
+    const investing = new Set(this.categories.filter(({type}) => type === 'INVESTING').map(({id}) => id));
+    if ([...this.choiceByRow.values()].some(({categoryId, investedIn}) => investing.has(categoryId) && !investedIn)) {
+      return 'upload.missingInvestment';
+    }
     return this.sections.some(section => section.balanceDay && !isAmount(section.balance)) ? 'upload.missingBalance' : null;
   }
 
@@ -254,12 +284,14 @@ export class UploadComponent implements OnInit {
         this.lastForAll.set(same, number);
       }
     });
-    this.categoryByRow = new Map();
+    this.choiceByRow = new Map();
     for (const row of rows) {
       const last = row.same === null ? undefined : this.lastForAll.get(row.same);
-      const category = (this.effectiveChoice(row) ?? (last === undefined ? undefined : this.chosen.get(last)))?.categoryId ?? row.categoryId;
-      if (category !== null) {
-        this.categoryByRow.set(row.number, category);
+      const choice = this.effectiveChoice(row) ?? (last === undefined ? undefined : this.chosen.get(last));
+      if (choice) {
+        this.choiceByRow.set(row.number, choice);
+      } else if (row.categoryId !== null) {
+        this.choiceByRow.set(row.number, {categoryId: row.categoryId, investedIn: row.investedIn});
       }
     }
   }
@@ -282,14 +314,15 @@ export class UploadComponent implements OnInit {
     return this.sections.flatMap(section => section.parts);
   }
 
-  private compare(file: File): void {
+  private compare(file: File, undone = this.undone): void {
     this.request?.unsubscribe();
     this.busy = true;
     this.errorMessage = '';
-    this.request = this.statements.preview(file, this.choices()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.preview(file, this.choices(), undone).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({sections, rowsMayBeMissing}) => {
         this.busy = false;
         this.rowsMayBeMissing = rowsMayBeMissing;
+        this.undone = undone;
         this.sections = sections.map(section => this.withChoice(section));
         this.assignCategories();
       },

@@ -87,6 +87,9 @@ _Avoid_: Rule (in the app)
 **Own transfer**:
 Money moved between accounts of the same user, joint accounts excluded. It is neither income nor spending.
 
+**Pair**:
+The two transactions of money moved between two bank accounts of the user, one on each side. The user can undo it.
+
 **Invested**:
 Money moved from bank accounts to investment accounts, less what was taken back. Part of what was saved.
 

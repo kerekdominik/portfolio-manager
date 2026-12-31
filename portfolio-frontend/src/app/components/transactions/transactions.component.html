@@ -47,9 +47,14 @@
             <span class="who">
               <b>{{ label(transaction) }}</b>
               <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
-              @if (!transaction.move) {
+              @if (transaction.pair) {
+                <small class="pair">{{ pairLabel(transaction.pair, transaction.amount) }}</small>
+              } @else if (!transaction.move) {
                 @let category = categoryOf(transaction);
-                <small class="category" [class.needs-category]="!category">{{ category ?? ('transactions.noCategory' | t) }}</small>
+                <small class="category" [class.needs-category]="!category || lacksPlace(transaction)">{{ category ?? ('transactions.noCategory' | t) }}</small>
+                @if (missingSide(transaction); as text) {
+                  <small class="outside">{{ text | t }}</small>
+                }
               }
               @if (transaction.inPockets || transaction.move) {
                 <small class="pocket">
@@ -66,14 +71,20 @@
                 <small>{{ 'transactions.fee' | t:{amount: (transaction.fee | amount:transaction.currency)} }}</small>
               }
             </span>
-            @if (!transaction.move && categorised !== transaction.id) {
+            @if (transaction.pair) {
+              <button type="button" class="undo-pair" [disabled]="correcting" (click)="undoPair(transaction)"
+                      [attr.aria-label]="'transfers.undoOf' | t:{day: (transaction.day | day)}">{{ 'transfers.undo' | t }}</button>
+              @if (undoing === transaction.id && correctionError) {
+                <p class="correction failure" role="alert">{{ correctionError }}</p>
+              }
+            } @else if (!transaction.move && categorised !== transaction.id) {
               <button type="button" class="edit-category" [disabled]="correcting" (click)="editCategory(transaction)"
                       [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
             }
             @if (categorised === transaction.id) {
-              <form class="correction category-form" (submit)="$event.preventDefault(); category !== null && correctCategory(transaction, category)">
+              <form class="correction category-form" (submit)="$event.preventDefault(); category !== null && complete && correctCategory(transaction, category)">
                 <app-category-select [categories]="categories" [value]="category" [disabled]="correcting"
-                                     [label]="'transactions.category' | t" (chosen)="category = $event"></app-category-select>
+                                     [label]="'transactions.category' | t" (chosen)="category = $event" [investedIn]="investedIn" (invested)="investedIn = $event"></app-category-select>
                 @if (transaction.rememberedBy) {
                   <label class="check">
                     <input #same class="all-same" type="checkbox" [checked]="all" [disabled]="correcting" (change)="all = same.checked">
@@ -84,7 +95,7 @@
                   <p class="failure" role="alert">{{ correctionError }}</p>
                 }
                 <span class="links">
-                  <button type="submit" class="primary" [disabled]="correcting || category === null">{{ 'common.save' | t }}</button>
+                  <button type="submit" class="primary" [disabled]="correcting || !complete">{{ 'common.save' | t }}</button>
                   <button type="button" [disabled]="correcting" (click)="categorised = null">{{ 'common.cancel' | t }}</button>
                 </span>
               </form>

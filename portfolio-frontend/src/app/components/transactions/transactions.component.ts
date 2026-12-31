@@ -7,9 +7,9 @@ import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
-import { Category, CategoryService } from '../services/category.service';
+import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
-import { categoryName, SAME_LABELS } from './categories/category-name';
+import { categoryName, INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-name';
 import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
@@ -46,7 +46,11 @@ export class TransactionsComponent implements OnInit {
   categorised: number | null = null;
   category: number | null = null;
   all = false;
+  investedIn: InvestmentAccount | null = null;
   readonly sameLabels = SAME_LABELS;
+  readonly pairLabel = pairLabel;
+  /** the id of the transaction whose pair is being undone, or could not be */
+  undoing: number | null = null;
 
   private page = 0;
   private request?: Subscription;
@@ -115,31 +119,84 @@ export class TransactionsComponent implements OnInit {
 
   categoryOf(transaction: Transaction): string | null {
     const category = this.categories.find(({id}) => id === transaction.categoryId);
-    return category ? categoryName(category) : null;
+    if (!category) {
+      return null;
+    }
+    if (this.lacksPlace(transaction)) {
+      return `${categoryName(category)} · ${t('categories.investedIn')}`;
+    }
+    return transaction.investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[transaction.investedIn])}` : categoryName(category);
+  }
+
+  /** An investment that was not asked where it went, for example one moved there from a deleted category. */
+  lacksPlace({categoryId, investedIn}: Transaction): boolean {
+    return categoryId !== null && !investedIn && this.isInvesting(categoryId);
+  }
+
+  missingSide({missingSide, amount}: Transaction): Key | null {
+    if (missingSide === 'OUTSIDE') {
+      return amount < 0 ? 'transfers.movedOut' : 'transfers.movedIn';
+    }
+    return missingSide ? 'transfers.notUploaded' : null;
   }
 
   editCategory(transaction: Transaction): void {
     this.edited = null;
     this.categorised = transaction.id;
     this.category = transaction.categoryId;
+    this.investedIn = transaction.investedIn;
     this.all = false;
     this.correctionError = '';
+  }
+
+  /** An investment is only complete with the account it went to. */
+  get complete(): boolean {
+    return this.category !== null && (this.investedIn !== null || !this.isInvesting(this.category));
+  }
+
+  /** The two sides can be on different pages and can have found others, so the list is loaded again. */
+  undoPair(transaction: Transaction): void {
+    this.edited = null;
+    this.categorised = null;
+    this.correcting = true;
+    this.correctionError = '';
+    this.undoing = transaction.id;
+    this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.correcting = false;
+        this.undoing = null;
+        this.reload();
+      },
+      error: err => {
+        this.correcting = false;
+        this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
+  }
+
+  private isTransfer(categoryId: number): boolean {
+    return this.categories.some(({id, type}) => id === categoryId && type === 'TRANSFER');
+  }
+
+  private isInvesting(categoryId: number): boolean {
+    return this.categories.some(({id, type}) => id === categoryId && type === 'INVESTING');
   }
 
   correctCategory(transaction: Transaction, categoryId: number): void {
     this.correcting = true;
     this.correctionError = '';
-    this.categoryService.correct(transaction.id, categoryId, this.all).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const investedIn = this.isInvesting(categoryId) ? this.investedIn : null;
+    this.categoryService.correct(transaction.id, categoryId, this.all, investedIn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: changed => {
         this.correcting = false;
         this.categorised = null;
-        if (this.withoutCategory) {
-          // the pages have moved, because the corrected ones are no longer on them
+        if (this.withoutCategory || this.isTransfer(categoryId)) {
+          // the pages have moved without the corrected ones, or the server knows about the other side
           this.reload();
           return;
         }
         const ids = new Set(changed);
-        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId} : listed);
+        this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId, investedIn, missingSide: null} : listed);
       },
       error: err => {
         this.correcting = false;
@@ -208,6 +265,7 @@ export class TransactionsComponent implements OnInit {
     this.state = 'loading';
     this.edited = null;
     this.categorised = null;
+    this.undoing = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }

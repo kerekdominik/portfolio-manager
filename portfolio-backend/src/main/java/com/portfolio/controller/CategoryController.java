@@ -67,6 +67,7 @@ public class CategoryController {
             description = "With all, also the others of the same shop, partner or kind, past and future.")
     public CorrectedDto correct(@PathVariable long id, @Valid @RequestBody CategoryCorrectionDto correction,
                                 @AuthenticationPrincipal User user) {
-        return new CorrectedDto(rules.correct(user, id, correction.categoryId(), Boolean.TRUE.equals(correction.all())));
+        return new CorrectedDto(rules.correct(user, id, correction.categoryId(), Boolean.TRUE.equals(correction.all()),
+                correction.investedIn()));
     }
 }

@@ -1,5 +1,6 @@
 package com.portfolio.entity;
 
+import com.portfolio.entity.enums.InvestmentAccount;
 import com.portfolio.entity.enums.RememberedBy;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -33,6 +34,11 @@ public class CategoryRule {
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private Category category;
+
+    /** For an investing category. Null if the user was not asked yet. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private InvestmentAccount investedIn;
 
     public CategoryRule(User user, RememberedBy rememberedBy, String rememberedValue, Category category) {
         this.user = user;

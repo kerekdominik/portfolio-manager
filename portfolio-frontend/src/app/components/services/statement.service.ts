@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
+import { InvestmentAccount } from './category.service';
 import { environment } from '../../../environments/environment';
 
 export type Bank = 'REVOLUT' | 'OTP';
@@ -52,6 +53,30 @@ export interface Transaction {
   categoryId: number | null;
   /** what others can get the same category by, null if nothing */
   rememberedBy: RememberedBy | null;
+  /** for an investing category, null if the user was not asked yet */
+  investedIn: InvestmentAccount | null;
+  pair: TransferPair | null;
+  /** why an own transfer has no pair, null for anything else */
+  missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
+}
+
+/** The other side of money moved between two accounts of the user. */
+export interface TransferPair {
+  /** what it is for the account it is shown on: a contribution is seen from the joint account */
+  type: 'OWN_TRANSFER' | 'JOINT_ACCOUNT' | 'CONTRIBUTION';
+  accountName: string;
+  day: string;
+  /** null if the other side is in the same file */
+  transactionId: number | null;
+  /** its number in the same file, null if it is saved */
+  row: number | null;
+}
+
+/** A pair of the preview that the user does not want, by the number of its row and its other side. */
+export interface UndonePair {
+  row: number;
+  transactionId?: number;
+  otherRow?: number;
 }
 
 export type RememberedBy = 'SHOP' | 'PARTNER' | 'KIND';
@@ -76,6 +101,9 @@ export interface StatementRow {
   rememberedBy: RememberedBy | null;
   /** rows with the same number are of the same shop, partner or kind, null if that is not known */
   same: number | null;
+  /** remembered with an investing category */
+  investedIn: InvestmentAccount | null;
+  pair: TransferPair | null;
 }
 
 /** The rows of one account, which has one currency. */
@@ -136,6 +164,8 @@ export interface RowCategory {
   categoryId: number;
   /** also for all others of the same shop, partner or kind, past and future */
   all: boolean;
+  /** for an investing category only */
+  investedIn: InvestmentAccount | null;
 }
 
 @Injectable({
@@ -166,16 +196,16 @@ export class StatementService {
   }
 
   /** Saves nothing. */
-  preview(file: File, choices: AccountChoice[]): Observable<StatementPreview> {
-    return this.http.post<StatementPreview>(`${this.url}/statements/preview`, form(file, choices));
+  preview(file: File, choices: AccountChoice[], undonePairs: UndonePair[]): Observable<StatementPreview> {
+    return this.http.post<StatementPreview>(`${this.url}/statements/preview`, form(file, choices, undonePairs));
   }
 
   /**
    * @param confirmed save it although its balances do not add up
    * @returns how many transactions were added
    */
-  save(file: File, choices: AccountChoice[], categories: RowCategory[], confirmed: boolean): Observable<number> {
-    const data = form(file, choices);
+  save(file: File, choices: AccountChoice[], categories: RowCategory[], undonePairs: UndonePair[], confirmed: boolean): Observable<number> {
+    const data = form(file, choices, undonePairs);
     data.append('categories', json(categories));
     const params = confirmed ? {confirmed} : undefined;
     return this.http.post<{ saved: number }>(`${this.url}/statements`, data, {params}).pipe(
@@ -201,16 +231,22 @@ export class StatementService {
     return this.http.put<void>(`${this.url}/transactions/${transactionId}/pocket`, {name, madeByOther});
   }
 
+  /** The two sides are not paired again. */
+  undoPair(transactionId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/transactions/${transactionId}/pair`);
+  }
+
   /** Deletes its transactions as well. */
   deleteAccount(accountId: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/bank-accounts/${accountId}`);
   }
 }
 
-function form(file: File, choices: AccountChoice[]): FormData {
+function form(file: File, choices: AccountChoice[], undonePairs: UndonePair[]): FormData {
   const data = new FormData();
   data.append('file', file);
   data.append('choices', json(choices));
+  data.append('undonePairs', json(undonePairs));
   return data;
 }
 

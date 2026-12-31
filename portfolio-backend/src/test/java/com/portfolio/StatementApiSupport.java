@@ -98,14 +98,16 @@ abstract class StatementApiSupport {
     }
 
     protected HttpResponse<String> upload(String path, byte[] file, String choices, String token) throws Exception {
-        return upload(path, file, choices, null, token);
+        return upload(path, file, choices, null, null, token);
     }
 
     protected HttpResponse<String> upload(String path, String file, String choices, String categories, String token) throws Exception {
-        return upload(path, file.getBytes(StandardCharsets.UTF_8), choices, categories, token);
+        return upload(path, file.getBytes(StandardCharsets.UTF_8), choices, categories, null, token);
     }
 
-    private HttpResponse<String> upload(String path, byte[] file, String choices, String categories, String token) throws Exception {
+    /** @param undone the pairs the user does not want */
+    protected HttpResponse<String> upload(String path, byte[] file, String choices, String categories, String undone, String token)
+            throws Exception {
         String start = """
                 --limit\r
                 Content-Disposition: form-data; name="file"; filename="statement"\r
@@ -118,6 +120,9 @@ abstract class StatementApiSupport {
         }
         if (categories != null) {
             body += jsonPart("categories", categories);
+        }
+        if (undone != null) {
+            body += jsonPart("undonePairs", undone);
         }
         return send(to(path).header("Content-Type", "multipart/form-data; boundary=limit")
                 .POST(HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofString(start),
