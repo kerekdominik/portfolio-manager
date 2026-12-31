@@ -49,7 +49,7 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
     private ScheduledTaskHolder scheduled;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         await().atMost(WAIT).until(this::isRefreshedAtStartup);
         clearInvocations(ecb);
         rates.deleteAll();
