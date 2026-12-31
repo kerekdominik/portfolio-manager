@@ -4,13 +4,16 @@ import com.portfolio.dto.GroupRequestDto;
 import com.portfolio.dto.GroupResponseDto;
 import com.portfolio.entity.Group;
 import com.portfolio.entity.User;
+import com.portfolio.mapper.GroupMapper;
 import com.portfolio.repository.GroupRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
@@ -26,6 +29,8 @@ class GroupServiceTest {
 
     @Mock
     private GroupRepository groups;
+    @Spy
+    private GroupMapper mapper = Mappers.getMapper(GroupMapper.class);
 
     @InjectMocks
     private GroupService service;

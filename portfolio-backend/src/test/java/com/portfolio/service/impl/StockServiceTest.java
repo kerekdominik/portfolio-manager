@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.StockListItemResponseDto;
 import com.portfolio.dto.StockRequestDto;
 import com.portfolio.dto.StockResponseDto;
 import com.portfolio.entity.AssetPrice;
@@ -12,15 +13,21 @@ import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.asset.external.StockListItem;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.UnknownAssetException;
+import com.portfolio.mapper.StockMapper;
 import com.portfolio.repository.GroupRepository;
+import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.ManualSaleRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.StockListRepository;
 import com.portfolio.repository.StockRepository;
+import com.portfolio.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Clock;
@@ -53,10 +60,13 @@ class StockServiceTest {
     private AssetPriceService assetPrices;
     @Mock
     private PortfolioPriceService portfolioPrices;
-    @Spy
-    private Clock clock = Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
+    @Mock
+    private UserRepository users;
+    @Mock
+    private ManualSaleRepository sales;
+    @Mock
+    private HoldingSnapshotRepository savedDays;
 
-    @InjectMocks
     private StockService service;
 
     private User user;
@@ -64,6 +74,10 @@ class StockServiceTest {
 
     @BeforeEach
     void setUp() {
+        HoldingService holdings = new HoldingService(users, portfolioAssets, groups, sales, savedDays,
+                Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC));
+        service = new StockService(stockRepository, stockList, new PortfolioService(portfolios), holdings, assetPrices,
+                portfolioPrices, Mappers.getMapper(StockMapper.class));
         user = User.builder().id(1L).email("test@example.com").build();
         portfolio = new Portfolio();
         portfolio.setId(10L);
@@ -214,12 +228,7 @@ class StockServiceTest {
         when(stockList.findAll())
                 .thenReturn(List.of(new StockListItem("AAPL", "Apple Inc.", "NASDAQ", "Stock", "Active")));
 
-        assertEquals(List.of(Map.of(
-                "symbol", "AAPL",
-                "name", "Apple Inc.",
-                "exchange", "NASDAQ",
-                "assetType", "Stock",
-                "status", "Active")), service.knownStocks());
+        assertEquals(List.of(new StockListItemResponseDto("AAPL", "Apple Inc.", "NASDAQ", "Stock", "Active")), service.knownStocks());
     }
 
     @Test

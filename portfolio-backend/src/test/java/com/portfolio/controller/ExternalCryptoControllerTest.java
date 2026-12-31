@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.CryptoListItemResponseDto;
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
 import com.portfolio.service.ExternalCryptoService;
@@ -46,10 +47,10 @@ class ExternalCryptoControllerTest {
 
     @Test
     void getAllCryptoDetails_answersWithTheKnownOnes() {
-        List<Map<String, String>> known = List.of(Map.of("id", "bitcoin", "name", "Bitcoin", "symbol", "btc"));
+        List<CryptoListItemResponseDto> known = List.of(new CryptoListItemResponseDto());
         when(cryptoService.knownCryptos()).thenReturn(known);
 
-        ResponseEntity<List<Map<String, String>>> response = controller.getAllCryptoDetails();
+        ResponseEntity<List<CryptoListItemResponseDto>> response = controller.getAllCryptoDetails();
 
         assertEquals(known, response.getBody());
     }

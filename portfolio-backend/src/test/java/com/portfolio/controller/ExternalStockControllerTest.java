@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.StockListItemResponseDto;
 import com.portfolio.service.impl.StockService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -8,7 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
@@ -24,7 +24,7 @@ class ExternalStockControllerTest {
 
     @Test
     void getAllStockDetails_answersWithTheKnownOnes() {
-        List<Map<String, String>> known = List.of(Map.of("symbol", "AAPL", "name", "Apple Inc."));
+        List<StockListItemResponseDto> known = List.of(new StockListItemResponseDto("AAPL", "Apple Inc.", "NASDAQ", "Stock", "Active"));
         when(stockService.knownStocks()).thenReturn(known);
 
         assertEquals(known, controller.getAllStockDetails().getBody());

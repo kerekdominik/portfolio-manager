@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.StockListItemResponseDto;
 import com.portfolio.service.impl.StockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -10,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/stock")
@@ -25,7 +25,7 @@ public class ExternalStockController {
             summary = "Retrieve all stock details",
             description = "Fetches a list of all available stocks from the database, including symbol, name, exchange, asset type, and status."
     )
-    public ResponseEntity<List<Map<String, String>>> getAllStockDetails() {
+    public ResponseEntity<List<StockListItemResponseDto>> getAllStockDetails() {
         return ResponseEntity.ok(stockService.knownStocks());
     }
 }

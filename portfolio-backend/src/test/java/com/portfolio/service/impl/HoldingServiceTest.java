@@ -92,6 +92,30 @@ class HoldingServiceTest {
     }
 
     @Test
+    void aNewHoldingIsSavedWithItsGroup() {
+        Group group = new Group("Tech", user);
+        when(groups.findByIdAndUser(7L, user)).thenReturn(Optional.of(group));
+        holding.setGroup(null);
+
+        service.add(user, holding, 7L);
+
+        assertSame(group, holding.getGroup());
+        assertEquals(BOUGHT, holding.getPurchaseDate());
+        verify(holdings).save(holding);
+    }
+
+    @Test
+    void aNewHoldingWithoutADateIsBoughtToday() {
+        holding.setPurchaseDate(null);
+
+        service.add(user, holding, null);
+
+        assertEquals(TODAY, holding.getPurchaseDate());
+        assertNull(holding.getGroup());
+        verify(holdings).save(holding);
+    }
+
+    @Test
     void theOtherDetailsChangeWithoutTouchingTheSavedDays() {
         service.update(user, 5L, edited(0.3, null, null, null));
 

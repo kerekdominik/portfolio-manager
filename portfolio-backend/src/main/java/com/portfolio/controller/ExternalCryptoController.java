@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.CryptoListItemResponseDto;
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
 import com.portfolio.service.ExternalCryptoService;
@@ -31,7 +32,7 @@ public class ExternalCryptoController {
             summary = "Retrieve all cryptocurrency details",
             description = "Fetches a list of all available cryptocurrencies from the database, including their ID, name, and symbol."
     )
-    public ResponseEntity<List<Map<String, String>>> getAllCryptoDetails() {
+    public ResponseEntity<List<CryptoListItemResponseDto>> getAllCryptoDetails() {
         return ResponseEntity.ok(cryptoService.knownCryptos());
     }
 

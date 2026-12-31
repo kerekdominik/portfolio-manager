@@ -4,6 +4,7 @@ import com.portfolio.dto.GroupRequestDto;
 import com.portfolio.dto.GroupResponseDto;
 import com.portfolio.entity.Group;
 import com.portfolio.entity.User;
+import com.portfolio.mapper.GroupMapper;
 import com.portfolio.repository.GroupRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,6 +18,7 @@ import java.util.Optional;
 public class GroupService {
 
     private final GroupRepository groups;
+    private final GroupMapper mapper;
 
     public void create(User user, GroupRequestDto request) {
         groups.save(new Group(request.getName(), user));
@@ -24,7 +26,7 @@ public class GroupService {
 
     public List<GroupResponseDto> list(User user) {
         return groups.findByUser(user).stream()
-                .map(group -> new GroupResponseDto(group.getId(), group.getName()))
+                .map(mapper::toDto)
                 .toList();
     }
 
