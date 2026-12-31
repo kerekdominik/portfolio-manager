@@ -52,6 +52,7 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, int withoutName, Lis
      * @param startedAt     when it was made, in the time of the bank
      * @param balanceAfter  null for OTP, whose statements have no balances
      * @param categorisable it is new, not a move to or from a pocket and not paired
+     * @param paidIn       it is categorisable, but money paid into a joint account, which needs no category
      * @param categoryId    the category remembered for it. Without one, the user has to choose
      * @param same          rows with the same number are of the same shop, partner or kind. Null if it is not known
      * @param investedIn    remembered with an investing category
@@ -61,7 +62,7 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, int withoutName, Lis
      */
     public record RowDto(int number, LocalDate day, LocalDateTime startedAt, String text, BigDecimal amount, BigDecimal fee,
                          BigDecimal balanceAfter, RowStatus status,
-                         boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same,
+                         boolean categorisable, boolean paidIn, Long categoryId, RememberedBy rememberedBy, Integer same,
                          InvestmentAccount investedIn, TransferPairDto pair, boolean decideEachTime, Long suggestedCategoryId) {
     }
 

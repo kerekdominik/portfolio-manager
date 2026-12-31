@@ -55,9 +55,22 @@
               @if (undoing === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
-            } @else if (!transaction.move && categorised !== transaction.id) {
+            } @else if (!transaction.move && categorised !== transaction.id && transaction.contribution !== 'BY_USER') {
               <button type="button" class="edit-category" [disabled]="correcting" (click)="editCategory(transaction)"
                       [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
+            }
+            @if (transaction.contribution) {
+              @if (transaction.contribution !== 'BY_USER') {
+                <button type="button" class="mark" [disabled]="correcting" (click)="mark(transaction, true)"
+                        [attr.aria-label]="'transactions.paidByMeOf' | t:{day: (transaction.day | day)}">{{ 'transactions.paidByMe' | t }}</button>
+              }
+              @if (transaction.contribution !== 'BY_OTHERS') {
+                <button type="button" class="mark others" [disabled]="correcting" (click)="mark(transaction, false)"
+                        [attr.aria-label]="'transactions.paidByOtherOf' | t:{day: (transaction.day | day)}">{{ 'transactions.paidByOther' | t }}</button>
+              }
+              @if (marking === transaction.id && correctionError) {
+                <p class="correction failure" role="alert">{{ correctionError }}</p>
+              }
             }
             @if (categorised === transaction.id) {
               <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"

@@ -12,6 +12,7 @@ import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.mapper.CategoryMapper;
@@ -237,5 +238,27 @@ class CategoryPaymentsServiceTest {
 
         assertThrows(NotFoundException.class, () -> service.payments(user, 13, FIRST, LAST, null, 0));
         assertThrows(NotFoundException.class, () -> service.payments(user, 99, FIRST, LAST, null, 0));
+    }
+
+    @Test
+    void testThePaymentsOfAJointAccountCanBeInvestmentsButNoContributions() {
+        BankAccount ours = new BankAccount(user, Bank.REVOLUT, "HUF", "Ours", true);
+        ReflectionTestUtils.setField(ours, "id", 3L);
+        Category investing = category(13, StandardCategory.INVESTING);
+        when(categories.findAvailable(13L, user)).thenReturn(Optional.of(investing));
+        when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, ours));
+        BankTransaction marked = transaction(ours, "2026-11-03", "70", investing);
+        marked.setKind(TransactionKind.TRANSFER);
+        marked.setPaidByUser(true);
+        found(transaction(ours, "2026-11-02", "-50", investing), marked);
+
+        CategoryPaymentsDto payments = service.jointPayments(user, 13, FIRST, LAST, 3L, 0);
+
+        assertEquals(new BigDecimal("50.00"), payments.category().amount());
+        assertEquals(1, payments.payments().size());
+        assertEquals("Ours", payments.accountName());
+        assertThrows(NotFoundException.class, () -> service.jointPayments(user, 13, FIRST, LAST, 1L, 0));
+        when(categories.findAvailable(14L, user)).thenReturn(Optional.of(category(14, StandardCategory.OWN_TRANSFER)));
+        assertThrows(NotFoundException.class, () -> service.jointPayments(user, 14, FIRST, LAST, null, 0));
     }
 }

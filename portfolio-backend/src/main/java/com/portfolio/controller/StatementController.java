@@ -3,15 +3,18 @@ package com.portfolio.controller;
 import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
+import com.portfolio.dto.statement.ContributionDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.SharedPocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
+import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.BankTransactionService;
+import com.portfolio.service.impl.ContributionService;
 import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
@@ -49,6 +52,7 @@ public class StatementController {
     private final BankTransactionService transactions;
     private final PocketService pockets;
     private final OwnTransferService ownTransfers;
+    private final ContributionService contributions;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -113,6 +117,13 @@ public class StatementController {
     @Operation(summary = "Say which pocket a transaction belongs to and who made it")
     public void correct(@PathVariable long id, @RequestBody PocketCorrectionDto correction, @AuthenticationPrincipal User user) {
         pockets.correct(user, id, correction.name(), Boolean.TRUE.equals(correction.madeByOther()));
+    }
+
+    @PutMapping("/transactions/{id}/contribution")
+    @Operation(summary = "Say whether the user or someone else paid this money into the joint account",
+            description = "Only for money without a pair. If someone else paid it, it loses its category as well. A pair found later goes first. Answers with the transaction.")
+    public TransactionDto contribution(@PathVariable long id, @Valid @RequestBody ContributionDto contribution, @AuthenticationPrincipal User user) {
+        return contributions.mark(user, id, contribution.byUser());
     }
 
     @DeleteMapping("/transactions/{id}/pair")

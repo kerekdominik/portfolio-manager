@@ -21,7 +21,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /** The transactions behind the figure of a category in the cash flow. */
 @Service
@@ -41,9 +43,28 @@ public class CategoryPaymentsService {
      * @param accountId null for all personal accounts
      */
     public CategoryPaymentsDto payments(User user, long categoryId, LocalDate from, LocalDate to, Long accountId, int page) {
-        Category category = categories.findAvailable(categoryId, user).filter(CategoryPaymentsService::hasFigure)
+        Category category = category(user, categoryId, EnumSet.of(CategoryType.SPENDING, CategoryType.INCOME));
+        return payments(user, category, source.load(user, from, to, accountId), accountId, page);
+    }
+
+    /**
+     * Of joint accounts, where investments are spending too.
+     *
+     * @param accountId null for all joint accounts
+     */
+    public CategoryPaymentsDto jointPayments(User user, long categoryId, LocalDate from, LocalDate to, Long accountId, int page) {
+        Category category = category(user, categoryId, EnumSet.of(CategoryType.SPENDING, CategoryType.INCOME, CategoryType.INVESTING));
+        return payments(user, category, source.loadJoint(user, from, to, accountId), accountId, page);
+    }
+
+    /** @param withFigure the types the cash flow has a figure of. Of the others there are no payments to show */
+    private Category category(User user, long id, Set<CategoryType> withFigure) {
+        return categories.findAvailable(id, user).filter(category -> withFigure.contains(category.getType()))
                 .orElseThrow(() -> new NotFoundException("Category not found"));
-        CashFlowData data = source.load(user, from, to, accountId);
+    }
+
+    private CategoryPaymentsDto payments(User user, Category category, CashFlowData data, Long accountId, int page) {
+        long categoryId = category.getId();
         Period period = data.period();
         CashFlowEntries entries = data.entries().of(categoryId);
         CashFlowTotals totals = entries.totals(period);
@@ -54,11 +75,6 @@ public class CategoryPaymentsService {
                 data.shown().stream().map(month -> month(entries.totals(Period.of(month)), month, data.isComplete(month), categoryId)).toList(),
                 incomplete(data), totals.withoutRate(), totals.oldRateDay(), page(user, entries, found, page),
                 found.size() > (page + 1L) * PAGE_SIZE);
-    }
-
-    /** Investments and transfers are no spending or income, so the cash flow has no figure of such a category. */
-    private static boolean hasFigure(Category category) {
-        return category.getType() == CategoryType.SPENDING || category.getType() == CategoryType.INCOME;
     }
 
     /** @return null without a month to compare with */

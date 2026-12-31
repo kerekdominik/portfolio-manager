@@ -284,4 +284,12 @@ describe('CategoryPaymentsComponent', () => {
     press('.edit-category');
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
+
+  it('shows those of the joint account and leads back to it', async () => {
+    await open(`?${DECEMBER}&view=joint`);
+    respond({}, `${DECEMBER}&joint=true`);
+
+    expect(text('h2')).toBe('December 2026 · All joint accounts');
+    expect(page.querySelector('.back')!.getAttribute('href')).toBe(`/cash-flow?${DECEMBER}&view=joint`);
+  });
 });

@@ -7,7 +7,15 @@
   </div>
 
   @if (linkRefused) {
-    <output class="warning refused"><span aria-hidden="true">⚠</span> {{ 'cashFlow.linkRefused' | t }}</output>
+    <output class="warning refused"><span aria-hidden="true">⚠</span> {{ (joint ? 'cashFlow.jointLinkRefused' : 'cashFlow.linkRefused') | t }}</output>
+  }
+
+  @if (hasJointAccount || joint) {
+    <fieldset class="views">
+      <legend class="cdk-visually-hidden">{{ 'cashFlow.view' | t }}</legend>
+      <button type="button" class="personal" [class.primary]="!joint" [attr.aria-pressed]="!joint" (click)="chooseView(false)">{{ 'cashFlow.personal' | t }}</button>
+      <button type="button" class="joint" [class.primary]="joint" [attr.aria-pressed]="joint" (click)="chooseView(true)">{{ 'cashFlow.joint' | t }}</button>
+    </fieldset>
   }
 
   @if (accounts.length && period) {
@@ -25,14 +33,16 @@
           }
         </select>
       </label>
-      <label class="field">{{ 'cashFlow.account' | t }}
-        <select #chosen class="account" (change)="chooseAccount(chosen.value)">
-          <option value="" [selected]="account === null">{{ 'cashFlow.allAccounts' | t }}</option>
-          @for (option of accounts; track option.id) {
-            <option [value]="option.id" [selected]="account === option.id">{{ option.name }} ({{ option.currency }})</option>
-          }
-        </select>
-      </label>
+      @if (!joint || accounts.length > 1) {
+        <label class="field">{{ 'cashFlow.account' | t }}
+          <select #chosen class="account" (change)="chooseAccount(chosen.value)">
+            <option value="" [selected]="account === null">{{ (joint ? 'cashFlow.allJointAccounts' : 'cashFlow.allAccounts') | t }}</option>
+            @for (option of accounts; track option.id) {
+              <option [value]="option.id" [selected]="account === option.id">{{ option.name }} ({{ option.currency }})</option>
+            }
+          </select>
+        </label>
+      }
       @if (period.kind === 'custom') {
         <label class="field">{{ 'cashFlow.from' | t }}
           <input #from class="from" type="date" [value]="period.from" (change)="chooseDays(from.value, to.value)">
@@ -89,7 +99,11 @@
               {{ 'cashFlow.moneyIn' | t }} <b><app-figure [value]="flow.uncategorisedIn" [currency]="flow.currency" [hidden]="hidden"></app-figure></b> ·
               {{ 'cashFlow.moneyOut' | t }} <b><app-figure [value]="flow.uncategorisedOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
             </span>
-            <a class="button" routerLink="/transactions/sort-out" [queryParams]="paramsOf(flow)">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+            @if (joint) {
+              <app-transaction-links [accounts]="shownAccounts" [withoutCategory]="true"></app-transaction-links>
+            } @else {
+              <a class="button" routerLink="/transactions/sort-out" [queryParams]="paramsOf(flow)">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+            }
           </p>
         }
         @if (flow.withoutRate) {
@@ -101,11 +115,16 @@
           <p class="warning old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (flow.oldRateDay | day)} }}</p>
         }
 
+        @if (flow.balance && flow.contributions) {
+          <app-joint-figures [balance]="flow.balance" [contributions]="flow.contributions" [months]="flow.months" [accounts]="shownAccounts"
+                             [currency]="flow.currency" [hidden]="hidden"></app-joint-figures>
+        }
+
         @if (!flow.transactions) {
           <section class="card status empty"><p>{{ 'cashFlow.empty' | t }}</p></section>
         } @else {
           <section class="card figures">
-            <h3>{{ 'cashFlow.saved' | t }}</h3>
+            <h3>{{ (joint ? 'cashFlow.stayed' : 'cashFlow.saved') | t }}</h3>
             <p class="saved"><app-figure [value]="flow.saved" [currency]="flow.currency" [hidden]="hidden"></app-figure></p>
             @if (flow.savingsRate !== null && !hidden) {
               <p class="rate">{{ 'cashFlow.savingsRate' | t:{percent: percent(flow.savingsRate)} }}</p>
@@ -119,10 +138,12 @@
                 <dt>{{ 'cashFlow.moneyOut' | t }}</dt>
                 <dd class="spent"><app-figure [value]="flow.moneyOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
               </div>
-              <div class="invested">
-                <dt>{{ 'cashFlow.invested' | t }}</dt>
-                <dd><app-figure [value]="flow.invested" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
-              </div>
+              @if (!joint) {
+                <div class="invested">
+                  <dt>{{ 'cashFlow.invested' | t }}</dt>
+                  <dd><app-figure [value]="flow.invested" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
+                </div>
+              }
             </dl>
           </section>
 

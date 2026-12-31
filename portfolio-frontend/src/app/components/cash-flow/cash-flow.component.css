@@ -37,6 +37,20 @@ button,
   color: var(--app-accent);
 }
 
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.views .primary {
+  color: var(--app-surface);
+}
+
 .choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));

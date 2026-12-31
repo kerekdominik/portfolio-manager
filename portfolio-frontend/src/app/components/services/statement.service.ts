@@ -40,7 +40,7 @@ export interface Transaction {
   kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
-  /** the short name of the other side of a transfer, or the full one of a company. Null if it is not known */
+  /** the short name of the other side of a transfer, or the full one of a company. Null if it is not known, and if others paid into a joint account */
   partner: string | null;
   amount: number;
   fee: number;
@@ -66,6 +66,8 @@ export interface Transaction {
   pair: TransferPair | null;
   /** why an own transfer has no pair, null for anything else */
   missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
+  /** Who paid it into a joint account. NONE if its category counts, null if the user cannot say so */
+  contribution: 'BY_USER' | 'BY_OTHERS' | 'NONE' | null;
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -107,6 +109,8 @@ export interface StatementRow {
   status: 'NEW' | 'SAVED' | 'SKIPPED';
   /** it is new and not a move to or from a pocket */
   categorisable: boolean;
+  /** it is money paid into a joint account, which needs no category */
+  paidIn: boolean;
   /** the category remembered for it */
   categoryId: number | null;
   /** for a well-known shop without a remembered category, null if there is no suggestion */
@@ -253,6 +257,11 @@ export class StatementService {
   /** @param name the pocket the transaction belongs to, null if it is not known */
   correct(transactionId: number, name: string | null, madeByOther: boolean): Observable<void> {
     return this.http.put<void>(`${this.url}/transactions/${transactionId}/pocket`, {name, madeByOther});
+  }
+
+  /** @param byUser whether the user paid the money into the joint account. If someone else did, it loses its category as well. Answers with the transaction as it is now */
+  markContribution(transactionId: number, byUser: boolean): Observable<Transaction> {
+    return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/contribution`, {byUser});
   }
 
   /** The two sides are not paired again. */

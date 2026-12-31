@@ -6,6 +6,7 @@ import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.PocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
+import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -36,18 +37,29 @@ public interface BankMapper {
     @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")
     @Mapping(target = "currency", source = "transaction.account.currency")
     @Mapping(target = "accountName", source = "transaction.account.name")
-    @Mapping(target = "partner", source = "transaction.partnerName")
+    @Mapping(target = "partner", expression = "java(partner(transaction, category))")
     @Mapping(target = "pocket", source = "transaction.pocket.name")
     @Mapping(target = "categoryId", source = "category.id")
     @Mapping(target = "investedIn", source = "category.investedIn")
     @Mapping(target = "rememberedBy", source = "category.rememberedBy")
     @Mapping(target = "decideEachTime", source = "category.decideEachTime")
+    @Mapping(target = "contribution", source = "category.contribution")
     @Mapping(target = "pair", source = "pair")
     TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, CategoryOfTransaction category, TransferPairDto pair,
                          TransactionDto.MissingSide missingSide);
 
-    /** What a transaction counts as, and what a category would be remembered for. */
-    record CategoryOfTransaction(Long id, InvestmentAccount investedIn, RememberedBy rememberedBy, boolean decideEachTime) {
+    /**
+     * What a transaction counts as, and what a category would be remembered for.
+     *
+     * @param contribution null if it is no money paid into a joint account, or if it has a pair
+     */
+    record CategoryOfTransaction(Long id, InvestmentAccount investedIn, RememberedBy rememberedBy, boolean decideEachTime,
+                                 Contribution contribution) {
+    }
+
+    /** Nobody is told who else paid into a joint account. */
+    default String partner(BankTransaction transaction, CategoryOfTransaction category) {
+        return category != null && category.contribution() == Contribution.BY_OTHERS ? null : transaction.getPartnerName();
     }
 
     @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")

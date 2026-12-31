@@ -25,7 +25,7 @@
     }
     @case ('ready') {
       @if (found) {
-        <h2>{{ periodName(periodOf(found)) }} · {{ found.accountName ?? ('cashFlow.allAccounts' | t) }}</h2>
+        <h2>{{ periodName(periodOf(found)) }} · {{ found.accountName ?? ((joint ? 'cashFlow.allJointAccounts' : 'cashFlow.allAccounts') | t) }}</h2>
         <section class="card">
           <h3>{{ 'payments.total' | t }}</h3>
           <p class="total" [class.spent]="!isIncome"><app-figure [value]="found.category.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>

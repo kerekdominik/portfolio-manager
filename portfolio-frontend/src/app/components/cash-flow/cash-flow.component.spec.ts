@@ -464,4 +464,229 @@ describe('CashFlowComponent', () => {
     await enter('.kind', 'custom');
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
+
+  describe('of a joint account', () => {
+    const ours = {id: 3, name: 'Ours', currency: 'HUF', dataFrom: '2026-01-05', dataUntil: '2026-12-14'};
+    const holiday = {id: 4, name: 'Holiday', currency: 'EUR', dataFrom: '2026-01-05', dataUntil: '2026-12-10'};
+    const joint = {
+      hasJointAccount: true, accounts: [ours], savingsRate: null, invested: 0, moneyIn: 700000, saved: 249999.6,
+      contributions: {byUser: 400000, byOthers: 200000}, balance: {amount: 1234567.4, accounts: [{accountId: 3, day: '2026-12-14', amount: 1234567.4, converted: 1234567.4}]},
+      income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 100000}],
+      months: [{month: '2026-11', moneyIn: 0, moneyOut: 0, complete: false, leftOut: 0, contributions: {byUser: -50, byOthers: 100}},
+        {month: '2026-12', moneyIn: 700000, moneyOut: 450000.4, complete: true, leftOut: 0, contributions: {byUser: 400000, byOthers: 200000}}]
+    } as unknown as Partial<typeof december>;
+    const personal = {hasJointAccount: true} as Partial<typeof december>;
+
+    async function openJoint(query = `${DECEMBER}&view=joint`, flow = joint): Promise<void> {
+      http.expectOne('/api/cashflow').flush({...december, ...personal});
+      await open(`?${query}`);
+      respond(flow, `?${query.replace('view=joint', 'joint=true')}`);
+    }
+
+    it('can be switched to only if there is one', async () => {
+      respond();
+      expect(page.querySelector('.views')).toBeNull();
+
+      await open();
+      respond(personal);
+      expect(all('.views button')).toEqual(['Personal', 'Joint account']);
+      expect(all('.views [aria-pressed=true]')).toEqual(['Personal']);
+    });
+
+    it('is a view of its own in the address, for the same period', async () => {
+      respond(personal);
+      await enter('.account', '1');
+      respond(personal, `?${DECEMBER}&account=1`);
+
+      await press('.views .joint');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&view=joint`);
+      // nothing of the personal view stays
+      expect(page.querySelector('.data')).toBeNull();
+      respond(joint, `?${DECEMBER}&joint=true`);
+      expect(all('.views [aria-pressed=true]')).toEqual(['Joint account']);
+      expect(all('.data span')).toEqual(['Ours Dec 14, 2026']);
+
+      await press('.previous');
+      expect(router.url).toBe('/cash-flow?from=2026-11-01&to=2026-11-30&view=joint');
+      respond(joint, '?from=2026-11-01&to=2026-11-30&joint=true');
+
+      await press('.views .personal');
+      expect(router.url).toBe('/cash-flow?from=2026-11-01&to=2026-11-30');
+      respond(personal, '?from=2026-11-01&to=2026-11-30');
+      expect(page.querySelector('.balance')).toBeNull();
+      expect(page.querySelector('.contributions')).toBeNull();
+      expect(page.querySelector('.invested')).not.toBeNull();
+    });
+
+    it('is still shown after going to another screen and back', async () => {
+      await openJoint();
+      await router.navigateByUrl('/elsewhere');
+      const back = firstValueFrom(router.events.pipe(filter(event => event instanceof NavigationEnd)));
+      TestBed.inject(Location).back();
+      await Promise.resolve();
+      jasmine.clock().tick(1);
+      await back;
+      await settle();
+
+      respond(joint, `?${DECEMBER}&joint=true`);
+      expect(all('.views [aria-pressed=true]')).toEqual(['Joint account']);
+    });
+
+    it('shows the balance and what stayed, without what was invested', async () => {
+      await openJoint();
+
+      expect(text('.balance .amount')).toBe('Ft 1,234,567');
+      expect(text('.balance .day')).toBe('Dec 14, 2026');
+      expect(page.querySelector('.balance li')).toBeNull();
+      expect(text('.figures h3')).toBe('Stayed on the account');
+      expect(text('.figures .saved')).toBe('Ft 250,000');
+      expect(all('.figures dl div')).toEqual(['Money in Ft 700,000', 'Money out Ft 450,000']);
+      expect(page.querySelector('.rate')).toBeNull();
+      expect(page.querySelector('.kind')).not.toBeNull();
+      // there is nothing to choose
+      expect(page.querySelector('.account')).toBeNull();
+    });
+
+    it('shows what the user and others paid in, for the period and the last months', async () => {
+      await openJoint();
+
+      expect(all('.contributions dl div')).toEqual(['By you Ft 400,000', 'By others Ft 200,000']);
+      expect(all('.contributions li')).toEqual(['November 2026⚠ not completeBy you -Ft 50 By others Ft 100', 'December 2026By you Ft 400,000 By others Ft 200,000']);
+      expect(links('.contributions')).toEqual(['Show the transactions /transactions?account=3']);
+      expect(all('.sources li')).toEqual(['Paid in by you Ft 400,000', 'Paid in by others Ft 200,000', 'Salary Ft 100,000', 'Pets Ft 500']);
+      expect(all('.uses li').at(-1)).toBe('Stayed on the account Ft 250,000');
+    });
+
+    it('lets one of several joint accounts be chosen', async () => {
+      const several = {
+        ...joint, withoutCategory: 2, accounts: [ours, holiday], balance: {
+          amount: null, accounts: [{accountId: 3, day: '2026-12-14', amount: null, converted: null}, {accountId: 4, day: '2026-12-10', amount: 90.5, converted: null}]
+        }
+      } as unknown as Partial<typeof december>;
+      await openJoint(undefined, several);
+
+      expect(all('.account option')).toEqual(['All joint accounts', 'Ours (HUF)', 'Holiday (EUR)']);
+      expect(page.querySelector('.balance .amount')).toBeNull();
+      expect(all('.balance li')).toEqual(['Ours · Dec 14, 2026not known', 'Holiday · Dec 10, 2026 €90.50']);
+      expect(text('.balance .unknown')).toContain('An OTP statement has no balance');
+      // the list is of one account or of all, personal ones included
+      const both = ['Show the transactions: Ours /transactions?account=3', 'Show the transactions: Holiday /transactions?account=4'];
+      expect(links('.contributions')).toEqual(both);
+      expect(links('.without-category')).toEqual(both.map(link => link.replace('?', '?withoutCategory=true&')));
+
+      await enter('.account', '4');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=4&view=joint`);
+      const foreign = {...several, balance: {amount: 36200, accounts: [{accountId: 4, day: '2026-12-10', amount: 90.5, converted: 36200}]}} as unknown as Partial<typeof december>;
+      respond(foreign, `?${DECEMBER}&account=4&joint=true`);
+      expect(text('.balance .amount')).toBe('Ft 36,200');
+      expect(all('.balance li')).toEqual(['Holiday · Dec 10, 2026 €90.50 Ft 36,200']);
+    });
+
+    it('links to payments and transactions of the joint account', async () => {
+      await openJoint(undefined, {...joint, withoutCategory: 2});
+
+      expect(links('.spending')[0]).toBe(`Groceries /cash-flow/category/21?${DECEMBER}&view=joint`);
+      // sorting out is for personal accounts
+      expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true&account=3');
+    });
+
+    it('hides its amounts as well', async () => {
+      await openJoint();
+      await press('.hide');
+
+      expect(page.querySelector('.balance')!.textContent).not.toMatch(/Ft|1,234/);
+      expect(page.querySelector('.contributions')!.textContent).not.toMatch(/Ft|400,000/);
+      expect(page.querySelectorAll('.contributions .hidden-amount')).toHaveSize(6);
+    });
+
+    it('shows the balance also if the period has no transactions', async () => {
+      await openJoint(undefined, {...joint, transactions: 0});
+
+      expect(text('.balance .amount')).toBe('Ft 1,234,567');
+      expect(text('.empty')).toBe('There are no transactions in this period.');
+    });
+
+    it('goes back to the personal view if there is no joint account any more, or the view is not known', async () => {
+      http.expectOne('/api/cashflow').flush(december);
+      await open('?view=joint');
+      http.expectOne('/api/cashflow?joint=true').flush(null, {status: 404, statusText: 'Not Found'});
+      await settle();
+      respond();
+      expect(router.url).toBe('/cash-flow');
+      expect(page.querySelector('.refused')).not.toBeNull();
+
+      await open('?view=other');
+      await settle();
+      respond();
+      expect(router.url).toBe('/cash-flow');
+    });
+
+    it('stays the view of joint accounts if only the account or the days of the address do not fit', async () => {
+      http.expectOne('/api/cashflow').flush(december);
+      await open(`?${DECEMBER}&account=9&view=joint`);
+      http.expectOne(`/api/cashflow?${DECEMBER}&account=9&joint=true`).flush(null, {status: 404, statusText: 'Not Found'});
+      await settle();
+      respond(joint, '?joint=true');
+      expect(router.url).toBe('/cash-flow?view=joint');
+      expect(text('.refused')).toContain('of all joint accounts');
+
+      await open('?from=never&to=2026-12-31&view=joint');
+      await settle();
+      respond(joint, '?joint=true');
+      expect(router.url).toBe('/cash-flow?view=joint');
+    });
+
+    it('does nothing if the view that is shown is chosen again', async () => {
+      respond(personal);
+      await enter('.account', '1');
+      respond(personal, `?${DECEMBER}&account=1`);
+      await press('.views .personal');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=1`);
+
+      await press('.views .joint');
+      respond({...joint, accounts: [ours, holiday]}, `?${DECEMBER}&joint=true`);
+      await enter('.account', '3');
+      respond({...joint, accounts: [ours, holiday]}, `?${DECEMBER}&account=3&joint=true`);
+      await press('.views .joint');
+      expect(router.url).toBe(`/cash-flow?${DECEMBER}&account=3&view=joint`);
+    });
+
+    it('names the choice of the view for screen readers', () => {
+      respond(personal);
+      expect(text('fieldset.views legend')).toBe('Whose cash flow');
+    });
+
+    it('can be left or tried again after an error', async () => {
+      spyOn(console, 'error');
+      http.expectOne('/api/cashflow').flush(december);
+      await open('?view=joint');
+      http.expectOne('/api/cashflow?joint=true').flush(null, {status: 500, statusText: 'Server Error'});
+      harness.detectChanges();
+
+      expect(page.querySelector('.error')).not.toBeNull();
+      expect(page.querySelector('.views .personal')).not.toBeNull();
+      await press('.error button');
+      respond(joint, '?joint=true');
+      expect(page.querySelector('.balance')).not.toBeNull();
+    });
+
+    it('leads to it also without a personal account', () => {
+      respond({...personal, accounts: [], transactions: 0});
+
+      expect(page.querySelector('.empty a')!.getAttribute('href')).toBe('/transactions/upload');
+      expect(page.querySelector('.views .joint')).not.toBeNull();
+    });
+
+    it('speaks Hungarian', async () => {
+      await openJoint();
+      setLanguage('hu');
+      harness.detectChanges();
+
+      expect(all('.views button')).toEqual(['Személyes', 'Közös számla']);
+      expect(text('.balance h3')).toBe('Egyenleg');
+      expect(text('.contributions h3')).toBe('Befizetések');
+      expect(all('.contributions dt')).toEqual(['Te', 'Mások']);
+      expect(all('.sources .name').slice(0, 2)).toEqual(['Te fizetted be', 'Mások fizették be']);
+    });
+  });
 });

@@ -51,6 +51,18 @@ export class TransactionTextComponent {
     return !this.transaction.investedIn && this.category?.type === 'INVESTING';
   }
 
+  /** Null if it is none, so its category says what it is. */
+  get contribution(): Key | null {
+    switch (this.transaction.contribution) {
+      case 'BY_USER':
+        return 'transactions.paidInByUser';
+      case 'BY_OTHERS':
+        return 'transactions.paidInByOthers';
+      default:
+        return null;
+    }
+  }
+
   get missingSide(): Key | null {
     const {missingSide, amount} = this.transaction;
     if (missingSide === 'OUTSIDE') {

@@ -10,6 +10,9 @@ const MONEY_HEIGHT = 220;
 const LABEL_HEIGHT = 44;
 /** Smaller amounts come from adding up decimals. */
 const NOTHING = 0.005;
+/** of what was paid into a joint account */
+const OWN_HUE = 210;
+const OTHERS_HUE = 280;
 
 /** One source or use of money, always more than zero. */
 export interface Part {
@@ -43,23 +46,28 @@ export function partsOf(flow: CashFlow): { sources: Part[]; uses: Part[] } {
   const invested = hueOf({id: 0, standard: 'INVESTING'});
   const other = t(flow.fees ? 'cashFlow.otherAndFees' : 'categories.OTHER');
   const kept = flow.saved - flow.invested;
+  const {contributions} = flow;
+  const byUser = contributions?.byUser ?? 0;
   const spending = flow.spending.filter(({amount}) => amount > 0);
   const large = spending.filter(({standard}) => standard !== 'OTHER').slice(0, LARGEST);
   const rest = sum(spending) - sum(large) + flow.fees;
   return {
     sources: real([
+      {name: t('cashFlow.paidInByUser'), amount: byUser, hue: OWN_HUE},
+      {name: t('cashFlow.paidInByOthers'), amount: contributions?.byOthers ?? 0, hue: OTHERS_HUE},
       ...flow.income.map(one => ofCategory(one)),
       ...flow.spending.map(one => ofCategory(one, -1)),
       {name: t('cashFlow.takenBack'), amount: -flow.invested, hue: invested},
       {name: other, amount: -rest, hue: null},
-      {name: t('cashFlow.fromSavings'), amount: -kept, hue: null}
+      {name: t(contributions ? 'cashFlow.fromBalance' : 'cashFlow.fromSavings'), amount: -kept, hue: null}
     ]),
     uses: real([
       ...large.map(one => ofCategory(one)),
       {name: other, amount: rest, hue: null},
       ...flow.income.map(one => ofCategory(one, -1)),
+      {name: t('cashFlow.paidBack'), amount: -byUser, hue: OWN_HUE},
       {name: t('cashFlow.invested'), amount: flow.invested, hue: invested},
-      {name: t('cashFlow.kept'), amount: kept, hue: hueOf({id: 0, standard: 'SALARY'})}
+      {name: t(contributions ? 'cashFlow.stayed' : 'cashFlow.kept'), amount: kept, hue: hueOf({id: 0, standard: 'SALARY'})}
     ])
   };
 }

@@ -1,0 +1,19 @@
+.amount {
+  margin: 0;
+  font: 700 36px var(--app-heading-font);
+}
+
+.day,
+.unknown {
+  margin: 4px 0 0;
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.hint {
+  margin-bottom: 8px;
+}
+
+.by-month {
+  margin-top: 16px;
+}

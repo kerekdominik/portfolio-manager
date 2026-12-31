@@ -48,7 +48,27 @@ const en = {
   'cashFlow.nothingChanged': 'You spent as much as usual in every category.',
   'cashFlow.leftOutOfChanges': '{count} transactions of these months are left out, because they have no category or exchange rate.',
   'cashFlow.oneLeftOutOfChanges': '1 transaction of these months is left out, because it has no category or exchange rate.',
-  'cashFlow.months': 'Money in and out by month'
+  'cashFlow.months': 'Money in and out by month',
+  'cashFlow.view': 'Whose cash flow',
+  'cashFlow.personal': 'Personal',
+  'cashFlow.joint': 'Joint account',
+  'cashFlow.balance': 'Balance',
+  'cashFlow.balanceNotKnown': 'not known',
+  'cashFlow.balanceUnknown': 'An OTP statement has no balance. It is known once you have confirmed one with a statement.',
+  'cashFlow.balanceWithoutRate': 'There is no sum, because an exchange rate is not known.',
+  'cashFlow.contributions': 'Paid in',
+  'cashFlow.contributionsByMonth': 'Paid in by month',
+  'cashFlow.contributionsHint': 'Money from your own accounts in the app counts as yours, less what went back to them. Anything else is paid in by others until you mark it as yours.',
+  'cashFlow.showTransactions': 'Show the transactions',
+  'cashFlow.showTransactionsOf': 'Show the transactions: {account}',
+  'cashFlow.jointLinkRefused': 'The link no longer fits, so you see the newest month of all joint accounts.',
+  'cashFlow.byUser': 'By you',
+  'cashFlow.byOthers': 'By others',
+  'cashFlow.paidInByUser': 'Paid in by you',
+  'cashFlow.paidInByOthers': 'Paid in by others',
+  'cashFlow.paidBack': 'Paid back to you',
+  'cashFlow.stayed': 'Stayed on the account',
+  'cashFlow.fromBalance': 'From the balance before'
 };
 
 type Texts = typeof en;
@@ -104,7 +124,27 @@ const hu: Record<keyof Texts, string> = {
   'cashFlow.nothingChanged': 'Minden kategóriában a szokásos összeget költötted.',
   'cashFlow.leftOutOfChanges': 'E hónapokból {count} tranzakció kimaradt, mert nincs kategóriájuk vagy árfolyamuk.',
   'cashFlow.oneLeftOutOfChanges': 'E hónapokból 1 tranzakció kimaradt, mert nincs kategóriája vagy árfolyama.',
-  'cashFlow.months': 'Bevétel és kiadás havonta'
+  'cashFlow.months': 'Bevétel és kiadás havonta',
+  'cashFlow.view': 'Kinek a pénzforgalma',
+  'cashFlow.personal': 'Személyes',
+  'cashFlow.joint': 'Közös számla',
+  'cashFlow.balance': 'Egyenleg',
+  'cashFlow.balanceNotKnown': 'nem ismert',
+  'cashFlow.balanceUnknown': 'Az OTP kivonatában nincs egyenleg. Akkor lesz ismert, ha egy kivonattal megerősítettél egyet.',
+  'cashFlow.balanceWithoutRate': 'Nincs összeg, mert egy árfolyam nem ismert.',
+  'cashFlow.contributions': 'Befizetések',
+  'cashFlow.contributionsByMonth': 'Befizetések havonta',
+  'cashFlow.contributionsHint': 'Ami az alkalmazásban lévő saját számláidról jött, az a tiéd, levonva belőle, ami visszakerült oda. Minden mást mások befizetésének veszünk, amíg meg nem jelölöd a sajátodként.',
+  'cashFlow.showTransactions': 'Tranzakciók megjelenítése',
+  'cashFlow.showTransactionsOf': 'Tranzakciók megjelenítése: {account}',
+  'cashFlow.jointLinkRefused': 'A link már nem érvényes, ezért minden közös számla legújabb hónapját látod.',
+  'cashFlow.byUser': 'Te',
+  'cashFlow.byOthers': 'Mások',
+  'cashFlow.paidInByUser': 'Te fizetted be',
+  'cashFlow.paidInByOthers': 'Mások fizették be',
+  'cashFlow.paidBack': 'Visszakerült hozzád',
+  'cashFlow.stayed': 'A számlán maradt',
+  'cashFlow.fromBalance': 'A korábbi egyenlegből'
 };
 
 addTexts({en, hu}, {}, []);

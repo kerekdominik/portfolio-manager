@@ -13,7 +13,7 @@ import java.util.List;
  * The transactions that make up the figure of a category in the cash flow of a period.
  *
  * @param currency    the main currency, which all amounts but those of the transactions are in
- * @param accountName the account the figures are of, null for all personal ones
+ * @param accountName the account the figures are of, null for all of the view
  * @param category    with its figure, which is of all payments and not only of those on this page
  * @param usual       null unless the period is one month of the calendar and there are complete ones to compare it with
  * @param months      up to six until the end of the period or of the data, the oldest first

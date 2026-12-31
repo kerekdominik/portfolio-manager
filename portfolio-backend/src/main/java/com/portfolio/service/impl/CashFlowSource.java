@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.dto.statement.TransferPairDto.PairType;
 import com.portfolio.entity.BankAccount;
@@ -54,19 +55,37 @@ public class CashFlowSource {
      * @param accountId null for all personal accounts
      */
     CashFlowData load(User user, LocalDate from, LocalDate to, Long accountId) {
+        return load(user, from, to, accountId, false);
+    }
+
+    /**
+     * @param from      null, together with to, for the month of the newest data
+     * @param accountId null for all joint accounts
+     * @throws NotFoundException also if there is no joint account
+     */
+    CashFlowData loadJoint(User user, LocalDate from, LocalDate to, Long accountId) {
+        return load(user, from, to, accountId, true);
+    }
+
+    private CashFlowData load(User user, LocalDate from, LocalDate to, Long accountId, boolean ofJoint) {
         LocalDate today = LocalDate.now(clock);
         check(from, to, today);
-        List<BankAccount> personal = accounts.findByUserOrderById(user).stream().filter(account -> !account.isJoint()).toList();
-        List<BankAccount> chosen = accountId == null ? personal : List.of(personal.stream()
+        Map<Boolean, List<BankAccount>> byJoint = accounts.findByUserOrderById(user).stream()
+                .collect(Collectors.partitioningBy(BankAccount::isJoint));
+        List<BankAccount> ofView = byJoint.get(ofJoint);
+        if (ofJoint && ofView.isEmpty()) {
+            throw new NotFoundException("Joint account not found");
+        }
+        List<BankAccount> chosen = accountId == null ? ofView : List.of(ofView.stream()
                 .filter(account -> account.getId().equals(accountId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("Bank account not found")));
-        Map<Long, DataCoverage> coverage = coverage(user, personal);
+        Map<Long, DataCoverage> coverage = coverage(user, ofView);
         Period period = from == null ? newestMonth(chosen, coverage, today) : new Period(from, to);
 
         List<DataCoverage> data = chosen.stream().map(account -> coverage.get(account.getId())).toList();
         List<YearMonth> shown = monthsShown(period, data);
         List<YearMonth> compared = period.isMonth() ? monthsToCompare(period, data, today) : List.of();
-        return new CashFlowData(today, period, personal, chosen, coverage, shown, compared,
+        return new CashFlowData(today, period, byJoint.get(false), byJoint.get(true), ofJoint, chosen, coverage, shown, compared,
                 entries(user, chosen, period.withAll(shown).withAll(compared)));
     }
 
@@ -125,12 +144,12 @@ public class CashFlowSource {
     }
 
     /** An OTP statement says how far it goes. For Revolut only its last transaction is known. */
-    private Map<Long, DataCoverage> coverage(User user, List<BankAccount> personal) {
+    private Map<Long, DataCoverage> coverage(User user, List<BankAccount> ofView) {
         Map<Long, LocalDate> lastDays = new HashMap<>();
         confirmedBalances.findByUser(user).forEach(balance -> lastDays.put(balance.getStatementImport().getId(), balance.getDay()));
         Map<Long, List<Span>> spans = imports.findByUser(user).stream().collect(Collectors.groupingBy(
                 one -> one.getAccount().getId(), Collectors.mapping(one -> span(one, lastDays.get(one.getId())), Collectors.toList())));
-        return personal.stream().map(BankAccount::getId)
+        return ofView.stream().map(BankAccount::getId)
                 .collect(Collectors.toMap(id -> id, id -> new DataCoverage(spans.getOrDefault(id, List.of()))));
     }
 
@@ -144,25 +163,35 @@ public class CashFlowSource {
                 period.to().plusDays(1).atStartOfDay());
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
-        return new CashFlowEntries(found, categories(user, found), exchangeRates.between(currencies, period.from(), period.to()), main);
+        Meanings meanings = meanings(user, found);
+        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), exchangeRates.between(currencies, period.from(), period.to()), main);
     }
 
-    /** What each transaction counts as, by its id. One without a category is missing. */
-    private Map<Long, Category> categories(User user, List<BankTransaction> found) {
+    /** What transactions count as, by their ids. One without a category is in neither. */
+    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions) {
+    }
+
+    private Meanings meanings(User user, List<BankTransaction> found) {
+        Map<Long, Category> categories = new HashMap<>();
+        Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
         Set<Long> moves = moves(found);
         Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
-        Map<Long, Category> categories = new HashMap<>();
         for (BankTransaction transaction : found) {
             TransferPairDto pair = pairs.get(transaction.getId());
             PairType type = moves.contains(transaction.getId()) ? PairType.OWN_TRANSFER : typeOf(pair);
+            Contribution contribution = JointContributions.of(transaction, type);
+            if (contribution != Contribution.NONE) {
+                contributions.put(transaction.getId(), contribution);
+                continue;
+            }
             Category category = type == null ? transaction.getCategory()
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
             }
         }
-        return categories;
+        return new Meanings(categories, contributions);
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

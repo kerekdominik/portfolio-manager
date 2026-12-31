@@ -10,6 +10,8 @@
       {{ pairLabel(transaction.pair, transaction.amount) }}
     }
   </small>
+} @else if (contribution) {
+  <small class="contribution">{{ contribution | t }}</small>
 } @else if (!transaction.move) {
   <small class="category" [class.needs-category]="!current || lacksPlace">
     @if (current) {

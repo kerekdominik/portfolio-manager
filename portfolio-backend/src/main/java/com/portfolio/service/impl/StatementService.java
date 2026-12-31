@@ -78,8 +78,18 @@ public class StatementService {
      * @param shop        for card payments only
      * @param partnerHash for transfers only
      * @param move        money moved to, from or between pockets
+     * @param joint       whether it is of a joint account, false until the account is known
      */
-    private record MarkedRow(int number, StatementRow row, String fingerprint, String shop, String partnerHash, boolean move) {
+    private record MarkedRow(int number, StatementRow row, String fingerprint, String shop, String partnerHash, boolean move, boolean joint) {
+
+        MarkedRow of(boolean jointAccount) {
+            return new MarkedRow(number, row, fingerprint, shop, partnerHash, move, jointAccount);
+        }
+
+        /** What is remembered does not count for it, only a category chosen for itself. */
+        boolean paidIn() {
+            return !move && JointContributions.isPaidIn(joint, row.kind(), row.amount());
+        }
 
         String partnerName() {
             return move || row.inPockets() ? null : row.partnerName();
@@ -87,7 +97,7 @@ public class StatementService {
 
         /** @return null if it has no category, or if nothing tells which others are the same */
         CategoryKey categoryKey() {
-            return move ? null : CategoryKey.of(row.kind(), shop, partnerHash, row.amount());
+            return move || paidIn() ? null : CategoryKey.of(row.kind(), shop, partnerHash, row.amount());
         }
     }
 
@@ -159,8 +169,17 @@ public class StatementService {
         }
 
         boolean joint() {
-            return account.map(BankAccount::isJoint).orElseGet(() -> choice != null && Boolean.TRUE.equals(choice.joint()));
+            return isJoint(account, choice);
         }
+    }
+
+    /** @param choice of a new account, or null */
+    private static boolean isJoint(Optional<BankAccount> account, AccountChoiceDto choice) {
+        return account.map(BankAccount::isJoint).orElseGet(() -> choice != null && Boolean.TRUE.equals(choice.joint()));
+    }
+
+    private static List<MarkedRow> onAccount(List<MarkedRow> rows, boolean joint) {
+        return rows.stream().map(row -> row.of(joint)).toList();
     }
 
     /**
@@ -180,7 +199,7 @@ public class StatementService {
                 refuseIfSavedElsewhere(rows, choice.accountId(), currency, user);
             }
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
-            sections.add(new Section(currency, rows, account, choice, saved));
+            sections.add(new Section(currency, onAccount(rows, isJoint(account, choice)), account, choice, saved));
         });
         Map<CategoryKey, CategoryChoice> rules = categoryRules.rules(user);
         Known known = new Known(rules, suggestions.suggest(statement.categoryKeys(), rules.keySet()), new HashMap<>(), statement.bank(),
@@ -284,11 +303,11 @@ public class StatementService {
         // two uploads at once would not see each other's rows
         users.lock(user.getId());
         MarkedStatement statement = read(user, file);
-        Map<String, List<MarkedRow>> sections = statement.sections();
         Map<String, AccountChoiceDto> chosen = byCurrency(choices);
-        if (!chosen.keySet().containsAll(sections.keySet())) {
+        if (!chosen.keySet().containsAll(statement.sections().keySet())) {
             throw unclearChoice();
         }
+        Map<String, List<MarkedRow>> sections = onAccounts(statement.sections(), chosen, user);
         if (statement.hasBalances() && !confirmed && sections.values().stream().flatMap(rows -> byProduct(rows).values().stream())
                 .anyMatch(rows -> check(rows).brokenAt() != null)) {
             throw new InvalidStatementException(
@@ -326,6 +345,16 @@ public class StatementService {
         int named = statement.partnerNames().entrySet().stream()
                 .mapToInt(partner -> transactions.giveName(user, Set.of(partner.getKey()), partner.getValue())).sum();
         return new SavedStatementDto(added, named);
+    }
+
+    private Map<String, List<MarkedRow>> onAccounts(Map<String, List<MarkedRow>> sections, Map<String, AccountChoiceDto> chosen, User user) {
+        Map<String, List<MarkedRow>> known = new LinkedHashMap<>();
+        sections.forEach((currency, rows) -> {
+            AccountChoiceDto choice = chosen.get(currency);
+            Optional<BankAccount> account = Optional.ofNullable(choice.accountId()).flatMap(id -> accounts.findByIdAndUser(id, user));
+            known.put(currency, onAccount(rows, isJoint(account, choice)));
+        });
+        return known;
     }
 
     private boolean hasNew(List<MarkedRow> rows, Optional<BankAccount> account) {
@@ -443,7 +472,7 @@ public class StatementService {
             StatementRow row = statement.rows().get(number);
             String fingerprint = row.completed() ? fingerprint(row, numberHash, user, seen) : null;
             sections.computeIfAbsent(row.currency(), currency -> new ArrayList<>())
-                    .add(new MarkedRow(number, row, fingerprint, shop(row), partnerHash(row, user), moves.contains(number)));
+                    .add(new MarkedRow(number, row, fingerprint, shop(row), partnerHash(row, user), moves.contains(number), false));
         }
         return new MarkedStatement(statement.bank(), numberHash, statement.lastDay(), statement.dayOver(), statement.rowsMayBeMissing(), sections);
     }
@@ -616,7 +645,7 @@ public class StatementService {
         CategoryKey key = categorisable ? marked.categoryKey() : null;
         CategoryChoice choice = categorisable ? known.choice(marked) : CategoryChoice.NONE;
         return new RowDto(marked.number(), day, row.startedAt(), row.shown(), row.amount(), row.fee(), row.balance(), status, categorisable,
-                choice.category() == null ? null : choice.category().getId(), key == null ? null : key.by(), known.number(key),
+                categorisable && marked.paidIn(), choice.category() == null ? null : choice.category().getId(), key == null ? null : key.by(), known.number(key),
                 choice.investedIn(), pair, known.isDecidedEachTime(key), known.suggestedId(key));
     }
 }

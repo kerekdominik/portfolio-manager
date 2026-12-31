@@ -65,4 +65,14 @@ describe('Sankey', () => {
   it('is not there if no money moved', () => {
     expect(sankeyOf(flow({}))).toBeNull();
   });
+
+  it('starts with who paid into a joint account, and shows what went back to the user on the other side', () => {
+    const paidIn = partsOf(flow({contributions: {byUser: 500, byOthers: 300}, income: [own('Job', 100)], spending: [own('Food', 200)], saved: 700}));
+    expect(lines(paidIn.sources)).toEqual(['Paid in by you 500', 'Paid in by others 300', 'Job 100']);
+    expect(lines(paidIn.uses)).toEqual(['Food 200', 'Stayed on the account 700']);
+
+    const wentBack = partsOf(flow({contributions: {byUser: -50, byOthers: 0}, spending: [own('Food', 200)], saved: -250}));
+    expect(lines(wentBack.sources)).toEqual(['From the balance before 250']);
+    expect(lines(wentBack.uses)).toEqual(['Food 200', 'Paid back to you 50']);
+  });
 });

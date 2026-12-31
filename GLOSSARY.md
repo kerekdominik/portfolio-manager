@@ -33,7 +33,7 @@ A bank account the user shares with someone else. It has its own view and is not
 _Avoid_: Shared account
 
 **Contribution**:
-Money paid into a joint account, by the user or by others.
+Money paid into a joint account, by the user or by others. What goes back to the user makes theirs less. It is neither income nor spending of the joint account.
 
 **Investment account**:
 A place where holdings are kept: an IBKR account, a TBSZ at IBKR, or Manual for everything entered by hand.
@@ -99,7 +99,7 @@ _Avoid_: Masked name, initials
 A category every user has and nobody can change. Its name depends on the language.
 
 **Remembered category**:
-The category that all transactions of the same shop, partner or kind get, past and future, after the user chose it for one of them.
+The category that all transactions of the same shop, partner or kind get, past and future, after the user chose it for one of them. Contributions never get one.
 _Avoid_: Rule (in the app)
 
 **Suggested category**:
