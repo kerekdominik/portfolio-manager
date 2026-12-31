@@ -69,8 +69,47 @@ class KnownShopsTest {
 
     /** "Bolt" is Hungarian for a shop. */
     @ParameterizedTest
-    @CsvSource({"Bolt,TRANSPORT", "BOLT 2612011234,TRANSPORT", "Bolt.eu/o/2612011234,TRANSPORT", "Sarki Bolt,", "Bolt a sarkon,", "Reserved,SHOPPING", "Reserved Table,"})
+    @CsvSource({"Bolt,TRANSPORT", "BOLT 2612011234,TRANSPORT", "Bolt.eu/o/2612011234,TRANSPORT", "Sarki Bolt,", "Bolt a sarkon,", "Bolt Budapest,TRANSPORT", "Bolt 24,", "Reserved,SHOPPING", "Reserved Table,"})
     void testKnowsANameThatIsAlsoAWordOnlyByItself(String shop, StandardCategory expected) {
+        assertEquals(Optional.ofNullable(expected), KnownShops.categoryOf(shop));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Mango Aréna Plaza,SHOPPING", "DOUGLAS ÁRKÁD,SHOPPING", "Total Budapest,TRANSPORT", "Boots London,HEALTH", "DIGI Kft,HOUSING",
+            "Mango BP,SHOPPING", "MANGO 12 ÁRKÁD GYŐR,SHOPPING", "Mango Juice Budapest,"
+    })
+    void testKnowsANameThatIsAlsoAWordNextToATownACentreOrACompanyForm(String shop, StandardCategory expected) {
+        assertEquals(Optional.ofNullable(expected), KnownShops.categoryOf(shop));
+    }
+
+    /** "Bp." is short for Budapest. */
+    @ParameterizedTest
+    @CsvSource({
+            "BP,TRANSPORT", "BP 0123,TRANSPORT", "LIDL BP,GROCERIES", "SPAR 1234 BP.,GROCERIES", "TESCO EXPRESSZ BP,GROCERIES",
+            "KFC BP,EATING_OUT", "Sarki Pékség Bp.,", "Minta Kft. Bp.,", "Kft. Bp.,", "Budapest Bp.,"
+    })
+    void testTakesBpForAShopOnlyByItself(String shop, StandardCategory expected) {
+        assertEquals(Optional.ofNullable(expected), KnownShops.categoryOf(shop));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "METRO 12 BUDAPEST,GROCERIES", "METRO KERESKEDELMI KFT,GROCERIES", "Metro Madrid,TRANSPORT", "Metro Station,",
+            "MCDONALD S 12,EATING_OUT", "DOMINO S PIZZA,EATING_OUT", "SPARMARKET,GROCERIES", "EON,HOUSING", "AMZN Prime,SUBSCRIPTIONS",
+            "CARREFOUR S.A.,GROCERIES"
+    })
+    void testKnowsOtherSpellings(String shop, StandardCategory expected) {
+        assertEquals(Optional.ofNullable(expected), KnownShops.categoryOf(shop));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Müller Cukrászda,", "Penny Lane Pub,", "Parking Hotel,", "Autópálya Étterem,", "Taxi Söröző,", "Patika Bisztró,", "PATIKA ETTEREM 2,",
+            "Shell Bár,", "Shell Pékség,", "Spar Kávézó,", "KFC Hotel,",
+            "KFC Étterem,EATING_OUT", "Starbucks Kávézó,EATING_OUT", "IKEA Étterem Budapest,EATING_OUT"
+    })
+    void testSuggestsNothingIfAnotherTradeStandsBesideTheName(String shop, StandardCategory expected) {
         assertEquals(Optional.ofNullable(expected), KnownShops.categoryOf(shop));
     }
 
@@ -106,8 +145,8 @@ class KnownShopsTest {
         assertTrue(all.size() >= 150, "only " + all.size());
         assertEquals(all.size(), all.stream().map(KnownShops.Shop::words).distinct().count());
         all.forEach(shop -> {
-            assertEquals(Optional.of(shop.category()), KnownShops.categoryOf(shop.words()), shop.words());
-            assertEquals(CategoryType.SPENDING, shop.category().getType(), shop.words());
+            assertEquals(Optional.of(shop.category()), KnownShops.categoryOf(String.join(" ", shop.words())), shop.toString());
+            assertEquals(CategoryType.SPENDING, shop.category().getType(), shop.toString());
         });
     }
 }

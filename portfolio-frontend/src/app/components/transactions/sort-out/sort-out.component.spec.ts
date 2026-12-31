@@ -257,6 +257,24 @@ describe('SortOutComponent', () => {
 
   const selected = () => Array.from(page.querySelectorAll<HTMLSelectElement>('.line select'), select => select.value);
 
+  function confirmed(transactionIds: number[], answer: object = before) {
+    const request = http.expectOne('/api/uncategorised/suggested');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({transactionIds});
+    request.flush(answer);
+  }
+
+  it('leaves out a line for which something else is being chosen when all are confirmed', () => {
+    open([lidl, mol]);
+    choose('.line select', '23');
+    expect(text('.confirm-all')).toBe('Confirm all suggestions shown (1)');
+
+    press('.confirm-all');
+    confirmed([30]);
+    list([lidl]);
+    expect(text('.undo-bar')).toContain('MOL 7: Transport');
+  });
+
   it('fills in a suggestion, marks it and saves it only when it is confirmed', () => {
     open([cafe, lidl]);
     expect(selected()).toEqual(['', '21']);
@@ -265,7 +283,7 @@ describe('SortOutComponent', () => {
 
     expect(page.querySelector('.confirm')!.getAttribute('aria-label')).toBe('Confirm the suggestion: LIDL 0123');
     press('.confirm');
-    saved({transactionIds: [20], categoryId: 21, investedIn: null, onlyThese: false});
+    confirmed([20]);
     list([cafe]);
 
     expect(page.querySelector('.suggested')).toBeNull();
@@ -279,7 +297,7 @@ describe('SortOutComponent', () => {
     expect(text('.confirm-all')).toBe('Confirm all suggestions shown (2)');
 
     press('.confirm-all');
-    saved({transactionIds: [20, 30], suggested: true}, {transactionIds: [20, 30], remembered: []});
+    confirmed([20, 30], {transactionIds: [20, 30], remembered: []});
     list([]);
     expect(text('.undo-bar')).toContain('2 suggestions confirmed');
 
@@ -309,7 +327,7 @@ describe('SortOutComponent', () => {
     fixture.detectChanges();
     expect(text('.suggested')).toBe('Javasolt');
     press('.confirm-all');
-    http.expectOne('/api/uncategorised').flush({error: 'Some of these transactions have no suggestion any more'}, {status: 409, statusText: 'Conflict'});
+    http.expectOne('/api/uncategorised/suggested').flush({error: 'Some of these transactions have no suggestion any more'}, {status: 409, statusText: 'Conflict'});
     list([cafe]);
 
     expect(text('.failure')).toBe('Némelyik tranzakcióhoz már nincs javaslat');

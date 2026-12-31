@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,8 +19,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     Optional<Category> findAvailable(Long id, User user);
 
     Optional<Category> findByStandard(StandardCategory standard);
-
-    List<Category> findByStandardIn(Collection<StandardCategory> standards);
 
     boolean existsByStandard(StandardCategory standard);
 

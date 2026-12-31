@@ -3,7 +3,6 @@ package com.portfolio.service.impl;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.entity.enums.StandardCategory;
-import com.portfolio.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +10,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Proposes a category for well-known shops. It counts only once the user confirms it. */
@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CategorySuggestionService {
 
-    private final CategoryRepository categories;
+    private final OwnTransferService standardCategories;
 
     /**
      * @param remembered what the user has said something about, also that they decide each time, which goes first
@@ -31,8 +31,8 @@ public class CategorySuggestionService {
         if (known.isEmpty()) {
             return Map.of();
         }
-        Map<StandardCategory, Category> standard = categories.findByStandardIn(Set.copyOf(known.values())).stream()
-                .collect(Collectors.toMap(Category::getStandard, category -> category));
+        Map<StandardCategory, Category> standard = known.values().stream().distinct()
+                .collect(Collectors.toMap(Function.identity(), standardCategories::standard));
         return known.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, shop -> standard.get(shop.getValue())));
     }
 }

@@ -140,38 +140,59 @@ public class SortOutService {
     @Transactional
     public SortedOutDto choose(User user, SortOutDto request) {
         users.lock(user.getId());
-        refuseMixed(request);
-        boolean suggested = Boolean.TRUE.equals(request.suggested());
-        boolean decideEachTime = Boolean.TRUE.equals(request.decideEachTime());
-        CategoryChoice choice = suggested || decideEachTime ? CategoryChoice.NONE
-                : categories.choice(user, request.categoryId(), request.investedIn());
-        // also those of joint accounts, because the choice counts for the shop or partner everywhere
-        List<BankTransaction> open = withoutCategory(accounts.findByUserOrderById(user), FIRST_DAY, LAST_DAY);
-        List<BankTransaction> chosen = chosen(open, request.transactionIds());
-        if (Boolean.TRUE.equals(request.onlyThese())) {
-            return new SortedOutDto(give(chosen, transaction -> choice), List.of());
-        }
-        Map<CategoryKey, BankTransaction> lines = lines(chosen);
-        Map<CategoryKey, CategoryChoice> before = rules.rules(user);
-        Map<CategoryKey, CategoryChoice> choices = suggested ? suggested(lines.keySet(), before.keySet())
-                : lines.keySet().stream().collect(Collectors.toMap(Function.identity(), key -> choice));
-        List<RememberedBeforeDto> remembered = lines.entrySet().stream()
-                .map(line -> toDto(line.getValue(), before.get(line.getKey()))).toList();
-        lines.keySet().forEach(key -> rules.save(user, key, choices.get(key)));
-        List<BankTransaction> same = decideEachTime ? List.of()
-                : open.stream().filter(transaction -> lines.containsKey(CategoryKey.of(transaction))).toList();
-        return new SortedOutDto(give(same, transaction -> choices.get(CategoryKey.of(transaction))), remembered);
-    }
-
-    private static void refuseMixed(SortOutDto request) {
         boolean onlyThese = Boolean.TRUE.equals(request.onlyThese());
         boolean decideEachTime = Boolean.TRUE.equals(request.decideEachTime());
         if (onlyThese && decideEachTime) {
             throw new InvalidStatementException("Choose a category for a single transaction");
         }
-        if (Boolean.TRUE.equals(request.suggested()) && (onlyThese || decideEachTime || request.categoryId() != null)) {
-            throw new InvalidStatementException("Either confirm the suggestions or choose a category");
+        CategoryChoice choice = decideEachTime ? CategoryChoice.NONE : categories.choice(user, request.categoryId(), request.investedIn());
+        List<BankTransaction> open = withoutCategory(user);
+        List<BankTransaction> chosen = chosen(open, request.transactionIds());
+        if (onlyThese) {
+            return new SortedOutDto(give(chosen, transaction -> choice), List.of());
         }
+        Map<CategoryKey, BankTransaction> lines = lines(chosen);
+        return remember(user, open, lines, rules.rules(user), lines.keySet().stream().collect(Collectors.toMap(Function.identity(), key -> choice)));
+    }
+
+    /**
+     * Gives each line the category suggested for it. Nothing is changed if one of them has none any more, for example
+     * because the user has decided something else for the shop since.
+     *
+     * @return what was there before, to undo it
+     */
+    @Transactional
+    public SortedOutDto confirmSuggestions(User user, List<Long> transactionIds) {
+        users.lock(user.getId());
+        List<BankTransaction> open = withoutCategory(user);
+        Map<CategoryKey, BankTransaction> lines = lines(chosen(open, transactionIds));
+        Map<CategoryKey, CategoryChoice> before = rules.rules(user);
+        Map<CategoryKey, Category> suggested = suggestions.suggest(lines.keySet(), before.keySet());
+        if (suggested.size() < lines.size()) {
+            throw new ConflictException("Some of these transactions have no suggestion any more");
+        }
+        return remember(user, open, lines, before, suggested.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, line -> new CategoryChoice(line.getValue(), null))));
+    }
+
+    /** Also those of joint accounts, because a choice counts for the shop or partner everywhere. */
+    private List<BankTransaction> withoutCategory(User user) {
+        return withoutCategory(accounts.findByUserOrderById(user), FIRST_DAY, LAST_DAY);
+    }
+
+    /**
+     * @param open    all transactions without a category
+     * @param before  what is remembered so far
+     * @param choices for each of the lines
+     */
+    private SortedOutDto remember(User user, List<BankTransaction> open, Map<CategoryKey, BankTransaction> lines,
+                                  Map<CategoryKey, CategoryChoice> before, Map<CategoryKey, CategoryChoice> choices) {
+        List<RememberedBeforeDto> remembered = lines.entrySet().stream()
+                .map(line -> toDto(line.getValue(), before.get(line.getKey()))).toList();
+        choices.forEach((key, choice) -> rules.save(user, key, choice));
+        Function<BankTransaction, CategoryChoice> choiceOf = transaction -> choices.getOrDefault(CategoryKey.of(transaction), CategoryChoice.NONE);
+        List<BankTransaction> same = open.stream().filter(transaction -> choiceOf.apply(transaction).category() != null).toList();
+        return new SortedOutDto(give(same, choiceOf), remembered);
     }
 
     /** @return one of the transactions of each line */
@@ -185,14 +206,6 @@ public class SortOutService {
             lines.putIfAbsent(key, transaction);
         }
         return lines;
-    }
-
-    private Map<CategoryKey, CategoryChoice> suggested(Set<CategoryKey> lines, Set<CategoryKey> remembered) {
-        Map<CategoryKey, Category> suggested = suggestions.suggest(lines, remembered);
-        if (suggested.size() < lines.size()) {
-            throw new ConflictException("Some of these transactions have no suggestion any more");
-        }
-        return suggested.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, line -> new CategoryChoice(line.getValue(), null)));
     }
 
     private static List<BankTransaction> chosen(List<BankTransaction> open, List<Long> ids) {

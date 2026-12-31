@@ -121,7 +121,7 @@ class SortOutServiceTest {
         givenWithoutCategory(newest, older, other);
         when(rules.rules(user)).thenReturn(Map.of());
 
-        SortedOutDto before = service.choose(user, new SortOutDto(List.of(9L), 3L, null, null, null, null));
+        SortedOutDto before = service.choose(user, new SortOutDto(List.of(9L), 3L, null, null, null));
 
         verify(rules).save(user, CAFE, new CategoryChoice(eatingOut, null));
         assertSame(eatingOut, older.getCategory());
@@ -133,7 +133,7 @@ class SortOutServiceTest {
     @Test
     void testRefusesALineForATransactionThatNamesNoShop() {
         givenWithoutCategory(card(8, null));
-        SortOutDto choice = new SortOutDto(List.of(8L), 3L, null, null, null, null);
+        SortOutDto choice = new SortOutDto(List.of(8L), 3L, null, null, null);
 
         assertThrows(InvalidStatementException.class, () -> service.choose(user, choice));
         verify(rules, never()).save(any(), any(), any());

@@ -166,14 +166,15 @@ export class SortOutComponent implements OnInit {
   }
 
   /** Nothing is confirmed without being seen. */
-  get shownSuggestions(): number[] {
-    return this.shown.filter(({suggestedCategoryId}) => suggestedCategoryId !== null).map(({transactionId}) => transactionId);
+  get shownSuggestions(): Line[] {
+    return this.shown.filter(line => this.suggestedFor(line) !== null);
   }
 
-  confirmAll(): void {
-    const ids = this.shownSuggestions;
-    const text = t(ids.length === 1 ? 'sortOut.confirmedOne' : 'sortOut.confirmed', {count: ids.length});
-    this.send(this.service.confirmSuggestions(ids), before => this.done.push({text, before}));
+  confirm(lines: Line[]): void {
+    const [{suggestedCategoryId}] = lines;
+    const text = lines.length === 1 ? `${sameName(lines[0])}: ${this.describe({categoryId: suggestedCategoryId!, investedIn: null})}`
+      : t('sortOut.confirmed', {count: lines.length});
+    this.send(this.service.confirmSuggestions(lines.map(({transactionId}) => transactionId)), before => this.done.push({text, before}));
   }
 
   decideEachTime(target: Line | 'ticked'): void {

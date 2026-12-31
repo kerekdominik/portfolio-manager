@@ -89,7 +89,7 @@ export class SortOutService {
 
   /** Each line gets the category that is suggested for it. */
   confirmSuggestions(transactionIds: number[]): Observable<Before> {
-    return this.http.put<Before>(`${this.url}/uncategorised`, {transactionIds, suggested: true});
+    return this.http.put<Before>(`${this.url}/uncategorised/suggested`, {transactionIds});
   }
 
   undo(before: Before): Observable<void> {

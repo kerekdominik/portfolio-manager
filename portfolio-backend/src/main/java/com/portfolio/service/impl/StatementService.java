@@ -359,25 +359,44 @@ public class StatementService {
         Set<Integer> newRows = newRows(user, sections, chosenAccounts);
         Map<Integer, MarkedRow> rows = sections.values().stream().flatMap(List::stream)
                 .collect(Collectors.toMap(MarkedRow::number, Function.identity()));
-        Set<CategoryKey> rememberedBefore = categoryRules.rules(user).keySet();
         Map<Integer, CategoryChoice> chosen = new HashMap<>();
+        List<RowCategoryDto> confirmed = new ArrayList<>();
         for (RowCategoryDto choice : choices) {
             if (choice == null || choice.categoryId() == null || !rows.containsKey(choice.row())) {
                 throw new InvalidStatementException("A category was chosen for a row that is not in the statement");
             }
+            if (Boolean.TRUE.equals(choice.suggested())) {
+                confirmed.add(choice);
+                continue;
+            }
             CategoryChoice category = CategoryChoice.of(categories.available(user, choice.categoryId()), choice.investedIn());
+            chosen.put(choice.row(), category);
             CategoryKey key = rows.get(choice.row()).categoryKey();
-            boolean forAll = Boolean.TRUE.equals(choice.all()) && key != null && newRows.contains(choice.row());
-            if (!Boolean.TRUE.equals(choice.suggested())) {
-                chosen.put(choice.row(), category);
-                if (forAll) {
-                    categoryRules.remember(user, key, category);
-                }
-            } else if (forAll && !rememberedBefore.contains(key)) {
-                categoryRules.confirm(user, key, category);
+            if (Boolean.TRUE.equals(choice.all()) && key != null && newRows.contains(choice.row())) {
+                categoryRules.remember(user, key, category);
             }
         }
+        if (!confirmed.isEmpty()) {
+            confirmSuggestions(user, confirmed, rows, newRows);
+        }
         return chosen;
+    }
+
+    /** What was remembered since the preview, or is chosen for the shop now, goes before a suggestion. */
+    private void confirmSuggestions(User user, List<RowCategoryDto> confirmed, Map<Integer, MarkedRow> rows, Set<Integer> newRows) {
+        List<CategoryKey> keys = confirmed.stream().map(choice -> rows.get(choice.row()).categoryKey()).filter(Objects::nonNull).toList();
+        Map<CategoryKey, Category> current = suggestions.suggest(keys, Set.of());
+        Set<CategoryKey> remembered = categoryRules.rules(user).keySet();
+        for (RowCategoryDto choice : confirmed) {
+            CategoryKey key = rows.get(choice.row()).categoryKey();
+            Category category = key == null ? null : current.get(key);
+            if (category == null || !category.getId().equals(choice.categoryId()) || !Boolean.TRUE.equals(choice.all())) {
+                throw new InvalidStatementException("A suggestion does not fit the shop. Choose the file again");
+            }
+            if (newRows.contains(choice.row()) && !remembered.contains(key)) {
+                categoryRules.confirm(user, key, new CategoryChoice(category, null));
+            }
+        }
     }
 
     private Set<Integer> newRows(User user, Map<String, List<MarkedRow>> sections, Map<String, AccountChoiceDto> chosenAccounts) {

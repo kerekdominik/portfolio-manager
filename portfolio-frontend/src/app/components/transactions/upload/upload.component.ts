@@ -186,12 +186,7 @@ export class UploadComponent implements OnInit {
     return this.effectiveChoice(row)?.all ?? null;
   }
 
-  /**
-   * A first category of a shop is for all of its rows, also instead of a suggestion. One of a person is not, because they can pay for different things,
-   * and neither is a change of a category that is known already.
-   */
-  categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
-      ?? (row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND') && !row.decideEachTime && (this.categoryOf(row) === null || this.isSuggested(row))),
+  categorise(row: StatementRow, categoryId: number, all = this.forAll(row) ?? this.isFirstOfShopOrKind(row),
              investedIn: InvestmentAccount | null = null): void {
     if (all) {
       // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back
@@ -202,6 +197,16 @@ export class UploadComponent implements OnInit {
     this.chosen.delete(row.number);
     this.chosen.set(row.number, {categoryId, all, investedIn});
     this.assignCategories();
+  }
+
+  /**
+   * A first category of a shop is for all of its rows, also instead of a suggestion. One of a person is not, because they
+   * can pay for different things, and neither is a change of a category that is known already.
+   */
+  private isFirstOfShopOrKind(row: StatementRow): boolean {
+    const isShopOrKind = row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND');
+    const isFirst = this.categoryOf(row) === null || this.isSuggested(row);
+    return isShopOrKind && isFirst && !row.decideEachTime;
   }
 
   isSuggested(row: StatementRow): boolean {

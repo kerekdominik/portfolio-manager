@@ -20,6 +20,8 @@ class SortOutApiTest extends StatementApiSupport {
 
     private static final String ACCOUNT = "[{\"currency\":\"%s\",\"newName\":\"%s\",\"joint\":%b}]";
 
+    private static final String SUGGESTED = "/api/uncategorised/suggested";
+
     private String token;
 
     @BeforeEach
@@ -63,6 +65,16 @@ class SortOutApiTest extends StatementApiSupport {
 
     private String chosen(String choice, JsonNode... lines) throws Exception {
         HttpResponse<String> response = choose(choice, lines);
+        assertEquals(200, response.statusCode(), response.body());
+        return response.body();
+    }
+
+    private HttpResponse<String> confirm(JsonNode... lines) throws Exception {
+        return put(SUGGESTED, "{\"transactionIds\":%s}".formatted(Arrays.stream(lines).map(line -> line.path("transactionId").asLong()).toList()), token);
+    }
+
+    private String confirmed(JsonNode... lines) throws Exception {
+        HttpResponse<String> response = confirm(lines);
         assertEquals(200, response.statusCode(), response.body());
         return response.body();
     }
@@ -460,7 +472,7 @@ class SortOutApiTest extends StatementApiSupport {
                 card("2026-12-03", "MOL 7", "-4.00"));
         JsonNode lines = lines("?from=2026-01-01");
 
-        String before = chosen("\"suggested\":true", lines.get(0), lines.get(1), lines.get(2));
+        String before = confirmed(lines.get(0), lines.get(1), lines.get(2));
 
         assertEquals(List.of(transport, groceries, groceries, groceries), categories());
         assertEquals(3, remembered().size());
@@ -485,25 +497,24 @@ class SortOutApiTest extends StatementApiSupport {
         assertTrue(lines().get(1).path("suggestedCategoryId").isNull());
         // nothing is confirmed if one of them has no suggestion, or none any more
         for (JsonNode line : lines()) {
-            HttpResponse<String> response = choose("\"suggested\":true", line);
+            HttpResponse<String> response = confirm(line);
             assertEquals(409, response.statusCode());
             assertEquals("Some of these transactions have no suggestion any more", json.readTree(response.body()).path("error").asText());
         }
-        assertEquals(409, choose("\"suggested\":true", lines.get(1)).statusCode());
+        assertEquals(409, confirm(lines.get(1)).statusCode());
         assertEquals(2, remembered().size());
     }
 
     @Test
-    void suggestionsAreConfirmedOnlyForWholeLines() throws Exception {
+    void onlyTheUsersOwnSuggestionsCanBeConfirmed() throws Exception {
         saved(card("2026-12-01", "Lidl", "-1.00"));
-        JsonNode lidl = lines().get(0);
+        String lidl = "{\"transactionIds\":[%d]}".formatted(lines().get(0).path("transactionId").asLong());
 
-        assertEquals(400, choose("\"suggested\":true,\"onlyThese\":true", lidl).statusCode());
-        assertEquals(400, choose("\"suggested\":true,\"decideEachTime\":true", lidl).statusCode());
-        assertEquals(400, choose("\"suggested\":true," + category(standard("OTHER")), lidl).statusCode());
-        assertEquals(409, put("/api/uncategorised", "{\"transactionIds\":[%d],\"suggested\":true}"
-                .formatted(lidl.path("transactionId").asLong()), signUp()).statusCode());
+        assertEquals(409, put(SUGGESTED, lidl, signUp()).statusCode());
+        assertEquals(400, put(SUGGESTED, "{\"transactionIds\":[]}", token).statusCode());
         assertEquals(1, lines().size());
+        assertEquals(200, put(SUGGESTED, lidl, token).statusCode());
+        assertEquals(409, put(SUGGESTED, lidl, token).statusCode());
     }
 
     @Test
@@ -591,8 +602,25 @@ class SortOutApiTest extends StatementApiSupport {
 
         assertEquals(Arrays.asList((Long) null), categories());
         assertEquals(0, remembered().size());
-        assertEquals(404, upload("/api/statements?confirmed=true", HEADER + card("2026-12-02", "Lidl", "-1.00"), into(onlyAccount(token)),
-                confirmed(0, 999_999), token).statusCode());
+    }
+
+    @Test
+    void savingRefusesWhatIsNotTheSuggestionForTheShop() throws Exception {
+        long groceries = standard("GROCERIES");
+        String lidl = card("2026-12-01", "Lidl", "-1.00");
+        String notForAll = "[{\"row\":0,\"categoryId\":%d,\"suggested\":true}]".formatted(groceries);
+
+        assertEquals("A suggestion does not fit the shop. Choose the file again", error(saving(confirmed(0, standard("OTHER")), lidl)));
+        assertEquals(400, saving(confirmed(0, 999_999), lidl).statusCode());
+        assertEquals(400, saving(notForAll, lidl).statusCode());
+        assertEquals(400, saving(confirmed(0, groceries), card("2026-12-01", "Bean Cafe", "-1.00")).statusCode());
+        assertEquals(400, saving(confirmed(0, groceries), transfer("2026-12-01", "To Lidl", "-1.00")).statusCode());
+        assertEquals(0, get("/api/transactions", token).path("transactions").size());
+        assertEquals(0, remembered().size());
+    }
+
+    private HttpResponse<String> saving(String categories, String row) throws Exception {
+        return upload("/api/statements?confirmed=true", HEADER + row, NEW_CURRENT, categories, token);
     }
 
     @Test

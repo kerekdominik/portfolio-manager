@@ -56,9 +56,10 @@
           </section>
         }
 
-        @if (shownSuggestions.length; as count) {
+        @let suggestions = shownSuggestions;
+        @if (suggestions.length) {
           <p class="hint">{{ 'sortOut.suggestionHint' | t }}</p>
-          <button type="button" class="confirm-all" [disabled]="busy" (click)="confirmAll()">{{ 'sortOut.confirmAll' | t:{count} }}</button>
+          <button type="button" class="confirm-all" [disabled]="busy" (click)="confirm(suggestions)">{{ 'sortOut.confirmAll' | t:{count: suggestions.length} }}</button>
         }
 
         <ul class="card list">
@@ -87,7 +88,7 @@
                                      [label]="'upload.categoryOf' | t:{text: sameName(line)}" (chosen)="choose(line, $event)" (invested)="invest(line, $event)"></app-category-select>
                 <span class="links">
                   @if (suggested !== null) {
-                    <button type="button" class="confirm" [disabled]="busy" (click)="choose(line, suggested)"
+                    <button type="button" class="confirm" [disabled]="busy" (click)="confirm([line])"
                             [attr.aria-label]="'sortOut.confirmFor' | t:{name: sameName(line)}">{{ 'sortOut.confirm' | t }}</button>
                   }
                   @if (canDecideEachTime(line)) {
