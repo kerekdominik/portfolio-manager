@@ -411,8 +411,14 @@ class CashFlowApiTest extends StatementApiSupport {
         assertTrue(flow.path("hasJointAccount").asBoolean());
         assertFalse(flow.toString().contains("I***"));
         assertFalse(output.getAll().contains("byOthers="));
+    }
+
+    @Test
+    void thePersonalViewOnlySaysThatThereIsAJointAccount() throws Exception {
+        String token = withAJointAccount();
 
         JsonNode personal = get(DECEMBER, token);
+
         assertEquals("0.0 4090.0", personal.path("moneyIn").asDouble() + " " + personal.path("moneyOut").asDouble());
         assertTrue(personal.path("hasJointAccount").asBoolean());
         assertTrue(personal.path("contributions").isNull());
