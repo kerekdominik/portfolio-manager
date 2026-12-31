@@ -30,6 +30,7 @@ export const en = {
   'nav.overview': 'Overview',
   'nav.holdings': 'Holdings',
   'nav.transactions': 'Transactions',
+  'nav.cashFlow': 'Cash flow',
   'nav.profile': 'Profile',
 
   'login.email': 'E-mail',

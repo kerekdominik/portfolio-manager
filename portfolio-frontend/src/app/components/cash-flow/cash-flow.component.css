@@ -1,0 +1,131 @@
+.heading,
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+h2,
+h3 {
+  margin: 0;
+  font: 700 16px var(--app-heading-font);
+}
+
+.data {
+  margin: 8px 0;
+  color: var(--app-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.data span + span::before {
+  content: ' · ';
+}
+
+.data b {
+  white-space: nowrap;
+}
+
+/* the accent is only for what can be pressed */
+button,
+.button {
+  min-width: 44px;
+  justify-content: center;
+  color: var(--app-accent);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 8px;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field select,
+.field input {
+  max-width: none;
+  padding: 0 8px;
+}
+
+.period {
+  min-height: 44px;
+  margin-top: 12px;
+}
+
+.warning {
+  margin: 8px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* a line of its own on a narrow screen */
+.warning .button {
+  margin-top: 8px;
+}
+
+.figures h3 {
+  color: var(--app-muted);
+  font: 400 14px Inter, sans-serif;
+}
+
+.figures p {
+  margin: 0;
+}
+
+.figures .saved {
+  font: 700 36px var(--app-heading-font);
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0 0;
+}
+
+dl div {
+  flex: 1;
+}
+
+dt {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+dd {
+  margin: 0;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.spent {
+  color: var(--app-spending);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+li + li {
+  border-top: 1px solid var(--app-line);
+}
+
+li b {
+  white-space: nowrap;
+}

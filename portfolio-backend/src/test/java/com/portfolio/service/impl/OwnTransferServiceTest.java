@@ -1,5 +1,7 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.statement.TransferPairDto;
+import com.portfolio.dto.statement.TransferPairDto.PairType;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
@@ -29,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -114,5 +117,17 @@ class OwnTransferServiceTest {
         when(transactions.findByIdAndUser(2L, user)).thenReturn(Optional.of(incoming));
 
         assertThrows(NotFoundException.class, () -> service.undo(user, 2));
+    }
+
+    @Test
+    void testFindsWhatAllPairedTransactionsOfTheUserAre() {
+        incoming.getAccount().setJoint(true);
+        when(pairs.findByUserAndUndone(user, false)).thenReturn(List.of(new TransferPair(outgoing, incoming, false)));
+        TransferPairDto toJoint = new TransferPairDto(PairType.JOINT_ACCOUNT, "Account 2", LocalDate.of(2026, 12, 1), 2L, null);
+        TransferPairDto fromPersonal = new TransferPairDto(PairType.CONTRIBUTION, "Account 1", LocalDate.of(2026, 12, 1), 1L, null);
+        when(mapper.toDto(incoming, PairType.JOINT_ACCOUNT)).thenReturn(toJoint);
+        when(mapper.toDto(outgoing, PairType.CONTRIBUTION)).thenReturn(fromPersonal);
+
+        assertEquals(Map.of(1L, toJoint, 2L, fromPersonal), service.pairsOf(user));
     }
 }

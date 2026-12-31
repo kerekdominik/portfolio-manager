@@ -55,7 +55,8 @@
   display: none;
 }
 
-@media (max-width: 599.98px) {
+/* the top bar needs this much for the Hungarian names; styles.css has the same limit */
+@media (max-width: 919.98px) {
   .top-bar {
     height: 56px;
     padding: 0 16px;
@@ -79,13 +80,13 @@
 
   .bottom-nav a {
     display: flex;
-    flex: 1;
+    flex: 1 1 auto; /* the longest Hungarian names only fit at 360 px by their own width */
     align-items: center;
     justify-content: center;
     height: 56px;
     border-top: 3px solid transparent;
     color: var(--app-muted);
-    font-size: 14px;
+    font-size: 12px;
     text-decoration: none;
   }
 

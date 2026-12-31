@@ -105,12 +105,19 @@ public class OwnTransferService {
 
     /** @return the other side by the id of the transaction */
     Map<Long, TransferPairDto> pairsOf(List<BankTransaction> among) {
+        return among.isEmpty() ? Map.of() : bySide(pairs.findPairsOf(among));
+    }
+
+    /** @return the other side by the id of the transaction, for all transactions of the user */
+    Map<Long, TransferPairDto> pairsOf(User user) {
+        return bySide(pairs.findByUserAndUndone(user, false));
+    }
+
+    private Map<Long, TransferPairDto> bySide(List<TransferPair> pairsFound) {
         Map<Long, TransferPairDto> found = new HashMap<>();
-        if (!among.isEmpty()) {
-            for (TransferPair pair : pairs.findPairsOf(among)) {
-                Stream.of(pair.getOutgoing(), pair.getIncoming()).forEach(side ->
-                        found.put(side.getId(), toDto(side.getAccount().isJoint(), pair.otherSideOf(side))));
-            }
+        for (TransferPair pair : pairsFound) {
+            Stream.of(pair.getOutgoing(), pair.getIncoming()).forEach(side ->
+                    found.put(side.getId(), toDto(side.getAccount().isJoint(), pair.otherSideOf(side))));
         }
         return found;
     }
