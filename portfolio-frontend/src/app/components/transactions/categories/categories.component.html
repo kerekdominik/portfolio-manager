@@ -29,7 +29,7 @@
             @for (category of ofType(type); track category.id) {
               <div class="category transaction">
                 <span class="who">
-                  <b>{{ category | categoryName }}</b>
+                  <app-category-label [category]="category">{{ category | categoryName }}</app-category-label>
                   @if (type === 'SPENDING') {
                     <small>{{ (category.fixed ? 'categories.fixed' : 'categories.flexible') | t }}</small>
                   }

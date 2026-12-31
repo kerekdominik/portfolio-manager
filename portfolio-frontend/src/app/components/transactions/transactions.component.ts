@@ -9,6 +9,7 @@ import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
+import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
 import { categoryName } from '../../shared/category-name/category-name';
 import { choiceName, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
@@ -21,7 +22,7 @@ const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
+  imports: [AmountPipe, CategoryLabelComponent, CategorySelectComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
@@ -125,11 +126,11 @@ export class TransactionsComponent implements OnInit {
       .flatMap(({pockets}) => pockets.map(({name}) => name));
   }
 
-  categoryOf(transaction: Transaction): string | null {
-    const category = this.categories.find(({id}) => id === transaction.categoryId);
-    if (!category) {
-      return null;
-    }
+  categoryOf({categoryId}: Transaction): Category | undefined {
+    return this.categories.find(({id}) => id === categoryId);
+  }
+
+  categoryText(transaction: Transaction, category: Category): string {
     if (this.lacksPlace(transaction)) {
       return `${categoryName(category)} · ${t('categories.investedIn')}`;
     }

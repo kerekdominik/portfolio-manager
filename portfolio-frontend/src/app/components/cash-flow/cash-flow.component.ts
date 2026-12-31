@@ -9,6 +9,7 @@ import { Key, locale, t } from '../../core/i18n/i18n';
 import { amount, day, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { AccountData, CashFlow, CashFlowService } from '../services/cash-flow.service';
 import { fromIsoDate, toIsoDate } from '../services/dates';
+import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
 import { categoryName } from '../../shared/category-name/category-name';
 import { amountsHidden, rememberAmountsHidden } from './hidden-amounts';
 import { canMoveTo, isValid, monthRanges, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
@@ -20,7 +21,7 @@ const KIND_NAMES: Record<PeriodKind, Key> = {
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [DayPipe, MatProgressSpinner, NgTemplateOutlet, RouterLink, TranslatePipe],
+  imports: [CategoryLabelComponent, DayPipe, MatProgressSpinner, NgTemplateOutlet, RouterLink, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })

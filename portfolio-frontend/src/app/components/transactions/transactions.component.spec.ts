@@ -230,6 +230,7 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
 
     expect(rows()[0]).toContain('Pets');
+    expect(page.querySelector('.category app-category-label')!.textContent).toBe('Pets');
     expect(rows()[1]).toContain('Pets');
     expect(rows()[2]).toContain('No category');
     expect(page.querySelector('.category-form')).toBeNull();

@@ -5,6 +5,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { Observable } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { amount, day, TranslatePipe } from '../../../core/i18n/i18n.pipes';
+import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
 import { Category, InvestmentAccount } from '../../services/category.service';
 import { reason } from '../../services/reason';
 import { Remembered, SortOutService } from '../../services/sort-out.service';
@@ -15,7 +16,7 @@ import { CategorySelectComponent } from './category-select.component';
 @Component({
   selector: 'app-remembered-categories',
   standalone: true,
-  imports: [CategorySelectComponent, MatProgressSpinner, TranslatePipe],
+  imports: [CategoryLabelComponent, CategorySelectComponent, MatProgressSpinner, TranslatePipe],
   templateUrl: './remembered-categories.component.html',
   styleUrl: '../transactions.component.css'
 })
@@ -24,6 +25,7 @@ export class RememberedCategoriesComponent implements OnInit {
   /** the transactions of the categories can have changed */
   @Output() readonly changed = new EventEmitter<void>();
   readonly sameName = sameName;
+  readonly choiceName = choiceName;
   state: 'loading' | 'error' | 'ready' = 'loading';
   remembered: Remembered[] = [];
   edited: Remembered | null = null;
@@ -57,9 +59,9 @@ export class RememberedCategoriesComponent implements OnInit {
     });
   }
 
-  choiceOf({categoryId, investedIn}: Remembered): string {
-    const category = this.categories.find(({id}) => id === categoryId);
-    return category ? choiceName(category, investedIn) : t('sortOut.decideEachTime');
+  /** Undefined if the user decides each time. */
+  categoryOf({categoryId}: Remembered): Category | undefined {
+    return this.categories.find(({id}) => id === categoryId);
   }
 
   /** The last transaction tells partners apart that have no name or the same one. */

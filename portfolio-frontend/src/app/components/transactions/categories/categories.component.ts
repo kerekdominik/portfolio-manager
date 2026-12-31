@@ -9,6 +9,7 @@ import { Key, t } from '../../../core/i18n/i18n';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CATEGORY_TYPES, Category, CategoryService, CategoryType } from '../../services/category.service';
 import { reason } from '../../services/reason';
+import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
 import { CategoryNamePipe } from '../../../shared/category-name/category-name';
 import { TYPE_NAMES } from './category-labels';
 import { CategorySelectComponent } from './category-select.component';
@@ -17,7 +18,7 @@ import { RememberedCategoriesComponent } from './remembered-categories.component
 @Component({
   selector: 'app-categories',
   standalone: true,
-  imports: [CategoryNamePipe, CategorySelectComponent, MatProgressSpinner, NgTemplateOutlet, RememberedCategoriesComponent, RouterLink, TranslatePipe],
+  imports: [CategoryLabelComponent, CategoryNamePipe, CategorySelectComponent, MatProgressSpinner, NgTemplateOutlet, RememberedCategoriesComponent, RouterLink, TranslatePipe],
   templateUrl: './categories.component.html',
   styleUrl: '../transactions.component.css'
 })

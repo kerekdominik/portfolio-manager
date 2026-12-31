@@ -167,7 +167,8 @@ describe('CashFlowComponent', () => {
 
     expect(text('.hide')).toBe('Show amounts');
     const shown = page.querySelector('.figures')!.outerHTML + page.querySelector('.spending')!.outerHTML;
-    expect(shown.replace(/_ng\S+/g, '')).not.toMatch(/Ft|%|\d{3}/);
+    // the hue of a category is a number too
+    expect(shown.replace(/_ng\S+|style="[^"]*"/g, '')).not.toMatch(/Ft|%|\d{3}/);
     expect(Array.from(page.querySelectorAll('.hidden-amount'), hidden => hidden.textContent)).toEqual(Array(7).fill('•••Hidden'));
 
     open();
