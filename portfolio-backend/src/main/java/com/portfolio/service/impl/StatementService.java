@@ -66,6 +66,7 @@ public class StatementService {
     private final ConfirmedBalanceService balances;
     private final CategoryService categories;
     private final CategoryRuleService categoryRules;
+    private final CategorySuggestionService suggestions;
     private final OwnTransferService ownTransfers;
     private final StatementHasher hasher;
     private final Clock clock;
@@ -94,12 +95,13 @@ public class StatementService {
      * What is known about new rows without asking the user.
      *
      * @param rules       the categories remembered before
+     * @param suggested   the categories suggested for what is not remembered
      * @param numbers     which rows are the same
      * @param ownTransfer the category of those that are always own transfers
      * @param pairs       the other sides by the number of the row
      */
-    private record Known(Map<CategoryKey, CategoryChoice> rules, Map<CategoryKey, Integer> numbers, Bank bank, Category ownTransfer,
-                         Map<Integer, TransferPairDto> pairs) {
+    private record Known(Map<CategoryKey, CategoryChoice> rules, Map<CategoryKey, Category> suggested, Map<CategoryKey, Integer> numbers, Bank bank,
+                         Category ownTransfer, Map<Integer, TransferPairDto> pairs) {
 
         CategoryChoice choice(MarkedRow row) {
             CategoryChoice remembered = rules.get(row.categoryKey());
@@ -111,6 +113,11 @@ public class StatementService {
 
         boolean isDecidedEachTime(CategoryKey key) {
             return key != null && rules.containsKey(key) && rules.get(key).category() == null;
+        }
+
+        Long suggestedId(CategoryKey key) {
+            Category category = key == null ? null : suggested.get(key);
+            return category == null ? null : category.getId();
         }
 
         Integer number(CategoryKey key) {
@@ -129,6 +136,10 @@ public class StatementService {
 
         boolean hasBalances() {
             return balanceDay == null;
+        }
+
+        Set<CategoryKey> categoryKeys() {
+            return sections.values().stream().flatMap(List::stream).map(MarkedRow::categoryKey).filter(Objects::nonNull).collect(Collectors.toSet());
         }
 
         /** The names by the hash of the partner. Who put money into a pocket is left out. */
@@ -171,7 +182,8 @@ public class StatementService {
             Set<String> saved = account.map(transactions::findFingerprints).orElse(Set.of());
             sections.add(new Section(currency, rows, account, choice, saved));
         });
-        Known known = new Known(categoryRules.rules(user), new HashMap<>(), statement.bank(),
+        Map<CategoryKey, CategoryChoice> rules = categoryRules.rules(user);
+        Known known = new Known(rules, suggestions.suggest(statement.categoryKeys(), rules.keySet()), new HashMap<>(), statement.bank(),
                 ownTransfers.standard(StandardCategory.OWN_TRANSFER), pairs(user, statement, sections, undonePairs));
         Set<String> partners = statement.partnerNames().keySet();
         return new StatementPreviewDto(statement.rowsMayBeMissing(), partners.isEmpty() ? 0 : transactions.countWithoutName(user, partners),
@@ -335,6 +347,7 @@ public class StatementService {
 
     /**
      * Remembers the categories chosen for all rows of a shop, partner or kind. Rows that are saved already change nothing.
+     * A confirmed suggestion is only remembered, so its rows get it like any other of the shop.
      *
      * @return the category chosen for each row
      */
@@ -347,9 +360,14 @@ public class StatementService {
         Map<Integer, MarkedRow> rows = sections.values().stream().flatMap(List::stream)
                 .collect(Collectors.toMap(MarkedRow::number, Function.identity()));
         Map<Integer, CategoryChoice> chosen = new HashMap<>();
+        List<RowCategoryDto> confirmed = new ArrayList<>();
         for (RowCategoryDto choice : choices) {
             if (choice == null || choice.categoryId() == null || !rows.containsKey(choice.row())) {
                 throw new InvalidStatementException("A category was chosen for a row that is not in the statement");
+            }
+            if (Boolean.TRUE.equals(choice.suggested())) {
+                confirmed.add(choice);
+                continue;
             }
             CategoryChoice category = CategoryChoice.of(categories.available(user, choice.categoryId()), choice.investedIn());
             chosen.put(choice.row(), category);
@@ -358,7 +376,27 @@ public class StatementService {
                 categoryRules.remember(user, key, category);
             }
         }
+        if (!confirmed.isEmpty()) {
+            confirmSuggestions(user, confirmed, rows, newRows);
+        }
         return chosen;
+    }
+
+    /** What was remembered since the preview, or is chosen for the shop now, goes before a suggestion. */
+    private void confirmSuggestions(User user, List<RowCategoryDto> confirmed, Map<Integer, MarkedRow> rows, Set<Integer> newRows) {
+        List<CategoryKey> keys = confirmed.stream().map(choice -> rows.get(choice.row()).categoryKey()).filter(Objects::nonNull).toList();
+        Map<CategoryKey, Category> current = suggestions.suggest(keys, Set.of());
+        Set<CategoryKey> remembered = categoryRules.rules(user).keySet();
+        for (RowCategoryDto choice : confirmed) {
+            CategoryKey key = rows.get(choice.row()).categoryKey();
+            Category category = key == null ? null : current.get(key);
+            if (category == null || !category.getId().equals(choice.categoryId()) || !Boolean.TRUE.equals(choice.all())) {
+                throw new InvalidStatementException("A suggestion does not fit the shop. Choose the file again");
+            }
+            if (newRows.contains(choice.row()) && !remembered.contains(key)) {
+                categoryRules.confirm(user, key, new CategoryChoice(category, null));
+            }
+        }
     }
 
     private Set<Integer> newRows(User user, Map<String, List<MarkedRow>> sections, Map<String, AccountChoiceDto> chosenAccounts) {
@@ -579,6 +617,6 @@ public class StatementService {
         CategoryChoice choice = categorisable ? known.choice(marked) : CategoryChoice.NONE;
         return new RowDto(marked.number(), day, row.startedAt(), row.shown(), row.amount(), row.fee(), row.balance(), status, categorisable,
                 choice.category() == null ? null : choice.category().getId(), key == null ? null : key.by(), known.number(key),
-                choice.investedIn(), pair, known.isDecidedEachTime(key));
+                choice.investedIn(), pair, known.isDecidedEachTime(key), known.suggestedId(key));
     }
 }

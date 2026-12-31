@@ -21,6 +21,8 @@ export interface Line {
   converted: number | null;
   /** the newest first */
   transactions: LineTransaction[];
+  /** for a well-known shop, null if there is no suggestion. It counts only once it is confirmed */
+  suggestedCategoryId: number | null;
 }
 
 export type LineTransaction = Pick<Transaction, 'id' | 'day' | 'startedAt' | 'amount' | 'fee' | 'currency' | 'accountName' | 'balanceAfter' | 'pocket'>;
@@ -83,6 +85,11 @@ export class SortOutService {
    */
   choose(transactionIds: number[], choice: Choice, onlyThese = false): Observable<Before> {
     return this.http.put<Before>(`${this.url}/uncategorised`, {transactionIds, ...choice, onlyThese});
+  }
+
+  /** Each line gets the category that is suggested for it. */
+  confirmSuggestions(transactionIds: number[]): Observable<Before> {
+    return this.http.put<Before>(`${this.url}/uncategorised/suggested`, {transactionIds});
   }
 
   undo(before: Before): Observable<void> {

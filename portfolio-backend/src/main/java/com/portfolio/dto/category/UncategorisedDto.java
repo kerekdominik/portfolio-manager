@@ -24,10 +24,12 @@ public record UncategorisedDto(List<LineDto> lines, int others) {
      * @param lastDay       the day of the newest transaction
      * @param converted     the total in the main currency, null if an exchange rate is missing
      * @param transactions  the newest first
+     * @param suggestedCategoryId for a well-known shop, null if there is no suggestion. It counts only once the user confirms it
      */
     public record LineDto(Long transactionId, RememberedBy rememberedBy, String shop, String partner, TransactionKind kind,
                           LocalDate lastDay,
-                          List<TotalDto> totals, BigDecimal converted, List<LineTransactionDto> transactions) {
+                          List<TotalDto> totals, BigDecimal converted, List<LineTransactionDto> transactions,
+                          Long suggestedCategoryId) {
     }
 
     /** Less than zero if more was paid than received. */

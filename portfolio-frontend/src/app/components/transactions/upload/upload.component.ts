@@ -69,6 +69,10 @@ export class UploadComponent implements OnInit {
   readonly details = details;
   /** what the user chose, by the number of the row */
   private readonly chosen = new Map<number, CategoryChoice>();
+  /** the rows whose suggestion the user cleared, by their number */
+  private readonly cleared = new Set<number>();
+  /** the rows that have a suggestion the user left, by their number */
+  private suggested = new Set<number>();
   /** the row whose choice counts for all of the same, by their number */
   private readonly lastForAll = new Map<number, number>();
   /** the category each row gets, by its number */
@@ -113,6 +117,7 @@ export class UploadComponent implements OnInit {
     this.sections = [];
     this.shownInFull.clear();
     this.chosen.clear();
+    this.cleared.clear();
     this.undone = [];
     this.confirmed = false;
     this.rowsMayBeMissing = false;
@@ -181,12 +186,7 @@ export class UploadComponent implements OnInit {
     return this.effectiveChoice(row)?.all ?? null;
   }
 
-  /**
-   * A first category of a shop is for all of its rows. One of a person is not, because they can pay for different things,
-   * and neither is a change of a category that is known already.
-   */
-  categorise(row: StatementRow, categoryId: number, all = this.forAll(row)
-      ?? (row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND') && !row.decideEachTime && this.categoryOf(row) === null),
+  categorise(row: StatementRow, categoryId: number, all = this.forAll(row) ?? this.isFirstOfShopOrKind(row),
              investedIn: InvestmentAccount | null = null): void {
     if (all) {
       // the last choice counts for all of them. Earlier ones for all are kept, in case this one is taken back
@@ -196,6 +196,30 @@ export class UploadComponent implements OnInit {
     // to the end, because the last one counts
     this.chosen.delete(row.number);
     this.chosen.set(row.number, {categoryId, all, investedIn});
+    this.assignCategories();
+  }
+
+  /**
+   * A first category of a shop is for all of its rows, also instead of a suggestion. One of a person is not, because they
+   * can pay for different things, and neither is a change of a category that is known already.
+   */
+  private isFirstOfShopOrKind(row: StatementRow): boolean {
+    const isShopOrKind = row.same !== null && (row.rememberedBy === 'SHOP' || row.rememberedBy === 'KIND');
+    const isFirst = this.categoryOf(row) === null || this.isSuggested(row);
+    return isShopOrKind && isFirst && !row.decideEachTime;
+  }
+
+  isSuggested(row: StatementRow): boolean {
+    return this.suggested.has(row.number);
+  }
+
+  get suggestions(): number {
+    return this.suggested.size;
+  }
+
+  /** For all rows of the shop, so that nothing is remembered for it. */
+  clearSuggestion({same}: StatementRow): void {
+    this.allRows().filter(row => row.same === same).forEach(({number}) => this.cleared.add(number));
     this.assignCategories();
   }
 
@@ -293,6 +317,7 @@ export class UploadComponent implements OnInit {
       }
     });
     this.choiceByRow = new Map();
+    this.suggested = new Set();
     for (const row of rows) {
       const last = row.same === null ? undefined : this.lastForAll.get(row.same);
       const choice = this.effectiveChoice(row) ?? (last === undefined ? undefined : this.chosen.get(last));
@@ -300,6 +325,9 @@ export class UploadComponent implements OnInit {
         this.choiceByRow.set(row.number, choice);
       } else if (row.categoryId !== null) {
         this.choiceByRow.set(row.number, {categoryId: row.categoryId, investedIn: row.investedIn});
+      } else if (row.suggestedCategoryId !== null && !this.cleared.has(row.number)) {
+        this.choiceByRow.set(row.number, {categoryId: row.suggestedCategoryId, investedIn: null});
+        this.suggested.add(row.number);
       }
     }
   }
@@ -312,10 +340,22 @@ export class UploadComponent implements OnInit {
 
   /** Rows that are saved already by now get no category. */
   private chosenCategories(): RowCategory[] {
-    return this.allRows().filter(({categorisable}) => categorisable).flatMap(row => {
+    const rows = this.allRows().filter(({categorisable}) => categorisable);
+    return [...rows.flatMap(row => {
       const choice = this.effectiveChoice(row);
       return choice ? [{row: row.number, ...choice}] : [];
-    });
+    }), ...this.confirmedSuggestions(rows)];
+  }
+
+  /** One row for each shop, because the category is remembered for all of its rows. */
+  private confirmedSuggestions(rows: StatementRow[]): RowCategory[] {
+    const byShop = new Map<number | null, RowCategory>();
+    for (const {number, same, suggestedCategoryId} of rows.filter(row => this.isSuggested(row))) {
+      if (suggestedCategoryId !== null && !byShop.has(same)) {
+        byShop.set(same, {row: number, categoryId: suggestedCategoryId, all: true, investedIn: null, suggested: true});
+      }
+    }
+    return [...byShop.values()];
   }
 
   private allParts(): StatementPart[] {

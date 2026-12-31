@@ -67,6 +67,12 @@ public class CategoryRuleService {
         return same.stream().map(BankTransaction::getId).toList();
     }
 
+    /** Remembers a suggestion the user left as it was. What already has a category keeps it. */
+    void confirm(User user, CategoryKey key, CategoryChoice suggested) {
+        save(user, key, suggested);
+        same(user, key).stream().filter(transaction -> transaction.getCategory() == null).forEach(transaction -> give(transaction, suggested));
+    }
+
     /** Only for what comes later. With no category the user decides each time. */
     void save(User user, CategoryKey key, CategoryChoice choice) {
         if (choice.category() == null && key.by() == RememberedBy.KIND) {

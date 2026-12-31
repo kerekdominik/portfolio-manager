@@ -63,6 +63,8 @@ class SortOutServiceTest {
     private CategoryRuleService rules;
     @Mock
     private ExchangeRateService exchangeRates;
+    @Mock
+    private CategorySuggestionService suggestions;
     @Spy
     private BankMapper mapper = Mappers.getMapper(BankMapper.class);
 
@@ -100,7 +102,7 @@ class SortOutServiceTest {
     @Test
     void testCountsWhatIsInNoLineAndLeavesOutATotalWithoutARate() {
         givenWithoutCategory(card(9, "Bean Cafe"), card(8, null), card(7, "Everything Shop"));
-        when(rules.decidedEachTime(user)).thenReturn(Set.of(new CategoryKey(RememberedBy.SHOP, "Everything Shop")));
+        when(rules.rules(user)).thenReturn(Map.of(new CategoryKey(RememberedBy.SHOP, "Everything Shop"), CategoryChoice.NONE));
         when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> Optional.empty());
 
         UncategorisedDto found = service.uncategorised(user, null, null, null);

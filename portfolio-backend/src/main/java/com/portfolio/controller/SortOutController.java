@@ -1,5 +1,6 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.category.ConfirmedSuggestionsDto;
 import com.portfolio.dto.category.RememberedCategoryDto;
 import com.portfolio.dto.category.RememberedChangeDto;
 import com.portfolio.dto.category.SortOutDto;
@@ -52,6 +53,13 @@ public class SortOutController {
             description = "For all their transactions without a category. The answer undoes the choice.")
     public SortedOutDto choose(@Valid @RequestBody SortOutDto choice, @AuthenticationPrincipal User user) {
         return sortOut.choose(user, choice);
+    }
+
+    @PutMapping("/uncategorised/suggested")
+    @Operation(summary = "Confirm the categories suggested for some shops, and remember them",
+            description = "Refused if one of them has no suggestion any more. The answer undoes it.")
+    public SortedOutDto confirm(@Valid @RequestBody ConfirmedSuggestionsDto confirmed, @AuthenticationPrincipal User user) {
+        return sortOut.confirmSuggestions(user, confirmed.transactionIds());
     }
 
     @PutMapping("/uncategorised/undo")

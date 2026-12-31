@@ -160,6 +160,23 @@ export class SortOutComponent implements OnInit {
     }
   }
 
+  /** The suggestion that is filled in, null if there is none or the user is choosing something else. */
+  suggestedFor(line: Line): number | null {
+    return this.chosenFor(line) === null ? line.suggestedCategoryId : null;
+  }
+
+  /** Nothing is confirmed without being seen. */
+  get shownSuggestions(): Line[] {
+    return this.shown.filter(line => this.suggestedFor(line) !== null);
+  }
+
+  confirm(lines: Line[]): void {
+    const [{suggestedCategoryId}] = lines;
+    const text = lines.length === 1 ? `${sameName(lines[0])}: ${this.describe({categoryId: suggestedCategoryId!, investedIn: null})}`
+      : t('sortOut.confirmed', {count: lines.length});
+    this.send(this.service.confirmSuggestions(lines.map(({transactionId}) => transactionId)), before => this.done.push({text, before}));
+  }
+
   decideEachTime(target: Line | 'ticked'): void {
     this.save(target, {decideEachTime: true});
   }

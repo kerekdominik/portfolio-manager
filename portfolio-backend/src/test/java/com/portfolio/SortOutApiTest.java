@@ -20,6 +20,8 @@ class SortOutApiTest extends StatementApiSupport {
 
     private static final String ACCOUNT = "[{\"currency\":\"%s\",\"newName\":\"%s\",\"joint\":%b}]";
 
+    private static final String SUGGESTED = "/api/uncategorised/suggested";
+
     private String token;
 
     @BeforeEach
@@ -63,6 +65,16 @@ class SortOutApiTest extends StatementApiSupport {
 
     private String chosen(String choice, JsonNode... lines) throws Exception {
         HttpResponse<String> response = choose(choice, lines);
+        assertEquals(200, response.statusCode(), response.body());
+        return response.body();
+    }
+
+    private HttpResponse<String> confirm(JsonNode... lines) throws Exception {
+        return put(SUGGESTED, "{\"transactionIds\":%s}".formatted(Arrays.stream(lines).map(line -> line.path("transactionId").asLong()).toList()), token);
+    }
+
+    private String confirmed(JsonNode... lines) throws Exception {
+        HttpResponse<String> response = confirm(lines);
         assertEquals(200, response.statusCode(), response.body());
         return response.body();
     }
@@ -430,6 +442,196 @@ class SortOutApiTest extends StatementApiSupport {
     private JsonNode tree(HttpResponse<String> response) throws Exception {
         assertEquals(200, response.statusCode(), response.body());
         return json.readTree(response.body());
+    }
+
+    @Test
+    void aWellKnownShopHasASuggestionThatCountsOnlyOnceItIsConfirmed() throws Exception {
+        long groceries = standard("GROCERIES");
+        saved(card("2026-12-01", "LIDL ÁRUHÁZ 0123 BUDAPEST", "-900.00"), card("2026-12-02", "Aldine Books", "-1.00"),
+                transfer("2026-12-03", "To Lidl", "-5.00"));
+
+        JsonNode lines = lines();
+
+        assertEquals(List.of("null", "null", String.valueOf(groceries)), lines.findValuesAsText("suggestedCategoryId"));
+        assertEquals(Arrays.asList(null, null, null), categories());
+        JsonNode flow = get("/api/cashflow", token);
+        assertEquals(3, flow.path("withoutCategory").asInt());
+        assertEquals(0, flow.path("moneyOut").asInt());
+        assertEquals(0, remembered().size());
+
+        chosen(category(groceries), lines.get(2));
+        assertEquals(900, get("/api/cashflow", token).path("moneyOut").asInt());
+        assertEquals(2, get("/api/cashflow", token).path("withoutCategory").asInt());
+    }
+
+    @Test
+    void severalSuggestionsAreConfirmedTogetherAndUndoneTogether() throws Exception {
+        long groceries = standard("GROCERIES");
+        long transport = standard("TRANSPORT");
+        saved(card("2025-01-01", "Lidl", "-1.00"), card("2026-12-01", "Lidl", "-2.00"), card("2026-12-02", "Aldi 12", "-3.00"),
+                card("2026-12-03", "MOL 7", "-4.00"));
+        JsonNode lines = lines("?from=2026-01-01");
+
+        String before = confirmed(lines.get(0), lines.get(1), lines.get(2));
+
+        assertEquals(List.of(transport, groceries, groceries, groceries), categories());
+        assertEquals(3, remembered().size());
+        assertEquals(groceries, previewed(card("2026-12-20", "Lidl", "-4.00")).path("categoryId").asLong());
+
+        undo(before);
+        assertEquals(Arrays.asList(null, null, null, null), categories());
+        assertEquals(0, remembered().size());
+        assertEquals(lines, lines("?from=2026-01-01"));
+    }
+
+    @Test
+    void whatTheUserSaidGoesBeforeASuggestion() throws Exception {
+        saved(card("2026-12-01", "Lidl", "-1.00"), card("2026-12-02", "Aldi", "-2.00"), card("2026-12-03", "Bean Cafe", "-3.00"));
+        JsonNode lines = lines();
+        chosen(category(standard("OTHER")), lines.get(2));
+        // a remembered category does not keep a transaction from having none
+        jdbc.update("update bank_transaction set category_id = null where shop = 'Lidl'");
+        chosen("\"decideEachTime\":true", lines.get(1));
+
+        assertEquals(List.of("Bean Cafe", "Lidl"), lines().findValuesAsText("shop"));
+        assertTrue(lines().get(1).path("suggestedCategoryId").isNull());
+        // nothing is confirmed if one of them has no suggestion, or none any more
+        for (JsonNode line : lines()) {
+            HttpResponse<String> response = confirm(line);
+            assertEquals(409, response.statusCode());
+            assertEquals("Some of these transactions have no suggestion any more", json.readTree(response.body()).path("error").asText());
+        }
+        assertEquals(409, confirm(lines.get(1)).statusCode());
+        assertEquals(2, remembered().size());
+    }
+
+    @Test
+    void onlyTheUsersOwnSuggestionsCanBeConfirmed() throws Exception {
+        saved(card("2026-12-01", "Lidl", "-1.00"));
+        String lidl = "{\"transactionIds\":[%d]}".formatted(lines().get(0).path("transactionId").asLong());
+
+        assertEquals(409, put(SUGGESTED, lidl, signUp()).statusCode());
+        assertEquals(400, put(SUGGESTED, "{\"transactionIds\":[]}", token).statusCode());
+        assertEquals(1, lines().size());
+        assertEquals(200, put(SUGGESTED, lidl, token).statusCode());
+        assertEquals(409, put(SUGGESTED, lidl, token).statusCode());
+    }
+
+    @Test
+    void aTopUpOfRevolutGetsNoSuggestion() throws Exception {
+        OtpFile file = new OtpFile().row("3", "2026-12-05", OtpFile.CARD, "Revolut*Lidl", "-100.0").row("4", "2026-12-06", OtpFile.CARD, "Lidl", "-5.0");
+        assertEquals(200, upload("/api/statements", file.bytes(), "[{\"currency\":\"HUF\",\"newName\":\"Salary\",\"balance\":1}]", token).statusCode());
+        jdbc.update("update bank_transaction set category_id = null where shop like 'Revolut%'");
+
+        JsonNode lines = lines();
+
+        assertEquals(List.of("Lidl", "Revolut*Lidl"), lines.findValuesAsText("shop"));
+        assertFalse(lines.get(0).path("suggestedCategoryId").isNull());
+        assertTrue(lines.get(1).path("suggestedCategoryId").isNull());
+    }
+
+    private void savedWith(String categories, String... rows) throws Exception {
+        List<JsonNode> known = StreamSupport.stream(get("/api/bank-accounts", token).spliterator(), false).toList();
+        HttpResponse<String> response = upload("/api/statements?confirmed=true", HEADER + String.join("", rows),
+                known.isEmpty() ? NEW_CURRENT : into(known.get(0).path("id").asLong()), categories, token);
+        assertEquals(200, response.statusCode(), response.body());
+    }
+
+    private static String confirmed(int row, long category) {
+        return "[{\"row\":%d,\"categoryId\":%d,\"all\":true,\"suggested\":true}]".formatted(row, category);
+    }
+
+    @Test
+    void thePreviewSuggestsACategoryForANewPaymentAtAWellKnownShop() throws Exception {
+        long groceries = standard("GROCERIES");
+        String known = card("2026-12-01", "Lidl 0123", "-1.00");
+
+        JsonNode row = previewed(known);
+        assertEquals(groceries, row.path("suggestedCategoryId").asLong());
+        assertTrue(row.path("categoryId").isNull());
+        assertTrue(previewed(card("2026-12-01", "Aldine Books", "-1.00")).path("suggestedCategoryId").isNull());
+        assertTrue(previewed(transfer("2026-12-01", "To Lidl", "-1.00")).path("suggestedCategoryId").isNull());
+
+        // without the confirmation it is saved without a category
+        saved(known);
+        assertEquals(Arrays.asList((Long) null), categories());
+        assertTrue(previewed(known).path("suggestedCategoryId").isNull());
+
+        chosen("\"decideEachTime\":true", lines().get(0));
+        assertTrue(previewed(card("2026-12-02", "Lidl 0123", "-1.00")).path("suggestedCategoryId").isNull());
+    }
+
+    @Test
+    void savingAConfirmedSuggestionRemembersItWithoutChangingWhatTheUserChose() throws Exception {
+        long groceries = standard("GROCERIES");
+        long other = standard("OTHER");
+        saved(card("2026-12-01", "Lidl", "-1.00"), card("2026-12-02", "Lidl", "-2.00"));
+        chosen(category(other) + ",\"onlyThese\":true", lines().get(0));
+
+        savedWith(confirmed(0, groceries), card("2026-12-03", "Lidl", "-3.00"), card("2026-12-04", "Lidl", "-4.00"));
+
+        assertEquals(List.of(groceries, groceries, other, groceries), categories());
+        assertEquals(groceries, remembered().get(0).path("categoryId").asLong());
+        JsonNode next = previewed(card("2026-12-20", "Lidl", "-5.00"));
+        assertEquals(groceries, next.path("categoryId").asLong());
+        assertTrue(next.path("suggestedCategoryId").isNull());
+    }
+
+    @Test
+    void whatWasRememberedSinceThePreviewGoesBeforeASuggestion() throws Exception {
+        long groceries = standard("GROCERIES");
+        long other = standard("OTHER");
+        saved(card("2026-12-01", "Lidl", "-1.00"), card("2026-12-01", "Aldi", "-1.00"));
+        for (JsonNode line : lines()) {
+            chosen(line.path("shop").asText().equals("Lidl") ? category(other) : "\"decideEachTime\":true", line);
+        }
+
+        savedWith(confirmed(0, groceries), card("2026-12-02", "Lidl", "-2.00"));
+        savedWith(confirmed(0, groceries), card("2026-12-03", "Aldi", "-3.00"));
+
+        assertEquals(Arrays.asList(null, other), categories().subList(0, 2));
+        assertEquals(List.of("true", "false"), remembered().findValuesAsText("decideEachTime"));
+    }
+
+    @Test
+    void aRowSavedBeforeConfirmsNothing() throws Exception {
+        String row = card("2026-12-01", "Lidl", "-1.00");
+        saved(row);
+
+        savedWith(confirmed(0, standard("GROCERIES")), row);
+
+        assertEquals(Arrays.asList((Long) null), categories());
+        assertEquals(0, remembered().size());
+    }
+
+    @Test
+    void savingRefusesWhatIsNotTheSuggestionForTheShop() throws Exception {
+        long groceries = standard("GROCERIES");
+        String lidl = card("2026-12-01", "Lidl", "-1.00");
+        String notForAll = "[{\"row\":0,\"categoryId\":%d,\"suggested\":true}]".formatted(groceries);
+
+        assertEquals("A suggestion does not fit the shop. Choose the file again", error(saving(confirmed(0, standard("OTHER")), lidl)));
+        assertEquals(400, saving(confirmed(0, 999_999), lidl).statusCode());
+        assertEquals(400, saving(notForAll, lidl).statusCode());
+        assertEquals(400, saving(confirmed(0, groceries), card("2026-12-01", "Bean Cafe", "-1.00")).statusCode());
+        assertEquals(400, saving(confirmed(0, groceries), transfer("2026-12-01", "To Lidl", "-1.00")).statusCode());
+        assertEquals(0, get("/api/transactions", token).path("transactions").size());
+        assertEquals(0, remembered().size());
+    }
+
+    private HttpResponse<String> saving(String categories, String row) throws Exception {
+        return upload("/api/statements?confirmed=true", HEADER + row, NEW_CURRENT, categories, token);
+    }
+
+    @Test
+    void aRowChosenApartFromItsShopKeepsItsCategoryWhenTheSuggestionIsConfirmed() throws Exception {
+        long groceries = standard("GROCERIES");
+        long other = standard("OTHER");
+
+        savedWith("[{\"row\":0,\"categoryId\":%d,\"all\":false},{\"row\":1,\"categoryId\":%d,\"all\":true,\"suggested\":true}]".formatted(other, groceries),
+                card("2026-12-01", "Lidl", "-1.00"), card("2026-12-02", "Lidl", "-2.00"), card("2026-12-03", "Lidl", "-3.00"));
+
+        assertEquals(List.of(groceries, groceries, other), categories());
     }
 
     @Test

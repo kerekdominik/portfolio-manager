@@ -32,6 +32,10 @@
   min-width: 0;
 }
 
+.confirm-all {
+  margin-top: 10px;
+}
+
 .together {
   /* stays in view below the top bar while more lines are ticked */
   position: sticky;

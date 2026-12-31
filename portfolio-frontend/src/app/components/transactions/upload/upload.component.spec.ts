@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, TestRequest } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { setLanguage } from '../../../core/i18n/i18n';
 import { UploadComponent } from './upload.component';
 
 describe('UploadComponent', () => {
@@ -15,7 +16,7 @@ describe('UploadComponent', () => {
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
   const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, text, amount: -900, fee: 0, status, categorisable: false,
-    categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null});
+    categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null, suggestedCategoryId: null as number | null});
   const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
     ({...row(text), number, categorisable: true, rememberedBy: 'SHOP', same, categoryId});
   const part = (...rows: object[]) => ({product: 'Current', brokenRow: null as number | null, continues: true, rows});
@@ -37,7 +38,10 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    setLanguage('en');
+    http.verify();
+  });
 
   const text = (selector = 'main') => page.querySelector(selector)!.textContent!.replace(/\s+/g, ' ').trim();
   const save = () => page.querySelector<HTMLButtonElement>('.save')!;
@@ -479,6 +483,88 @@ describe('UploadComponent', () => {
     categorise(0, '21');
 
     expect(categories()).toEqual(['21', '']);
+  });
+
+  const known = (number: number, name: string, same: number, suggestedCategoryId = 21) => ({...shop(number, name, same), suggestedCategoryId});
+
+  it('fills in and marks suggestions, and saving confirms each shop once', async () => {
+    choose();
+    preview(current(1, known(3, 'LIDL 0123', 0), shop(4, 'Bean Cafe', 1), known(5, 'LIDL 0123', 0), known(6, 'Pet Palace', 2, 22)));
+
+    expect(categories()).toEqual(['21', '', '21', '22']);
+    expect(page.querySelectorAll('.suggested')).toHaveSize(3);
+    expect(text('.uncategorised')).toContain('1 row needs a category');
+    expect(text('.suggestions')).toBe('3 rows have a suggested category. Saving confirms them and remembers them for the shops.');
+    expect(page.querySelector('.all-same')).toBeNull();
+    setLanguage('hu');
+    fixture.detectChanges();
+    expect(text('.suggested')).toBe('Javasolt');
+    expect(text('.suggestions')).toContain('3 sornak');
+
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([
+      {row: 3, categoryId: 21, all: true, investedIn: null, suggested: true}, {row: 6, categoryId: 22, all: true, investedIn: null, suggested: true}
+    ]);
+    request.flush({saved: 4, named: 0});
+  });
+
+  it('gives all rows of a shop the category chosen instead of the suggestion, or only one of them', async () => {
+    choose();
+    preview(current(1, known(3, 'LIDL 0123', 0), known(5, 'LIDL 0123', 0)));
+
+    categorise(0, '22');
+    expect(categories()).toEqual(['22', '22']);
+    expect(page.querySelector('.suggested')).toBeNull();
+    expect(page.querySelector('.suggestions')).toBeNull();
+
+    page.querySelector<HTMLInputElement>('.all-same')!.click();
+    fixture.detectChanges();
+    expect(categories()).toEqual(['22', '21']);
+    expect(text('.suggestions')).toContain('1 row has a suggested category');
+
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([
+      {row: 3, categoryId: 22, all: false, investedIn: null}, {row: 5, categoryId: 21, all: true, investedIn: null, suggested: true}
+    ]);
+    request.flush({saved: 2, named: 0});
+  });
+
+  it('saves a shop without a category when its suggestion is cleared', async () => {
+    choose();
+    preview(current(null, known(3, 'LIDL 0123', 0), known(5, 'LIDL 0123', 0)));
+    page.querySelector<HTMLButtonElement>('.clear')!.click();
+    fixture.detectChanges();
+    expect(categories()).toEqual(['', '']);
+    expect(text('.uncategorised')).toContain('2 rows need a category');
+
+    // the numbers of the same rows can change with the account
+    pick('1');
+    preview(current(1, known(3, 'LIDL 0123', 7), known(5, 'LIDL 0123', 7)));
+    expect(categories()).toEqual(['', '']);
+
+    save().click();
+    const request = http.expectOne('/api/statements');
+    expect(await chosenCategories(request)).toEqual([]);
+    request.flush({saved: 2, named: 0});
+  });
+
+  it('suggests again for another file', () => {
+    choose();
+    preview(current(1, known(3, 'LIDL 0123', 0)));
+    page.querySelector<HTMLButtonElement>('.clear')!.click();
+
+    choose();
+    preview(current(1, known(3, 'LIDL 0123', 0)));
+    expect(categories()).toEqual(['21']);
+  });
+
+  it('fits a phone of 360 px with suggestions', () => {
+    choose();
+    preview(current(1, known(3, 'LIDL ' + 'A'.repeat(100), 0)));
+    page.style.cssText = 'display: block; width: 360px';
+    expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
 
   const undone = async (request: TestRequest) => JSON.parse(await (request.request.body.get('undonePairs') as Blob).text());

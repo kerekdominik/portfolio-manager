@@ -56,6 +56,12 @@
           </section>
         }
 
+        @let suggestions = shownSuggestions;
+        @if (suggestions.length) {
+          <p class="hint">{{ 'sortOut.suggestionHint' | t }}</p>
+          <button type="button" class="confirm-all" [disabled]="busy" (click)="confirm(suggestions)">{{ 'sortOut.confirmAll' | t:{count: suggestions.length} }}</button>
+        }
+
         <ul class="card list">
           @for (line of shown; track line.transactionId) {
             <li class="transaction line">
@@ -73,10 +79,18 @@
                   }
                 }
               </span>
+              @let suggested = suggestedFor(line);
               <span class="choice">
-                <app-category-select [categories]="categories" [value]="chosenFor(line)" [disabled]="busy" [investedIn]="null"
+                @if (suggested !== null) {
+                  <small class="suggested">{{ 'categories.suggested' | t }}</small>
+                }
+                <app-category-select [categories]="categories" [value]="chosenFor(line) ?? suggested" [disabled]="busy" [investedIn]="null"
                                      [label]="'upload.categoryOf' | t:{text: sameName(line)}" (chosen)="choose(line, $event)" (invested)="invest(line, $event)"></app-category-select>
                 <span class="links">
+                  @if (suggested !== null) {
+                    <button type="button" class="confirm" [disabled]="busy" (click)="confirm([line])"
+                            [attr.aria-label]="'sortOut.confirmFor' | t:{name: sameName(line)}">{{ 'sortOut.confirm' | t }}</button>
+                  }
                   @if (canDecideEachTime(line)) {
                     <button type="button" class="each-time" [disabled]="busy" (click)="decideEachTime(line)"
                             [attr.aria-label]="'sortOut.decideEachTimeFor' | t:{name: sameName(line)}">{{ 'sortOut.decideEachTime' | t }}</button>
