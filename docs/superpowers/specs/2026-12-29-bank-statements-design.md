@@ -196,6 +196,7 @@ All limited to the signed-in user.
 | `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `GET /api/cashflow?from=&to=&account=` | all figures of the screen, converted on the server |
+| `GET /api/cashflow/categories/{id}?from=&to=&account=&page=` | the payments of a category, with its total, average and last six months |
 | `GET`, `POST`, `PUT`, `DELETE /api/categories` | |
 | `PUT /api/user/me/currency` | |
 

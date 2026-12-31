@@ -1,11 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { setLanguage } from '../../../core/i18n/i18n';
 import { CategoryPayments } from '../../services/cash-flow.service';
 import { CategoryPaymentsComponent } from './category-payments.component';
+
+@Component({standalone: true, template: ''})
+class ElsewhereComponent {}
 
 describe('CategoryPaymentsComponent', () => {
   let harness: RouterTestingHarness;
@@ -29,13 +33,15 @@ describe('CategoryPaymentsComponent', () => {
     category: {id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 6500},
     usual: {months: ['2026-09', '2026-11'], amount: 5000} as CategoryPayments['usual'],
     months: [{month: '2026-11', amount: 13000, complete: true, leftOut: 0}, {month: '2026-12', amount: 6500, complete: false, leftOut: 1}],
-    withoutRate: 0, payments: [abroad, market], more: false
+    incomplete: [] as CategoryPayments['incomplete'], withoutRate: 0, oldRateDay: null as string | null, payments: [abroad, market], more: false
   };
 
   beforeEach(async () => {
     localStorage.removeItem('amountsHidden');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([{path: 'cash-flow/category/:id', component: CategoryPaymentsComponent}])]
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([
+        {path: 'elsewhere', component: ElsewhereComponent}, {path: 'cash-flow/category/:id', component: CategoryPaymentsComponent}
+      ])]
     });
     http = TestBed.inject(HttpTestingController);
     harness = await RouterTestingHarness.create();
@@ -49,6 +55,7 @@ describe('CategoryPaymentsComponent', () => {
   });
 
   async function open(query = `?${DECEMBER}`): Promise<void> {
+    await harness.navigateByUrl('/elsewhere');
     await harness.navigateByUrl(`/cash-flow/category/21${query}`);
     page = harness.routeNativeElement!;
   }
@@ -94,12 +101,23 @@ describe('CategoryPaymentsComponent', () => {
     expect(Array.from(page.querySelectorAll<HTMLElement>('.months .track span'), bar => bar.style.width)).toEqual(['100%', '50%']);
   });
 
-  it('has no average without a month to compare with', async () => {
+  it('says why there is no difference from the average', async () => {
     await open();
     respond({usual: null});
-
     expect(page.querySelector('.difference')).toBeNull();
-    expect(page.querySelector('.compared')).toBeNull();
+    expect(text('.compared')).toBe('None of the three months before has all statements, so there is nothing to compare with.');
+
+    await open('?from=2026-10-01&to=2026-12-31');
+    respond({from: '2026-10-01', usual: null}, 'from=2026-10-01&to=2026-12-31');
+    expect(text('h2')).toBe('Q4 2026 · All accounts');
+    expect(text('.compared')).toBe('Only a single month is compared with the months before.');
+  });
+
+  it('says that the period is not complete and that an old exchange rate was used', async () => {
+    await open();
+    respond({incomplete: [{accountName: 'Everyday', months: ['2026-12']}], oldRateDay: '2026-12-02'});
+    expect(text('.incomplete')).toBe('⚠ December 2026: not complete, data of Everyday is missing.');
+    expect(text('.old-rate')).toBe('⚠ The last known exchange rate is from Dec 2, 2026. Later amounts are converted at it.');
   });
 
   it('lists each payment as the transactions do, also in the main currency', async () => {

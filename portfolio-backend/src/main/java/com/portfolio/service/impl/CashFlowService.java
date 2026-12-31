@@ -75,9 +75,7 @@ public class CashFlowService {
     }
 
     private static List<IncompleteDto> incomplete(CashFlowData data) {
-        Period period = data.period();
-        return data.chosen().stream().map(BankAccount::getId)
-                .map(id -> new IncompleteDto(id, data.coverage().get(id).incompleteMonths(period.from(), period.to(), data.today())))
+        return data.chosen().stream().map(account -> new IncompleteDto(account.getId(), data.incompleteMonths(account)))
                 .filter(account -> !account.months().isEmpty()).toList();
     }
 

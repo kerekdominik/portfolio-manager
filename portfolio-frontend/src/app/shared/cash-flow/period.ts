@@ -71,9 +71,14 @@ export function switched(period: Period, kind: PeriodKind, today: string): Perio
   return periodOf(kind, period.to < today ? period.to : today);
 }
 
-/** Whether the server accepts the days. An input that is not filled in gives an empty text. */
+/** Whether the server accepts the days. An input that is not filled in gives an empty text, an address can have anything. */
 export function isValid(from: string, to: string, today: string): boolean {
-  return from >= FIRST_DAY && from <= to && to <= `${Number(today.slice(0, 4)) + 1}-12-31`;
+  return exists(from) && exists(to) && from >= FIRST_DAY && from <= to && to <= `${Number(today.slice(0, 4)) + 1}-12-31`;
+}
+
+/** The calendar makes 2 March of 30 February. */
+function exists(isoDate: string): boolean {
+  return toIsoDate(fromIsoDate(isoDate)) === isoDate;
 }
 
 /** The first and the last month of each run of months, which are yyyy-MM and in order. */

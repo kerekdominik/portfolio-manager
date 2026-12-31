@@ -21,6 +21,11 @@ import java.util.Map;
 record CashFlowData(LocalDate today, Period period, List<BankAccount> personal, List<BankAccount> chosen,
                     Map<Long, DataCoverage> coverage, List<YearMonth> shown, List<YearMonth> compared, CashFlowEntries entries) {
 
+    /** The months of the period that the statements of the account do not have all of. */
+    List<YearMonth> incompleteMonths(BankAccount account) {
+        return coverage.get(account.getId()).incompleteMonths(period.from(), period.to(), today);
+    }
+
     /** Whether the statements of the chosen accounts have the whole month. One that starts later may not have existed. */
     boolean isComplete(YearMonth month) {
         return chosen.stream().map(account -> coverage.get(account.getId()))

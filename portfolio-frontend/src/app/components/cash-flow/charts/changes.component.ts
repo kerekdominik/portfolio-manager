@@ -5,7 +5,7 @@ import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CategoryChange, Changes } from '../../services/cash-flow.service';
 import { monthNames } from '../../../shared/cash-flow/period';
 import { FigureComponent } from '../../../shared/cash-flow/figure.component';
-import { CategoryLinkComponent } from './category-link.component';
+import { CategoryLinkComponent } from '../category-link.component';
 
 /** What was spent more or less on than usual, the largest difference first. */
 @Component({

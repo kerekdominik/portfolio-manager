@@ -19,17 +19,7 @@ const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   standalone: true,
   imports: [CategoryLabelComponent, DayPipe, TranslatePipe],
   templateUrl: './transaction-text.component.html',
-  styles: `
-    small {
-      display: block;
-      color: var(--app-muted);
-      font-size: 13px;
-    }
-
-    .needs-category {
-      color: var(--app-ink);
-      font-weight: 600;
-    }`
+  styleUrl: './transactions.component.css'
 })
 export class TransactionTextComponent {
   @Input({required: true}) transaction!: Transaction;

@@ -2,6 +2,9 @@ import { addTexts } from '../../core/i18n/i18n';
 
 /** Kept out of the start bundle: these texts are loaded with the screens that show figures of the cash flow. */
 const en = {
+  'cashFlow.incomplete': '{months}: not complete, data of {account} is missing.',
+  'cashFlow.oldRate': 'The last known exchange rate is from {day}. Later amounts are converted at it.',
+  'cashFlow.nothingToCompare': 'None of the three months before has all statements, so there is nothing to compare with.',
   'cashFlow.hide': 'Hide amounts',
   'cashFlow.show': 'Show amounts',
   'cashFlow.hiddenAmount': 'Hidden',
@@ -22,6 +25,9 @@ declare module '../../core/i18n/i18n' {
 }
 
 const hu: Record<keyof Texts, string> = {
+  'cashFlow.incomplete': '{months}: nem teljes, hiányoznak adatok ehhez a számlához: {account}.',
+  'cashFlow.oldRate': 'Az utolsó ismert árfolyam napja: {day}. A későbbi összegek is ezen vannak átváltva.',
+  'cashFlow.nothingToCompare': 'Az előző három hónap egyikéhez sincs meg minden kivonat, ezért nincs mivel összehasonlítani.',
   'cashFlow.hide': 'Összegek elrejtése',
   'cashFlow.show': 'Összegek megjelenítése',
   'cashFlow.hiddenAmount': 'Elrejtve',

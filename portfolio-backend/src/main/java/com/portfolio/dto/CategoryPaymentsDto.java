@@ -17,13 +17,18 @@ import java.util.List;
  * @param category    with its figure, which is of all payments and not only of those on this page
  * @param usual       null unless the period is one month of the calendar and there are complete ones to compare it with
  * @param months      up to six until the end of the period or of the data, the oldest first
+ * @param incomplete  the months of the period for which the data of an account is missing or ends early
  * @param withoutRate how many payments are not in the figure because no exchange rate is known for their day
+ * @param oldRateDay  the day of the last known rate if some later payments had to be converted at it, otherwise null
  * @param payments    a page of them, newest first
  * @param more        whether there is another page
  */
 public record CategoryPaymentsDto(LocalDate from, LocalDate to, MainCurrency currency, String accountName, CategoryAmountDto category,
-                                  UsualDto usual, List<CategoryMonthDto> months, int withoutRate, List<PaymentDto> payments,
-                                  boolean more) {
+                                  UsualDto usual, List<CategoryMonthDto> months, List<IncompleteAccountDto> incomplete, int withoutRate,
+                                  LocalDate oldRateDay, List<PaymentDto> payments, boolean more) {
+
+    public record IncompleteAccountDto(String accountName, List<YearMonth> months) {
+    }
 
     /** @param months the complete ones of the three before, which the average amount is of */
     public record UsualDto(List<YearMonth> months, BigDecimal amount) {

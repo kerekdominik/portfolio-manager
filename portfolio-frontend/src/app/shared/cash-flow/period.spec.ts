@@ -43,6 +43,10 @@ describe('period', () => {
     expect(isValid('0002-01-01', '2026-01-01', '2026-08-15')).toBeFalse();
     expect(isValid('2026-01-01', '2027-12-31', '2026-08-15')).toBeTrue();
     expect(isValid('2026-01-01', '2028-01-01', '2026-08-15')).toBeFalse();
+    // days that do not exist
+    expect(isValid('2026-02-30', '2026-03-31', '2026-08-15')).toBeFalse();
+    expect(isValid('2026-02-01', '2026-02-29', '2026-08-15')).toBeFalse();
+    expect(isValid('2026-01-01x', '2026-03-31', '2026-08-15')).toBeFalse();
   });
 
   it('joins months that follow each other', () => {

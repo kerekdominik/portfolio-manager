@@ -2,9 +2,9 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.CategoryPaymentsDto;
 import com.portfolio.dto.CategoryPaymentsDto.CategoryMonthDto;
+import com.portfolio.dto.CategoryPaymentsDto.IncompleteAccountDto;
 import com.portfolio.dto.CategoryPaymentsDto.PaymentDto;
 import com.portfolio.dto.CategoryPaymentsDto.UsualDto;
-import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.User;
@@ -22,7 +22,6 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.stream.IntStream;
 
 /** The transactions behind the figure of a category in the cash flow. */
 @Service
@@ -53,7 +52,8 @@ public class CategoryPaymentsService {
                 accountId == null ? null : data.chosen().get(0).getName(),
                 mapper.toAmount(category, rounded(totals.amount(categoryId))), usual(entries, data.compared(), categoryId),
                 data.shown().stream().map(month -> month(entries.totals(Period.of(month)), month, data.isComplete(month), categoryId)).toList(),
-                totals.withoutRate(), page(user, entries, found, page), found.size() > (page + 1L) * PAGE_SIZE);
+                incomplete(data), totals.withoutRate(), totals.oldRateDay(), page(user, entries, found, page),
+                found.size() > (page + 1L) * PAGE_SIZE);
     }
 
     /** Investments and transfers are no spending or income, so the cash flow has no figure of such a category. */
@@ -66,9 +66,13 @@ public class CategoryPaymentsService {
         if (compared.isEmpty()) {
             return null;
         }
-        BigDecimal sum = compared.stream().map(month -> entries.totals(Period.of(month)).amount(categoryId))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new UsualDto(compared, sum.divide(BigDecimal.valueOf(compared.size()), CENTS, RoundingMode.HALF_UP));
+        List<CashFlowTotals> months = compared.stream().map(month -> entries.totals(Period.of(month))).toList();
+        return new UsualDto(compared, SpendingChanges.average(months, categoryId));
+    }
+
+    private static List<IncompleteAccountDto> incomplete(CashFlowData data) {
+        return data.chosen().stream().map(account -> new IncompleteAccountDto(account.getName(), data.incompleteMonths(account)))
+                .filter(account -> !account.months().isEmpty()).toList();
     }
 
     private static CategoryMonthDto month(CashFlowTotals totals, YearMonth month, boolean complete, long categoryId) {
@@ -77,9 +81,8 @@ public class CategoryPaymentsService {
 
     private List<PaymentDto> page(User user, CashFlowEntries entries, List<BankTransaction> found, int page) {
         List<BankTransaction> listed = found.stream().skip((long) page * PAGE_SIZE).limit(PAGE_SIZE).toList();
-        List<TransactionDto> shown = transactions.toDtos(user, listed);
-        return IntStream.range(0, listed.size())
-                .mapToObj(i -> new PaymentDto(shown.get(i), converted(listed.get(i), entries.rate(listed.get(i))))).toList();
+        return transactions.listed(user, listed).stream()
+                .map(one -> new PaymentDto(one.dto(), converted(one.transaction(), entries.rate(one.transaction())))).toList();
     }
 
     private static BigDecimal converted(BankTransaction transaction, DayRate rate) {

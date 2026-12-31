@@ -2,6 +2,7 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.CashFlowDto.CategoryChangeDto;
 import com.portfolio.dto.CategoryPaymentsDto;
+import com.portfolio.dto.CategoryPaymentsDto.IncompleteAccountDto;
 import com.portfolio.dto.CategoryPaymentsDto.UsualDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -122,8 +123,8 @@ class CategoryPaymentsServiceTest {
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> from.equals(to)
                 ? Optional.of(new DayRate(BigDecimal.ONE, day))
                 : Optional.of(new DayRate(new BigDecimal("0.401"), day)).filter(rate -> day.getDayOfMonth() != 9));
-        lenient().when(bankTransactions.toDtos(any(), any())).thenAnswer(call -> call.<List<BankTransaction>>getArgument(1).stream()
-                .map(transaction -> BANK_MAPPER.toDto(transaction, null, null, null, null)).toList());
+        lenient().when(bankTransactions.listed(any(), any())).thenAnswer(call -> call.<List<BankTransaction>>getArgument(1).stream()
+                .map(transaction -> new ListedTransaction(transaction, BANK_MAPPER.toDto(transaction, null, null, null, null))).toList());
     }
 
     private void found(BankTransaction... all) {
@@ -188,6 +189,26 @@ class CategoryPaymentsServiceTest {
                 .map(month -> month.month() + " " + month.amount() + " " + month.complete() + " " + month.leftOut()).toList());
         assertEquals(1, payments.withoutRate());
         assertNull(payments.payments().get(0).converted());
+    }
+
+    @Test
+    void testSaysWhichMonthsOfThePeriodAreNotComplete() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-09-01", "2026-10-20"), statement(euros, "2026-09-01", "2026-12-14")));
+        found();
+
+        assertEquals(List.of(new IncompleteAccountDto("Account 1", months("2026-10", "2026-11"))),
+                service.payments(user, 11, FIRST.minusMonths(1), LAST, null, 0).incomplete());
+        assertEquals(List.of(), service.payments(user, 11, FIRST, LAST, 2L, 0).incomplete());
+    }
+
+    @Test
+    void testAnOldRateIsReportedOnlyIfAPaymentOfTheCategoryNeedsIt() {
+        LocalDate stored = LocalDate.of(2026, 11, 2);
+        when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> Optional.of(new DayRate(BigDecimal.TEN, stored)));
+        found(transaction(euros, "2026-11-20", "-1", groceries), transaction(euros, "2026-11-03", "-1", health));
+
+        assertEquals(stored, november(groceries).oldRateDay());
+        assertNull(november(health).oldRateDay());
     }
 
     @Test

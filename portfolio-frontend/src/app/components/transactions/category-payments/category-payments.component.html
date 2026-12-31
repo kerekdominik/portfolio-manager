@@ -25,7 +25,7 @@
     }
     @case ('ready') {
       @if (found) {
-        <h2>{{ periodOf(found) }} · {{ found.accountName ?? ('cashFlow.allAccounts' | t) }}</h2>
+        <h2>{{ periodName(periodOf(found)) }} · {{ found.accountName ?? ('cashFlow.allAccounts' | t) }}</h2>
         <section class="card">
           <h3>{{ 'payments.total' | t }}</h3>
           <p class="total" [class.spent]="!isIncome"><app-figure [value]="found.category.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
@@ -33,10 +33,18 @@
             <p class="difference"><b><app-figure [value]="found.category.amount - usual.amount" [currency]="found.currency" [hidden]="hidden" [signed]="true"></app-figure></b> ·
               {{ 'cashFlow.usually' | t }} <app-figure [value]="usual.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
             <p class="compared">{{ (usual.months.length === 1 ? 'cashFlow.comparedWithOne' : 'cashFlow.comparedWith') | t:{months: monthNames(usual.months)} }}</p>
+          } @else {
+            <p class="compared">{{ (periodOf(found).kind === 'month' ? 'cashFlow.nothingToCompare' : 'payments.onlyMonths') | t }}</p>
           }
           @if (found.withoutRate) {
             <p class="without-rate"><span aria-hidden="true">⚠</span>
               {{ (found.withoutRate === 1 ? 'payments.oneWithoutRate' : 'payments.withoutRate') | t:{count: found.withoutRate} }}</p>
+          }
+          @if (found.oldRateDay) {
+            <p class="old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (found.oldRateDay | day)} }}</p>
+          }
+          @for (missing of found.incomplete; track $index) {
+            <p class="incomplete"><span aria-hidden="true">⚠</span> {{ 'cashFlow.incomplete' | t:{months: monthNames(missing.months), account: missing.accountName} }}</p>
           }
         </section>
 

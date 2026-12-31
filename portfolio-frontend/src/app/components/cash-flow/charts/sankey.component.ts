@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import { Params, RouterLink } from '@angular/router';
 import { FigureComponent } from '../../../shared/cash-flow/figure.component';
+import { paymentsPath } from '../category-link.component';
 import { Sankey } from './sankey';
 
 /** The way of the money. The names and amounts are lists, so the drawing between them says nothing more. */
@@ -27,7 +28,7 @@ import { Sankey } from './sankey';
             @if (band.categoryId === undefined) {
               <ng-container *ngTemplateOutlet="text; context: {$implicit: band}"></ng-container>
             } @else {
-              <a [routerLink]="['/cash-flow/category', band.categoryId]" [queryParams]="params"><ng-container *ngTemplateOutlet="text; context: {$implicit: band}"></ng-container></a>
+              <a [routerLink]="paymentsPath(band.categoryId)" [queryParams]="params"><ng-container *ngTemplateOutlet="text; context: {$implicit: band}"></ng-container></a>
             }
           </li>
         }
@@ -96,6 +97,7 @@ import { Sankey } from './sankey';
     }`
 })
 export class SankeyComponent {
+  readonly paymentsPath = paymentsPath;
   @Input({required: true}) sankey!: Sankey;
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;

@@ -94,8 +94,12 @@ export interface CategoryPayments {
   usual: { months: string[]; amount: number } | null;
   /** up to six until the end of the period, the oldest first */
   months: { month: string; amount: number; complete: boolean; leftOut: number }[];
+  /** the months of the period that the data of an account does not have all of */
+  incomplete: { accountName: string; months: string[] }[];
   /** how many are not in the amount because no exchange rate is known */
   withoutRate: number;
+  /** the day of the last known rate, if it is too old for some of the payments */
+  oldRateDay: string | null;
   /** newest first */
   payments: Payment[];
   more: boolean;

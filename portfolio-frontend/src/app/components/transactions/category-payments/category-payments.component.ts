@@ -10,7 +10,7 @@ import { DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { FigureComponent } from '../../../shared/cash-flow/figure.component';
 import { amountsHidden, rememberAmountsHidden } from '../../../shared/cash-flow/hidden-amounts';
 import { MonthBars, MonthsComponent } from '../../../shared/cash-flow/months.component';
-import { monthNames, periodBetween, periodName } from '../../../shared/cash-flow/period';
+import { monthNames, Period, periodBetween, periodName } from '../../../shared/cash-flow/period';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
 import { categoryName } from '../../../shared/category-name/category-name';
 import { CashFlowService, CategoryPayments, Days, Payment } from '../../services/cash-flow.service';
@@ -33,6 +33,7 @@ import { TransactionTextComponent } from '../transaction-text.component';
 export class CategoryPaymentsComponent implements OnInit {
   readonly categoryName = categoryName;
   readonly monthNames = monthNames;
+  readonly periodName = periodName;
 
   state: 'loading' | 'error' | 'ready' = 'loading';
   hidden = amountsHidden();
@@ -134,7 +135,7 @@ export class CategoryPaymentsComponent implements OnInit {
   private show(pages: CategoryPayments[]): void {
     this.found = pages[0];
     this.payments = pages.flatMap(({payments}) => payments);
-    this.more = pages[pages.length - 1].more;
+    this.more = pages.at(-1)?.more ?? false;
     this.moreFailed = false;
     this.endCorrection();
     this.state = 'ready';
@@ -156,8 +157,8 @@ export class CategoryPaymentsComponent implements OnInit {
     rememberAmountsHidden(this.hidden);
   }
 
-  periodOf({from, to}: CategoryPayments): string {
-    return periodName(periodBetween(from, to));
+  periodOf({from, to}: CategoryPayments): Period {
+    return periodBetween(from, to);
   }
 
   /** The cash flow the user came from. */

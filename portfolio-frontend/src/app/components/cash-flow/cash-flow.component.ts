@@ -1,14 +1,15 @@
 import './texts';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Key } from '../../core/i18n/i18n';
 import { DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { AccountData, CashFlow, CashFlowService, MonthFlow } from '../services/cash-flow.service';
 import { toIsoDate } from '../services/dates';
-import { CategoryLinkComponent } from './charts/category-link.component';
+import { CategoryLinkComponent } from './category-link.component';
 import { ChangesComponent } from './charts/changes.component';
 import { FigureComponent } from '../../shared/cash-flow/figure.component';
 import { MonthBars, MonthsComponent } from '../../shared/cash-flow/months.component';
@@ -22,6 +23,8 @@ import {
 const KIND_NAMES: Record<PeriodKind, Key> = {
   month: 'cashFlow.month', quarter: 'cashFlow.quarter', year: 'cashFlow.year', custom: 'cashFlow.custom'
 };
+
+const ID = /^[1-9]\d*$/;
 
 @Component({
   selector: 'app-cash-flow',
@@ -44,7 +47,12 @@ export class CashFlowComponent implements OnInit {
   accounts: AccountData[] = [];
   flow?: CashFlow;
   wrongDays = false;
+  /** the days or the account of the address could not be shown */
+  linkRefused = false;
 
+  /** the user picks the days, also if they are those of a month */
+  private custom = false;
+  private startingAgain = false;
   private request?: Subscription;
   private readonly cashFlow = inject(CashFlowService);
   private readonly route = inject(ActivatedRoute);
@@ -52,15 +60,38 @@ export class CashFlowComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    // the payments of a category lead back to the same figures
-    const {queryParamMap} = this.route.snapshot;
-    const from = queryParamMap.get('from') ?? '';
-    const to = queryParamMap.get('to') ?? '';
-    if (isValid(from, to, this.today())) {
-      this.period = periodBetween(from, to);
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(address => this.follow(address));
+  }
+
+  /** The address says which days and account are shown. The choices change it, and so do the menu and going back. */
+  private follow(address: ParamMap): void {
+    const from = address.get('from');
+    const to = address.get('to');
+    const account = address.get('account');
+    const daysFit = (from === null && to === null) || isValid(from ?? '', to ?? '', this.today());
+    if (!daysFit || !ID.test(account ?? '1')) {
+      this.startAgain();
+      return;
     }
-    this.account = Number(queryParamMap.get('account')) || null;
+    this.linkRefused = this.startingAgain;
+    this.startingAgain = false;
+    this.wrongDays = false;
+    this.account = account === null ? null : Number(account);
+    if (from && to) {
+      this.period = this.custom ? {kind: 'custom', from, to} : periodBetween(from, to);
+    } else {
+      this.custom = false;
+      this.period = null;
+    }
     this.load();
+  }
+
+  /** With the newest month of all accounts, because the address has days or an account that cannot be shown. */
+  private startAgain(): void {
+    this.request?.unsubscribe();
+    this.state = 'loading';
+    this.startingAgain = true;
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
   }
 
   load(): void {
@@ -74,7 +105,11 @@ export class CashFlowComponent implements OnInit {
         this.period ??= periodOf('month', flow.from);
         this.state = 'ready';
       },
-      error: err => {
+      error: (err: HttpErrorResponse) => {
+        if ([400, 404].includes(err.status) && this.route.snapshot.queryParamMap.keys.length) {
+          this.startAgain();
+          return;
+        }
         console.error('Failed to load the cash flow', err);
         this.state = 'error';
       }
@@ -87,9 +122,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   chooseAccount(account: string): void {
-    this.account = account ? Number(account) : null;
-    this.keepInAddress();
-    this.load();
+    this.goTo(this.period, account || null);
   }
 
   chooseKind(kind: string): void {
@@ -117,17 +150,18 @@ export class CashFlowComponent implements OnInit {
   /** Custom days start as those of the period before, so nothing has to be loaded. */
   private show(period: Period): void {
     const sameDays = this.period?.from === period.from && this.period.to === period.to;
-    this.period = period;
+    this.custom = period.kind === 'custom';
     this.wrongDays = false;
-    if (!sameDays) {
-      this.keepInAddress();
-      this.load();
+    if (sameDays) {
+      this.period = period;
+    } else {
+      this.goTo(period, this.account);
     }
   }
 
-  /** For going back to this screen. The other choices before are no pages of their own. */
-  private keepInAddress(): void {
-    void this.router.navigate([], {relativeTo: this.route, queryParams: {from: this.period?.from, to: this.period?.to, account: this.account}, replaceUrl: true});
+  /** The choices before are no pages of their own to go back to. */
+  private goTo(period: Period | null, account: number | string | null): void {
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {from: period?.from, to: period?.to, account}, replaceUrl: true});
   }
 
   /** The same days and account for another screen. */

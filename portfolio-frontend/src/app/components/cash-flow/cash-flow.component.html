@@ -6,6 +6,10 @@
     }
   </div>
 
+  @if (linkRefused) {
+    <p class="warning refused" role="status"><span aria-hidden="true">⚠</span> {{ 'cashFlow.linkRefused' | t }}</p>
+  }
+
   @if (accounts.length && period) {
     <p class="data">{{ 'cashFlow.dataUntil' | t }}:
       @for (option of shownAccounts; track option.id) {
@@ -136,6 +140,19 @@
             </section>
           }
 
+          @if (flow.income.length) {
+            <section class="card income">
+              <h3>{{ 'cashFlow.incomeByCategory' | t }}</h3>
+              <ul>
+                @for (category of flow.income; track category.id) {
+                  <li>
+                    <app-category-link [category]="category" [params]="paramsOf(flow)"></app-category-link>
+                    <b><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
           <section class="card spending">
             <h3>{{ 'cashFlow.spending' | t }}</h3>
             @if (flow.spending.length) {
