@@ -66,6 +66,8 @@ The backend is layered: **controller → service → repository → entity**, wi
 - Entities depend on no other layer, and DTOs contain no entities (enums are fine).
 - No endpoint takes or returns an entity. The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
 
+`sonar-architecture.json` gives SonarCloud the same layers as the intended architecture, for the picture on its Architecture page and as issues on pull requests. A connection that is not listed there is forbidden. It is coarser than `ArchitectureTest`, so change both together.
+
 ## Getting started (backend)
 
 ### Prerequisites

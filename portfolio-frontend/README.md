@@ -24,6 +24,8 @@ Run `ng build` to build the project. The build artifacts will be stored in the `
 - No files import each other in a circle.
 - The admin app uses `core` and `shared` only.
 
+`sonar-architecture.json` gives SonarCloud the same parts as the intended architecture. A connection that is not listed there is forbidden. Add each new screen to it; `npm run architecture` covers new screens by itself.
+
 The texts of a screen that is loaded later are in its `texts.ts`, which adds its keys to `LazyTexts` itself, so `core/i18n` does not know the screens.
 
 ## Running unit tests
