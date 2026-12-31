@@ -270,8 +270,8 @@ class StockServiceTest {
         // Arrange
         Stock stock1 = new Stock("AAPL", "Apple Inc.", "NASDAQ");
         Stock stock2 = new Stock("GOOGL", "Alphabet Inc.", "NASDAQ");
-        List<Stock> stockList = Arrays.asList(stock1, stock2);
-        when(stockRepository.findAll()).thenReturn(stockList);
+        List<Stock> stocks = Arrays.asList(stock1, stock2);
+        when(stockRepository.findAll()).thenReturn(stocks);
 
         // Act
         List<Stock> result = service.getAllStocks();
@@ -279,7 +279,7 @@ class StockServiceTest {
         // Assert
         assertNotNull(result);
         assertEquals(2, result.size());
-        assertEquals(stockList, result);
+        assertEquals(stocks, result);
         verify(stockRepository, times(1)).findAll();
     }
 
