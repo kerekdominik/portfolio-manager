@@ -25,13 +25,11 @@ public class PnlCalculationService {
 
         // Fetch all assets for the portfolio
         for (PortfolioAsset asset : portfolioAssetRepository.findByPortfolio(portfolio)) {
-            double pnl = (asset.getCurrentPrice() - asset.getPriceWhenBought()) * asset.getQuantity();
-
             // Aggregate PNL by asset type
             if (asset.getAsset() instanceof Crypto) {
-                cryptoPnl += pnl;
+                cryptoPnl += asset.getPnl();
             } else if (asset.getAsset() instanceof Stock) {
-                stockPnl += pnl;
+                stockPnl += asset.getPnl();
             }
         }
 
@@ -49,7 +47,7 @@ public class PnlCalculationService {
                 .filter(asset -> asset.getGroup() != null) // Only consider grouped assets
                 .collect(Collectors.groupingBy(
                         asset -> asset.getGroup().getName(),
-                        Collectors.summingDouble(asset -> (asset.getCurrentPrice() - asset.getPriceWhenBought()) * asset.getQuantity())
+                        Collectors.summingDouble(PortfolioAsset::getPnl)
                 ));
     }
 
@@ -59,7 +57,7 @@ public class PnlCalculationService {
         return assets.stream()
                 .collect(Collectors.toMap(
                         asset -> asset.getAsset().getName(),
-                        asset -> (asset.getCurrentPrice() - asset.getPriceWhenBought()) * asset.getQuantity(),
+                        PortfolioAsset::getPnl,
                         Double::sum // the same asset can be held in several lots
                 ));
     }

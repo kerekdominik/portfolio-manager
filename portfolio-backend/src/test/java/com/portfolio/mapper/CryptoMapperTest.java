@@ -70,10 +70,7 @@ class CryptoMapperTest {
 
     @Test
     void toDto_copiesAKnownCoin() {
-        CryptoListItemResponseDto dto = mapper.toDto(new CryptoListItem("bitcoin", "btc", "Bitcoin"));
-
-        assertEquals("bitcoin", dto.getId());
-        assertEquals("btc", dto.getSymbol());
-        assertEquals("Bitcoin", dto.getName());
+        assertEquals(new CryptoListItemResponseDto("bitcoin", "btc", "Bitcoin"),
+                mapper.toDto(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
     }
 }

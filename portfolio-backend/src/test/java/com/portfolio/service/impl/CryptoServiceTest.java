@@ -226,11 +226,7 @@ class CryptoServiceTest {
     void knownCryptos_mapsListItems() {
         when(cryptoList.findAll()).thenReturn(List.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
 
-        CryptoListItemResponseDto bitcoin = new CryptoListItemResponseDto();
-        bitcoin.setId("bitcoin");
-        bitcoin.setSymbol("btc");
-        bitcoin.setName("Bitcoin");
-        assertEquals(List.of(bitcoin), service.knownCryptos());
+        assertEquals(List.of(new CryptoListItemResponseDto("bitcoin", "btc", "Bitcoin")), service.knownCryptos());
     }
 
     @Test

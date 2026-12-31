@@ -20,8 +20,8 @@ public class PortfolioValueService {
         double currentValue = 0.0;
 
         for (PortfolioAsset asset : portfolioAssetRepository.findByPortfolio(portfolio)) {
-            originalValue += asset.getPriceWhenBought() * asset.getQuantity();
-            currentValue += asset.getCurrentPrice() * asset.getQuantity();
+            originalValue += asset.getOriginalValue();
+            currentValue += asset.getCurrentValue();
         }
 
         Map<String, Double> values = new HashMap<>();

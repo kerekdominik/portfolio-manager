@@ -58,7 +58,7 @@ public class StockService {
     /** The stocks of the user with the newest known assetPrices. */
     public List<StockResponseDto> holdings(User user) {
         return portfolioPrices.refreshPrices(portfolios.portfolioOf(user)).stream()
-                .filter(asset -> asset.getAsset() instanceof Stock)
+                .filter(holding -> holding.getAsset() instanceof Stock)
                 .map(mapper::toDto)
                 .toList();
     }

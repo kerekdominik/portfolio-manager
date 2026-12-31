@@ -47,7 +47,7 @@ class ExternalCryptoControllerTest {
 
     @Test
     void getAllCryptoDetails_answersWithTheKnownOnes() {
-        List<CryptoListItemResponseDto> known = List.of(new CryptoListItemResponseDto());
+        List<CryptoListItemResponseDto> known = List.of(new CryptoListItemResponseDto("bitcoin", "btc", "Bitcoin"));
         when(cryptoService.knownCryptos()).thenReturn(known);
 
         ResponseEntity<List<CryptoListItemResponseDto>> response = controller.getAllCryptoDetails();
