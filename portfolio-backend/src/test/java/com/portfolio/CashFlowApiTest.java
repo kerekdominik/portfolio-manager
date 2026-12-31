@@ -106,10 +106,9 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals("2026-11 111.0", november.path("month").asText() + " " + november.path("moneyOut").asDouble());
         assertEquals(4_550, flow.path("months").get(1).path("moneyOut").asDouble());
         assertEquals(1, flow.path("months").get(1).path("leftOut").asInt());
-        // groceries were 111 the month before
-        assertEquals(1, flow.path("changes").path("months").asInt());
-        assertEquals("GROCERIES 111.0", flow.path("changes").path("categories").get(0).path("standard").asText() + " "
-                + flow.path("changes").path("categories").get(0).path("usual").asDouble());
+        // the data starts on the last day of November
+        assertFalse(november.path("complete").asBoolean());
+        assertEquals("[]", flow.path("changes").path("months").toString());
         assertFalse(output.getAll().contains("moneyIn="));
     }
 
@@ -159,6 +158,24 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals(0, flow.path("withoutCategory").asInt());
         assertEquals(List.of("First", "Second"), StreamSupport.stream(flow.path("accounts").spliterator(), false)
                 .map(account -> account.path("name").asText()).toList());
+    }
+
+    @Test
+    void theSpendingOfAMonthIsComparedWithTheMonthsBefore() throws Exception {
+        String token = signUp();
+        saveWith(account("Everyday", "HUF", false), token, List.of(
+                row("Card Payment", "2026-09-01 08:00:00", "Corner Market", "-100.00", "0.00", "HUF"),
+                row("Card Payment", "2026-10-31 08:00:00", "Corner Market", "-200.00", "0.00", "HUF"),
+                row("Card Payment", "2026-11-30 08:00:00", "Corner Market", "-400.00", "0.00", "HUF")),
+                "GROCERIES", "GROCERIES", "GROCERIES");
+        saveWith("[{\"currency\":\"HUF\",\"accountId\":%d}]".formatted(get("/api/bank-accounts", token).get(0).path("id").asLong()), token,
+                List.of(row("Card Payment", "2026-10-10 08:00:00", "Bean Cafe", "-60.00", "0.00", "HUF")), "EATING_OUT");
+
+        JsonNode changes = get("/api/cashflow?from=2026-11-01&to=2026-11-30", token).path("changes");
+
+        assertEquals("[\"2026-09\",\"2026-10\"]", changes.path("months").toString());
+        assertEquals(List.of("GROCERIES 400.0 150.0", "EATING_OUT 0.0 30.0"), StreamSupport.stream(changes.path("categories").spliterator(), false)
+                .map(one -> one.path("standard").asText() + " " + one.path("amount").asDouble() + " " + one.path("usual").asDouble()).toList());
     }
 
     @Test

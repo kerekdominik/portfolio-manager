@@ -122,10 +122,10 @@
             </dl>
           </section>
 
-          @if (sankey) {
+          @if (sankey; as way) {
             <section class="card way">
               <h3>{{ 'cashFlow.way' | t }}</h3>
-              <app-sankey [sankey]="sankey" [currency]="flow.currency" [hidden]="hidden"></app-sankey>
+              <app-sankey [sankey]="way" [currency]="flow.currency" [hidden]="hidden"></app-sankey>
             </section>
           }
 
@@ -167,13 +167,13 @@
               }
             </ul>
           </section>
+        }
 
-          @if (flow.months.length) {
-            <section class="card months">
-              <h3>{{ 'cashFlow.months' | t }}</h3>
-              <app-months [months]="flow.months" [currency]="flow.currency" [hidden]="hidden"></app-months>
-            </section>
-          }
+        @if (flow.months.length) {
+          <section class="card months">
+            <h3>{{ 'cashFlow.months' | t }}</h3>
+            <app-months [months]="flow.months" [currency]="flow.currency" [hidden]="hidden"></app-months>
+          </section>
         }
       }
     }

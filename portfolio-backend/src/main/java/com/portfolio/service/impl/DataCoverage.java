@@ -36,6 +36,17 @@ record DataCoverage(List<Span> spans) {
         return spans.stream().map(Span::last).max(Comparator.naturalOrder()).orElse(null);
     }
 
+    /** Whether there is a statement both before the end and after the start. */
+    boolean touches(LocalDate from, LocalDate to) {
+        return !spans.isEmpty() && !from().isAfter(to) && !until().isBefore(from);
+    }
+
+    /** Whether the data has the whole month. It can start a few days late, because a statement starts with a transaction. */
+    boolean covers(YearMonth month, LocalDate today) {
+        return !spans.isEmpty() && !from().isAfter(month.atDay(1).plusDays(IGNORED_IN_MONTH))
+                && incompleteMonths(month.atDay(1), month.atEndOfMonth(), today).isEmpty();
+    }
+
     /**
      * The months of the period that the data does not reach the end of, or that a hole between two statements reaches into.
      * A statement starts and ends with a transaction, so a few days without one are normal: a hole counts from 15 days on,

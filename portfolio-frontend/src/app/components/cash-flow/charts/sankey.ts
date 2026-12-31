@@ -38,6 +38,8 @@ export interface Sankey {
  * is on the other side.
  */
 export function partsOf(flow: CashFlow): { sources: Part[]; uses: Part[] } {
+  const invested = hueOf({id: 0, standard: 'INVESTING'});
+  const other = t(flow.fees ? 'cashFlow.otherAndFees' : 'categories.OTHER');
   const kept = flow.saved - flow.invested;
   const spending = flow.spending.filter(({amount}) => amount > 0);
   const large = spending.filter(({standard}) => standard !== 'OTHER').slice(0, LARGEST);
@@ -46,14 +48,15 @@ export function partsOf(flow: CashFlow): { sources: Part[]; uses: Part[] } {
     sources: real([
       ...flow.income.map(one => ofCategory(one)),
       ...flow.spending.map(one => ofCategory(one, -1)),
-      {name: t('cashFlow.takenBack'), amount: -flow.invested, hue: hueOf({id: 0, standard: 'INVESTING'})},
+      {name: t('cashFlow.takenBack'), amount: -flow.invested, hue: invested},
+      {name: other, amount: -rest, hue: null},
       {name: t('cashFlow.fromSavings'), amount: -kept, hue: null}
     ]),
     uses: real([
       ...large.map(one => ofCategory(one)),
-      {name: t(flow.fees ? 'cashFlow.otherAndFees' : 'categories.OTHER'), amount: rest, hue: null},
+      {name: other, amount: rest, hue: null},
       ...flow.income.map(one => ofCategory(one, -1)),
-      {name: t('cashFlow.invested'), amount: flow.invested, hue: hueOf({id: 0, standard: 'INVESTING'})},
+      {name: t('cashFlow.invested'), amount: flow.invested, hue: invested},
       {name: t('cashFlow.kept'), amount: kept, hue: hueOf({id: 0, standard: 'SALARY'})}
     ])
   };
@@ -78,19 +81,20 @@ export function sankeyOf(flow: CashFlow): Sankey | null {
   if (!total) {
     return null;
   }
-  const slots = (parts: Part[]) => parts.map(({amount}) => Math.max(amount / total * MONEY_HEIGHT, LABEL_HEIGHT));
-  const heightOf = (parts: Part[]) => slots(parts).reduce((all, slot) => all + slot, 0);
+  const slotsOf = (parts: Part[]) => parts.map(({amount}) => Math.max(amount / total * MONEY_HEIGHT, LABEL_HEIGHT));
+  const heightOf = (parts: Part[]) => slotsOf(parts).reduce((all, slot) => all + slot, 0);
   const height = Math.max(heightOf(sources), heightOf(uses));
   const moneyTop = (height - MONEY_HEIGHT) / 2;
 
   const bands = (parts: Part[], outerX: number): Band[] => {
+    const slots = slotsOf(parts);
     let slotTop = (height - heightOf(parts)) / 2;
     let inner = moneyTop;
     return parts.map((part, index) => {
       const thickness = part.amount / total * MONEY_HEIGHT;
-      const middle = slotTop + slots(parts)[index] / 2;
+      const middle = slotTop + slots[index] / 2;
       const path = bandPath(outerX, middle - thickness / 2, inner, thickness);
-      slotTop += slots(parts)[index];
+      slotTop += slots[index];
       inner += thickness;
       return {...part, middle, path};
     });

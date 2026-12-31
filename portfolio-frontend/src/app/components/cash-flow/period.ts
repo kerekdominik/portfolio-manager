@@ -72,3 +72,8 @@ export function monthRanges(months: string[]): [string, string][] {
 export function monthName(month: string): string {
   return fromIsoDate(`${month}-01`).toLocaleDateString(locale(), {year: 'numeric', month: 'long'});
 }
+
+/** Those that follow each other as a range. */
+export function monthNames(months: string[]): string {
+  return monthRanges(months).map(([first, last]) => first === last ? monthName(first) : `${monthName(first)} – ${monthName(last)}`).join(', ');
+}

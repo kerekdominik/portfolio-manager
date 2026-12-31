@@ -52,9 +52,9 @@ export interface MonthFlow {
 }
 
 export interface Changes {
-  /** how many months the average is of, 0 if there are none */
-  months: number;
-  /** how many transactions of the month and those before are in no figure */
+  /** the complete ones of the three before, yyyy-MM. The average is of these */
+  months: string[];
+  /** how many transactions of the month and those compared with are in no figure */
   leftOut: number;
   /** the largest difference first */
   categories: CategoryChange[];

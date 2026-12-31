@@ -153,7 +153,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 **Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When money out and invested together are more than money in, "From savings" is added on the left so both sides stay equal. Fees and the default category Other are part of the rest. A category with more refunds than spending, and money taken back from investments, are on the left.
 
-**What changed:** spending per category in one calendar month, against the average of the three months before, or of fewer if the data starts later. The largest difference comes first, whether more or less was spent.
+**What changed:** spending per category in one calendar month, against the average of the three months before. Months without all statements are not compared, because they would look cheap; the screen names those that are. The largest difference comes first, whether more or less was spent.
 
 **Net worth in the past:** the app stores only the latest price of an asset, so past portfolio values cannot be worked out. A nightly job saves every holding from the day this ships. For an earlier start the screen shows the change in cash plus what was invested, and says that market gains are missing.
 

@@ -22,7 +22,7 @@ describe('CashFlowComponent', () => {
     incomplete: [] as { accountId: number; months: string[] }[],
     months: [{month: '2026-11', moneyIn: 500000, moneyOut: 1000000, complete: true, leftOut: 0}, {month: '2026-12', moneyIn: 600000, moneyOut: 450000.4, complete: false, leftOut: 2}],
     changes: {
-      months: 3, leftOut: 2, categories: [{id: 22, name: null, standard: 'HEALTH', amount: 0, usual: 40000}, {id: 21, name: null, standard: 'GROCERIES', amount: 300000, usual: 299000},
+      months: ['2026-09', '2026-11'], leftOut: 2, categories: [{id: 22, name: null, standard: 'HEALTH', amount: 0, usual: 40000}, {id: 21, name: null, standard: 'GROCERIES', amount: 300000, usual: 299000},
         {id: 30, name: 'Pets', standard: null, amount: -500, usual: -500.4}]
     } as Changes | null
   };
@@ -201,17 +201,17 @@ describe('CashFlowComponent', () => {
 
   it('shows what changed, with what is left out', () => {
     respond();
-    expect(text('.changes')).toContain('Compared with the average of the 3 months before.');
+    expect(text('.changes')).toContain('Compared with the average of September 2026, November 2026.');
     expect(text('.changes .left-out')).toContain('2 transactions of these months are left out');
     // less than one forint is no change
     expect(all('.changes li')).toEqual(['Health Ft 0 · usually Ft 40,000 -Ft 40,000', 'Groceries Ft 300,000 · usually Ft 299,000 +Ft 1,000']);
 
     press('.previous');
-    respond({changes: {months: 1, leftOut: 0, categories: []}}, '?from=2026-11-01&to=2026-11-30');
-    expect(text('.changes')).toBe('What changedCompared with the month before.You spent as much as usual in every category.');
+    respond({changes: {months: ['2026-10'], leftOut: 0, categories: []}}, '?from=2026-11-01&to=2026-11-30');
+    expect(text('.changes')).toBe('What changedCompared with October 2026.You spent as much as usual in every category.');
     press('.previous');
-    respond({changes: {months: 0, leftOut: 0, categories: []}}, '?from=2026-10-01&to=2026-10-31');
-    expect(text('.changes')).toContain('no data of an earlier month');
+    respond({changes: {months: [], leftOut: 0, categories: []}}, '?from=2026-10-01&to=2026-10-31');
+    expect(text('.changes')).toContain('nothing to compare with');
     enter('.kind', 'year');
     respond({changes: null}, '?from=2026-01-01&to=2026-12-31');
     expect(page.querySelector('.changes')).toBeNull();
@@ -262,6 +262,8 @@ describe('CashFlowComponent', () => {
     expect(text('.empty')).toBe('There are no transactions in this period.');
     expect(page.querySelector('.figures')).toBeNull();
     expect(page.querySelector('.incomplete')).not.toBeNull();
+    // other months can have some
+    expect(all('.months li')).toHaveSize(2);
   });
 
   it('can try again after an error', () => {
@@ -283,7 +285,7 @@ describe('CashFlowComponent', () => {
     expect(text('h2')).toBe('2026. december');
     expect(text('.figures h3')).toBe('Megtakarítás');
     expect(text('.uses')).toContain('Számlán maradt');
-    expect(text('.changes')).toContain('Az előző 3 hónap átlagához képest.');
+    expect(text('.changes')).toContain('E hónapok átlagához képest: 2026. szeptember, 2026. november.');
     expect(text('.months h4')).toBe('2026. november');
     enter('.kind', 'quarter');
     respond({}, '?from=2026-10-01&to=2026-12-31');
@@ -296,7 +298,7 @@ describe('CashFlowComponent', () => {
       moneyIn: 12345678, moneyOut: 12345678, invested: 12345678, saved: -12345678, withoutCategory: 100,
       accounts: [{...everyday, name: 'A'.repeat(100)}], incomplete: [{accountId: 1, months: ['2026-12']}],
       months: [{month: '2026-09', moneyIn: 12345678, moneyOut: -12345678, complete: false, leftOut: 100}],
-      changes: {months: 3, leftOut: 100, categories: [{id: 30, name: 'P'.repeat(50), standard: null, amount: -12345678, usual: 12345678}]}
+      changes: {months: ['2026-07', '2026-09', '2026-11'], leftOut: 100, categories: [{id: 30, name: 'P'.repeat(50), standard: null, amount: -12345678, usual: 12345678}]}
     });
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
     enter('.kind', 'custom');

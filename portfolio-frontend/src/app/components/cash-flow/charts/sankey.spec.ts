@@ -42,6 +42,10 @@ describe('Sankey', () => {
     expect(lines(sources)).toEqual(['Job 100', 'Trips 25', 'Taken back from investments 40']);
     expect(lines(uses)).toEqual(['Food 80', 'Other and fees 3', 'Paid back 10', 'Kept as cash 72']);
     expect(total(sources)).toBe(total(uses));
+
+    const feesBack = partsOf(flow({income: [own('Job', 1000)], spending: [own('Food', 300)], fees: -5, saved: 705}));
+    expect(lines(feesBack.sources)).toEqual(['Job 1000', 'Other and fees 5']);
+    expect(total(feesBack.sources)).toBe(total(feesBack.uses));
   });
 
   it('leaves room for each label, and lets the bands fill the middle on both sides', () => {

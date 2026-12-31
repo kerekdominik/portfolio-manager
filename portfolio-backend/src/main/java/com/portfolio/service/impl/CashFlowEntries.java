@@ -24,10 +24,15 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
             return new Period(month.atDay(1), month.atEndOfMonth());
         }
 
-        /** The shortest one that has both. */
-        Period with(YearMonth month) {
-            Period other = of(month);
-            return new Period(other.from.isBefore(from) ? other.from : from, other.to.isAfter(to) ? other.to : to);
+        /** The shortest one that has these months too. */
+        Period withAll(List<YearMonth> months) {
+            LocalDate first = from;
+            LocalDate last = to;
+            for (YearMonth month : months) {
+                first = month.atDay(1).isBefore(first) ? month.atDay(1) : first;
+                last = month.atEndOfMonth().isAfter(last) ? month.atEndOfMonth() : last;
+            }
+            return new Period(first, last);
         }
 
         /** @return whether it is exactly one month of the calendar */

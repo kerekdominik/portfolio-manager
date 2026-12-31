@@ -26,7 +26,7 @@ import java.util.List;
  * @param oldRateDay      the day of the last known rate if some later amounts had to be converted at it, otherwise null
  * @param accounts        all personal accounts, also if one was chosen
  * @param incomplete      the months of the period for which the data of an account is missing or ends early
- * @param months          the last six up to the end of the period, the oldest first. Fewer if the data starts later or ends earlier
+ * @param months          up to six until the end of the period or of the data, the oldest first
  * @param changes         null unless the period is one month of the calendar
  */
 public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, int transactions, BigDecimal moneyIn,
@@ -46,20 +46,20 @@ public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, i
     }
 
     /**
-     * @param complete whether the statements of all chosen accounts reach its end, without a long hole
+     * @param complete whether the statements of the chosen accounts have all of it. One that starts later does not matter
      * @param leftOut  how many transactions are in no figure, because they have no category or exchange rate
      */
     public record MonthDto(YearMonth month, BigDecimal moneyIn, BigDecimal moneyOut, boolean complete, int leftOut) {
     }
 
     /**
-     * How the spending of a month differs from the average of the months before.
+     * How the spending of a month differs from the average of the three months before.
      *
-     * @param months     how many months the average is of: three, or fewer if the data starts later
-     * @param leftOut    how many transactions of the month and those before are in no figure
+     * @param months     those the average is of, without any that is not complete. Can be empty
+     * @param leftOut    how many transactions of the month and those compared with are in no figure
      * @param categories those with a difference, the largest first, whether more or less was spent
      */
-    public record ChangesDto(int months, int leftOut, List<CategoryChangeDto> categories) {
+    public record ChangesDto(List<YearMonth> months, int leftOut, List<CategoryChangeDto> categories) {
     }
 
     /** @param usual the average of the months before */

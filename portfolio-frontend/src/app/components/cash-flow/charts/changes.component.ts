@@ -4,6 +4,7 @@ import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
 import { categoryName } from '../../../shared/category-name/category-name';
 import { CategoryChange, Changes } from '../../services/cash-flow.service';
+import { monthNames } from '../period';
 import { FigureComponent } from './figure.component';
 
 /** What was spent more or less on than usual, the largest difference first. */
@@ -12,10 +13,10 @@ import { FigureComponent } from './figure.component';
   standalone: true,
   imports: [CategoryLabelComponent, FigureComponent, TranslatePipe],
   template: `
-    @if (!changes.months) {
+    @if (!changes.months.length) {
       <p>{{ 'cashFlow.nothingToCompare' | t }}</p>
     } @else {
-      <p>{{ (changes.months === 1 ? 'cashFlow.comparedWithOne' : 'cashFlow.comparedWith') | t:{count: changes.months} }}</p>
+      <p>{{ (changes.months.length === 1 ? 'cashFlow.comparedWithOne' : 'cashFlow.comparedWith') | t:{months: monthNames(changes.months)} }}</p>
       @if (changes.leftOut) {
         <p class="left-out"><span aria-hidden="true">⚠</span> {{ (changes.leftOut === 1 ? 'cashFlow.oneLeftOutOfChanges' : 'cashFlow.leftOutOfChanges') | t:{count: changes.leftOut} }}</p>
       }
@@ -75,6 +76,7 @@ export class ChangesComponent {
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;
   readonly categoryName = categoryName;
+  readonly monthNames = monthNames;
 
   /** Less than one unit would be shown as zero. */
   get visible(): CategoryChange[] {

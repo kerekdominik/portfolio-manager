@@ -16,7 +16,7 @@ import { MonthsComponent } from './charts/months.component';
 import { Sankey, sankeyOf } from './charts/sankey';
 import { SankeyComponent } from './charts/sankey.component';
 import { amountsHidden, rememberAmountsHidden } from './hidden-amounts';
-import { canMoveTo, isValid, monthName, monthRanges, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
+import { canMoveTo, isValid, monthName, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
 
 const KIND_NAMES: Record<PeriodKind, Key> = {
   month: 'cashFlow.month', quarter: 'cashFlow.quarter', year: 'cashFlow.year', custom: 'cashFlow.custom'
@@ -138,7 +138,7 @@ export class CashFlowComponent implements OnInit {
 
   incomplete(flow: CashFlow): { months: string; account: string }[] {
     return flow.incomplete.map(({accountId, months}) => ({
-      months: monthRanges(months).map(([first, last]) => first === last ? monthName(first) : `${monthName(first)} – ${monthName(last)}`).join(', '),
+      months: monthNames(months),
       account: this.accounts.find(({id}) => id === accountId)?.name ?? ''
     }));
   }
