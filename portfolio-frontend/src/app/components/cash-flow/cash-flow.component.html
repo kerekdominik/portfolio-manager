@@ -127,7 +127,7 @@
             <ul>
               @for (category of flow.spending; track category.id) {
                 <li>
-                  <span>{{ categoryName(category) }}</span>
+                  <app-category-label [category]="category">{{ categoryName(category) }}</app-category-label>
                   <b class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: category.amount, flow}"></ng-container></b>
                 </li>
               } @empty {

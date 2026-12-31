@@ -16,7 +16,13 @@
         <div class="remembered transaction">
           <span class="who">
             <b>{{ sameName(one) }}</b>
-            <small>{{ choiceOf(one) }}</small>
+            <small>
+              @if (categoryOf(one); as category) {
+                <app-category-label [category]="category">{{ choiceName(category, one.investedIn) }}</app-category-label>
+              } @else {
+                {{ 'sortOut.decideEachTime' | t }}
+              }
+            </small>
             <small>{{ details(one) }}</small>
           </span>
           @if (edited !== one) {

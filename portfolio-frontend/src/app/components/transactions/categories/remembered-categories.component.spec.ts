@@ -44,7 +44,7 @@ describe('RememberedCategoriesComponent', () => {
   }
 
   const rows = () => Array.from(page.querySelectorAll('.remembered'), row =>
-    Array.from(row.querySelectorAll('.who > *'), part => part.textContent!.replace(/\s+/g, ' ')).join(' '));
+    Array.from(row.querySelectorAll('.who > *'), part => part.textContent!.replace(/\s+/g, ' ').trim()).join(' '));
   const press = (selector: string) => {
     page.querySelector<HTMLElement>(selector)!.click();
     fixture.detectChanges();

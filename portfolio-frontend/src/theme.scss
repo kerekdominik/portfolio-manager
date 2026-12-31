@@ -49,6 +49,8 @@ $dark-theme: mat.define-theme((
   --app-info: #7fb0e0;
   --app-warn: #e6a85a;
   --app-spending: #b9a5e6;
+  --app-label-ground: 20%;
+  --app-label-ink: 82%;
 
   @include accent-tokens;
 }
@@ -70,6 +72,8 @@ html {
   --app-info: #2f5d8a;
   --app-warn: #d9902f;
   --app-spending: #6b4fa0;
+  --app-label-ground: 92%;
+  --app-label-ink: 24%;
 
   @include accent-tokens;
 }

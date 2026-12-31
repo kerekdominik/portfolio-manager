@@ -2,6 +2,7 @@ import '../texts';
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CATEGORY_TYPES, Category, CategoryType, INVESTMENT_ACCOUNTS, InvestmentAccount } from '../../services/category.service';
+import { hueOf } from '../../../shared/category-name/category-label.component';
 import { CategoryNamePipe } from '../../../shared/category-name/category-name';
 import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
 
@@ -11,7 +12,7 @@ import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
   standalone: true,
   imports: [CategoryNamePipe, TranslatePipe],
   template: `
-    <select #select [attr.aria-label]="label" [disabled]="disabled" (change)="chosen.emit(+select.value)">
+    <select #select [class.coloured]="hue !== undefined" [style.--hue]="hue ?? 0" [style.--saturation]="hue === null ? '0%' : '70%'" [attr.aria-label]="label" [disabled]="disabled" (change)="chosen.emit(+select.value)">
       <option value="" disabled [selected]="value === null">{{ 'categories.choose' | t }}</option>
       @for (group of groups; track group.type) {
         <optgroup [label]="typeNames[group.type] | t">
@@ -46,6 +47,10 @@ import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
       color: var(--app-ink);
       font: inherit;
       font-size: 16px;
+    }
+
+    .coloured {
+      border-left: 8px solid hsl(var(--hue) var(--saturation) 50%);
     }`
 })
 export class CategorySelectComponent {
@@ -60,6 +65,12 @@ export class CategorySelectComponent {
   @Output() readonly chosen = new EventEmitter<number>();
   readonly typeNames = TYPE_NAMES;
   groups: { type: CategoryType; categories: Category[] }[] = [];
+
+  /** Undefined without a choice, null for grey. */
+  get hue(): number | null | undefined {
+    const chosen = this.groups.flatMap(({categories}) => categories).find(({id}) => id === this.value);
+    return chosen && hueOf(chosen);
+  }
 
   get isInvesting(): boolean {
     return this.groups.some(({type, categories}) => type === 'INVESTING' && categories.some(({id}) => id === this.value));
