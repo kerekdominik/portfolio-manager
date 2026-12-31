@@ -17,7 +17,8 @@ import java.time.LocalDate;
  */
 public record HoldingUpdateDto(
         @NotNull(message = "Price is required")
-        @PositiveOrZero(message = "Price cannot be negative") Double price,
+        @PositiveOrZero(message = "Price cannot be negative")
+        @DecimalMax(value = "1e20", inclusive = false, message = "Price is too large") Double price,
         @NotNull(message = "Quantity is required")
         @Positive(message = "Quantity must be more than 0")
         @DecimalMax(value = "1e20", inclusive = false, message = "Quantity is too large") Double quantity,

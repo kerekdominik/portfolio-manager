@@ -29,5 +29,7 @@ class ManualSaleTest {
         assertEquals(BigDecimal.ONE, sale.getQuantity());
         assertEquals(BigDecimal.TEN, sale.getPrice());
         assertEquals("USD", sale.getPriceCurrency());
+        assertEquals(new BigDecimal("100.0"), sale.getPurchasePrice());
+        assertEquals(day, sale.getPurchaseDate());
     }
 }

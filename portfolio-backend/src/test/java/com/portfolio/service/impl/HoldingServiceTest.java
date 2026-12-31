@@ -145,7 +145,9 @@ class HoldingServiceTest {
 
         service.remove(user, 5L, sold(0.3, BOUGHT));
 
-        verify(sales).save(any());
+        ArgumentCaptor<ManualSale> sale = ArgumentCaptor.forClass(ManualSale.class);
+        verify(sales).save(sale.capture());
+        assertNull(sale.getValue().getPurchaseDate());
         verify(holdings).delete(holding);
     }
 

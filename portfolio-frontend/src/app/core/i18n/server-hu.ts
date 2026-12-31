@@ -29,6 +29,7 @@ export const serverMessages: Record<string, string> = {
   'Price cannot be negative': 'Az ár nem lehet negatív',
   'Quantity is required': 'A mennyiség megadása kötelező',
   'Quantity must be more than 0': 'A mennyiség legyen nagyobb nullánál',
+  'Price is too large': 'Az ár túl nagy',
   'Quantity is too large': 'A mennyiség túl nagy',
   'Purchase date cannot be in the future': 'A vásárlás dátuma nem lehet a jövőben',
   'Username is mandatory': 'A felhasználónév megadása kötelező',

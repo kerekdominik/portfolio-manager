@@ -113,7 +113,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
 - [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
-- [ ] Correcting a wrong quantity corrects the saved days too, from the purchase date. Their prices stay.
+- [ ] Correcting a wrong quantity corrects all saved days of the holding too. Their prices stay.
 - [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
 - [ ] Money that has arrived in an investment account, or paid for a manual purchase, but is not in the bank data yet is taken off cash and shown as not in the bank statement yet. The user can say that it came from a bank that is not in the app.
 
@@ -173,7 +173,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
-| `manual_sale` | user, holding, asset, date, quantity, price, currency. Kept when the holding is gone |
+| `manual_sale` | user, holding, asset, date, quantity, price, currency, purchase price and date. Kept when the holding is gone |
 
 - **Finding duplicates:** OTP gives every row a unique id. Revolut has none, so there it is a fingerprint: a keyed hash of the row's own data plus its number among identical rows in the file, unique per account.
 - **Deleting a user** in the admin app must delete all of this too; today it knows only the existing tables.

@@ -49,7 +49,7 @@ public class HoldingService {
         holding.setPurchaseDate(purchaseDate);
         setGroup(holding, update.groupId(), user);
         if (update.change() != null) {
-            changeQuantity(holding, update.quantity(), update.change(), purchaseDate);
+            changeQuantity(holding, update.quantity(), update.change());
         } else if (exact(update.quantity()).compareTo(exact(holding.getQuantity())) != 0) {
             throw new ConflictException("The saved quantity is another one. "
                     + "Reload the page, or say whether the difference was sold or entered by mistake");
@@ -64,8 +64,7 @@ public class HoldingService {
             throw new ConflictException("Say whether the holding was sold or entered by mistake");
         }
         PortfolioAsset holding = lock(user, id);
-        // what was never owned is corrected on every saved day, also before a purchase date that was edited
-        changeQuantity(holding, 0, change, LocalDate.MIN);
+        changeQuantity(holding, 0, change);
         holdings.delete(holding);
     }
 
@@ -83,18 +82,19 @@ public class HoldingService {
         }
     }
 
-    /** @param wrongSince the first saved day to correct if it was a mistake */
-    private void changeQuantity(PortfolioAsset holding, double quantity, QuantityChangeDto change, LocalDate wrongSince) {
+    private void changeQuantity(PortfolioAsset holding, double quantity, QuantityChangeDto change) {
         BigDecimal before = exact(holding.getQuantity());
         if (exact(change.previousQuantity()).compareTo(before) != 0) {
             throw new ConflictException("The quantity has changed in the meantime. Reload the page and try again");
         }
         holding.setQuantity(quantity);
+        List<HoldingSnapshot> days = savedDays.findByHoldingId(holding.getId());
         if (change.reason() == QuantityChangeReason.SOLD) {
             saveSale(holding, before.subtract(exact(quantity)), change);
-            correctSavedDays(holding, change.date());
+            correctSavedDays(holding, days.stream().filter(saved -> !saved.getDay().isBefore(change.date())).toList());
         } else {
-            correctSavedDays(holding, wrongSince);
+            // every one: days before the purchase are saved only if its date was edited, so they are just as wrong
+            correctSavedDays(holding, days);
         }
     }
 
@@ -110,14 +110,12 @@ public class HoldingService {
         sales.save(new ManualSale(holding, change.date(), sold, exact(change.price()), HoldingSnapshotJob.PRICE_CURRENCY));
     }
 
-    private void correctSavedDays(PortfolioAsset holding, LocalDate from) {
+    private void correctSavedDays(PortfolioAsset holding, List<HoldingSnapshot> days) {
         List<ManualSale> all = sales.findByHoldingId(holding.getId());
-        for (HoldingSnapshot saved : savedDays.findByHoldingId(holding.getId())) {
-            if (!saved.getDay().isBefore(from)) {
-                BigDecimal soldLater = all.stream().filter(sale -> sale.getDay().isAfter(saved.getDay()))
-                        .map(ManualSale::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
-                saved.setQuantity(exact(holding.getQuantity()).add(soldLater));
-            }
+        for (HoldingSnapshot saved : days) {
+            BigDecimal soldLater = all.stream().filter(sale -> sale.getDay().isAfter(saved.getDay()))
+                    .map(ManualSale::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+            saved.setQuantity(exact(holding.getQuantity()).add(soldLater));
         }
     }
 

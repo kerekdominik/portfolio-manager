@@ -34,9 +34,9 @@ export const hu: Record<SaleKey, string> = {
 addTexts({en, hu}, {
   'Say whether the holding was sold or entered by mistake': 'Add meg, hogy eladtad vagy tévedésből szerepelt',
   'Previous quantity is required': 'A korábbi mennyiség megadása kötelező',
+  'Previous quantity is not valid': 'A korábbi mennyiség érvénytelen',
   'Sale date is required': 'Az eladás dátumának megadása kötelező',
   'Sale date cannot be in the future': 'Az eladás dátuma nem lehet a jövőben',
-  'Price is too large': 'Az ár túl nagy',
   'The sale cannot be before the purchase': 'Az eladás nem lehet a vásárlás előtt',
   'A sale has to lower the quantity': 'Eladás után kevesebbnek kell maradnia'
 }, []);

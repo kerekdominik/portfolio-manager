@@ -203,6 +203,8 @@ class SoldOrMistakeApiTest {
         assertEquals(3, ((BigDecimal) sale.get("quantity")).doubleValue());
         assertEquals(120.5, ((BigDecimal) sale.get("price")).doubleValue());
         assertEquals("USD", sale.get("price_currency"));
+        assertEquals(100, ((BigDecimal) sale.get("purchase_price")).doubleValue());
+        assertEquals(BOUGHT.toString(), sale.get("purchase_date").toString());
         assertEquals(apples.getAsset().getId(), sale.get("asset_id"));
         assertEquals(apples.getPortfolio().getUser().getId(), sale.get("user_id"));
     }
@@ -233,11 +235,12 @@ class SoldOrMistakeApiTest {
         assertSavedDays(12.5, 12.5, 12.5, 12.5);
     }
 
+    /** Days before the purchase are only saved if its date was edited, so they were just as wrong. */
     @Test
-    void aMistakeIsCorrectedFromThePurchaseDate() throws Exception {
+    void aMistakeIsCorrectedOnEverySavedDayAlsoBeforeALaterPurchaseDate() throws Exception {
         assertDone(send("PUT", path(), edited(7, LocalDate.of(2026, 1, 3), mistake(10)), token));
 
-        assertSavedDays(10, 10, 7, 7);
+        assertSavedDays(7, 7, 7, 7);
     }
 
     @Test
@@ -332,12 +335,33 @@ class SoldOrMistakeApiTest {
             {"reason":"SOLD","previousQuantity":10,"date":"2999-01-03","price":1}         | Sale date cannot be in the future
             {"reason":"SOLD","previousQuantity":10,"date":"2026-01-03","price":-1}        | Price cannot be negative
             {"reason":"SOLD","previousQuantity":10,"date":"2026-01-03","price":1e30}      | Price is too large
+            {"reason":"MISTAKE","previousQuantity":"NaN"}                                 | Previous quantity is not valid
+            {"reason":"MISTAKE","previousQuantity":1e999}                                 | Previous quantity is not valid
+            {"reason":"MISTAKE","previousQuantity":-10}                                   | Previous quantity is not valid
+            {"reason":"SOLD","previousQuantity":10,"date":"2026-01-03","price":"NaN"}     | Price cannot be negative. Price is too large
+            {"reason":"SOLD","previousQuantity":10,"date":"2026-01-03","price":1e999}     | Price is too large
             {"reason":"LOST","previousQuantity":10}                                       | Failed to read request
             """)
     void anIncompleteAnswerIsRefusedWithAReason(String change, String reason) throws Exception {
         assertRefused(400, reason, send("PUT", path(), edited(7, change), token));
         assertRefused(400, reason, send("DELETE", path(), change, token));
         assertEquals(10, held());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            "NaN" | 7     | Price cannot be negative. Price is too large
+            1e999 | 7     | Price is too large
+            1e20  | 7     | Price is too large
+            100   | "NaN" | Quantity is too large. Quantity must be more than 0
+            100   | 1e999 | Quantity is too large
+            """, quoteCharacter = '`')
+    void whatIsNoAmountIsRefusedWithAReason(String price, String quantity, String reason) throws Exception {
+        String purchase = "{\"price\":%s,\"quantity\":%s,\"change\":%s}".formatted(price, quantity, mistake(10));
+
+        assertRefused(400, reason, send("PUT", path(), purchase, token));
+        assertRefused(400, reason, send("POST", "/api/stock", purchase, token));
+        assertRefused(400, reason, send("POST", "/api/crypto", purchase, token));
     }
 
     @Test

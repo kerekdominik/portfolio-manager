@@ -23,6 +23,12 @@ public record QuantityChangeDto(
         @PositiveOrZero(message = "Price cannot be negative")
         @DecimalMax(value = "1e20", inclusive = false, message = "Price is too large") Double price) {
 
+    /** JSON can bring NaN, as text, and infinity, as a number too large for a double. */
+    @AssertTrue(message = "Previous quantity is not valid")
+    public boolean isPreviousQuantityValid() {
+        return previousQuantity == null || (Double.isFinite(previousQuantity) && previousQuantity >= 0);
+    }
+
     @AssertTrue(message = "Sale date is required")
     public boolean isDateGivenForSale() {
         return reason != QuantityChangeReason.SOLD || date != null;

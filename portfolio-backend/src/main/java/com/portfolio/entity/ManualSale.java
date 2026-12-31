@@ -42,6 +42,11 @@ public class ManualSale {
     @Column(nullable = false, length = 3)
     private String priceCurrency;
 
+    /** What one piece had cost, in the same currency, and when. A holding sold completely no longer tells. */
+    @Column(nullable = false, precision = 38, scale = 18)
+    private BigDecimal purchasePrice;
+    private LocalDate purchaseDate;
+
     public ManualSale(PortfolioAsset holding, LocalDate day, BigDecimal quantity, BigDecimal price, String priceCurrency) {
         this.user = holding.getPortfolio().getUser();
         this.holdingId = holding.getId();
@@ -50,5 +55,7 @@ public class ManualSale {
         this.quantity = quantity;
         this.price = price;
         this.priceCurrency = priceCurrency;
+        this.purchasePrice = BigDecimal.valueOf(holding.getPriceWhenBought());
+        this.purchaseDate = holding.getPurchaseDate();
     }
 }
