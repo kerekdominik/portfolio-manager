@@ -78,20 +78,30 @@ public class BankTransactionService {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
         Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
-        Set<Long> moves = transactions.findMoves(found.getContent());
-        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found.getContent());
+        return new TransactionPageDto(listed(user, found.getContent()).stream().map(ListedTransaction::dto).toList(), found.hasNext());
+    }
+
+    /** With what each of them counts as. */
+    List<ListedTransaction> listed(User user, List<BankTransaction> found) {
+        Set<Long> moves = transactions.findMoves(found);
+        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found);
         List<StatementImport> imported = imports.findByUser(user);
         Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
-        return new TransactionPageDto(found.map(transaction -> {
+        return found.stream().map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
-                Category category = ownTransfers.categoryOf(pair.type());
-                return mapper.toDto(transaction, null,
-                        category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false), pair, null);
+                return new ListedTransaction(transaction, paired(transaction, pair));
             }
-            return moves.contains(transaction.getId()) ? mapper.toDto(transaction, move(transaction), null, null, null)
-                    : unpaired(transaction, imported, decidedEachTime);
-        }).getContent(), found.hasNext());
+            return new ListedTransaction(transaction, moves.contains(transaction.getId())
+                    ? mapper.toDto(transaction, move(transaction), null, null, null)
+                    : unpaired(transaction, imported, decidedEachTime));
+        }).toList();
+    }
+
+    private TransactionDto paired(BankTransaction transaction, TransferPairDto pair) {
+        Category category = ownTransfers.categoryOf(pair.type());
+        return mapper.toDto(transaction, null,
+                category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false), pair, null);
     }
 
     private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime) {

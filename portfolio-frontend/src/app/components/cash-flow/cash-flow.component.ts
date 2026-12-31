@@ -1,38 +1,42 @@
 import './texts';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Key, t } from '../../core/i18n/i18n';
-import { day, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { AccountData, CashFlow, CashFlowService } from '../services/cash-flow.service';
+import { Key } from '../../core/i18n/i18n';
+import { DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { AccountData, CashFlow, CashFlowService, MonthFlow } from '../services/cash-flow.service';
 import { toIsoDate } from '../services/dates';
-import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
-import { categoryName } from '../../shared/category-name/category-name';
+import { CategoryLinkComponent } from './category-link.component';
 import { ChangesComponent } from './charts/changes.component';
-import { FigureComponent } from './charts/figure.component';
-import { MonthsComponent } from './charts/months.component';
+import { FigureComponent } from '../../shared/cash-flow/figure.component';
+import { MonthBars, MonthsComponent } from '../../shared/cash-flow/months.component';
 import { Sankey, sankeyOf } from './charts/sankey';
 import { SankeyComponent } from './charts/sankey.component';
-import { amountsHidden, rememberAmountsHidden } from './hidden-amounts';
-import { canMoveTo, isValid, monthName, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
+import { amountsHidden, rememberAmountsHidden } from '../../shared/cash-flow/hidden-amounts';
+import {
+  canMoveTo, isValid, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodBetween, periodName, periodOf, switched
+} from '../../shared/cash-flow/period';
 
 const KIND_NAMES: Record<PeriodKind, Key> = {
   month: 'cashFlow.month', quarter: 'cashFlow.quarter', year: 'cashFlow.year', custom: 'cashFlow.custom'
 };
 
+const ID = /^[1-9]\d*$/;
+
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLabelComponent, ChangesComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
 export class CashFlowComponent implements OnInit {
   readonly kinds = PERIOD_KINDS;
   readonly kindNames = KIND_NAMES;
-  readonly categoryName = categoryName;
+  readonly periodName = periodName;
 
   state: 'loading' | 'error' | 'ready' = 'loading';
   hidden = amountsHidden();
@@ -43,13 +47,51 @@ export class CashFlowComponent implements OnInit {
   accounts: AccountData[] = [];
   flow?: CashFlow;
   wrongDays = false;
+  /** the days or the account of the address could not be shown */
+  linkRefused = false;
 
+  /** the user picks the days, also if they are those of a month */
+  private custom = false;
+  private startingAgain = false;
   private request?: Subscription;
   private readonly cashFlow = inject(CashFlowService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(address => this.follow(address));
+  }
+
+  /** The address says which days and account are shown. The choices change it, and so do the menu and going back. */
+  private follow(address: ParamMap): void {
+    const from = address.get('from');
+    const to = address.get('to');
+    const account = address.get('account');
+    const daysFit = (from === null && to === null) || isValid(from ?? '', to ?? '', this.today());
+    if (!daysFit || !ID.test(account ?? '1')) {
+      this.startAgain();
+      return;
+    }
+    this.linkRefused = this.startingAgain;
+    this.startingAgain = false;
+    this.wrongDays = false;
+    this.account = account === null ? null : Number(account);
+    if (from && to) {
+      this.period = this.custom ? {kind: 'custom', from, to} : periodBetween(from, to);
+    } else {
+      this.custom = false;
+      this.period = null;
+    }
     this.load();
+  }
+
+  /** With the newest month of all accounts, because the address has days or an account that cannot be shown. */
+  private startAgain(): void {
+    this.request?.unsubscribe();
+    this.state = 'loading';
+    this.startingAgain = true;
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {}, replaceUrl: true});
   }
 
   load(): void {
@@ -63,7 +105,11 @@ export class CashFlowComponent implements OnInit {
         this.period ??= periodOf('month', flow.from);
         this.state = 'ready';
       },
-      error: err => {
+      error: (err: HttpErrorResponse) => {
+        if ([400, 404].includes(err.status) && this.route.snapshot.queryParamMap.keys.length) {
+          this.startAgain();
+          return;
+        }
         console.error('Failed to load the cash flow', err);
         this.state = 'error';
       }
@@ -76,8 +122,7 @@ export class CashFlowComponent implements OnInit {
   }
 
   chooseAccount(account: string): void {
-    this.account = account ? Number(account) : null;
-    this.load();
+    this.goTo(this.period, account || null);
   }
 
   chooseKind(kind: string): void {
@@ -105,25 +150,23 @@ export class CashFlowComponent implements OnInit {
   /** Custom days start as those of the period before, so nothing has to be loaded. */
   private show(period: Period): void {
     const sameDays = this.period?.from === period.from && this.period.to === period.to;
-    this.period = period;
+    this.custom = period.kind === 'custom';
     this.wrongDays = false;
-    if (!sameDays) {
-      this.load();
+    if (sameDays) {
+      this.period = period;
+    } else {
+      this.goTo(period, this.account);
     }
   }
 
-  periodName({kind, from, to}: Period): string {
-    const year = from.slice(0, 4);
-    switch (kind) {
-      case 'month':
-        return monthName(from.slice(0, 7));
-      case 'quarter':
-        return t('cashFlow.quarterOf', {year, quarter: Math.ceil(Number(from.slice(5, 7)) / 3)});
-      case 'year':
-        return year;
-      default:
-        return `${day(from)} – ${day(to)}`;
-    }
+  /** The choices before are no pages of their own to go back to. */
+  private goTo(period: Period | null, account: number | string | null): void {
+    void this.router.navigate([], {relativeTo: this.route, queryParams: {from: period?.from, to: period?.to, account}, replaceUrl: true});
+  }
+
+  /** The same days and account for another screen. */
+  paramsOf({from, to}: CashFlow): Params {
+    return {from, to, account: this.account};
   }
 
   /** The accounts the figures are of. */
@@ -151,6 +194,12 @@ export class CashFlowComponent implements OnInit {
   /** Worked out each time, because its names follow the language. */
   get sankey(): Sankey | null {
     return this.flow ? sankeyOf(this.flow) : null;
+  }
+
+  bars(months: MonthFlow[]): MonthBars[] {
+    return months.map(({month, complete, leftOut, moneyIn, moneyOut}) => ({
+      month, complete, leftOut, bars: [{name: 'cashFlow.moneyIn', amount: moneyIn, kind: 'in'}, {name: 'cashFlow.moneyOut', amount: moneyOut, kind: 'out'}]
+    }));
   }
 
   percent(rate: number): number {

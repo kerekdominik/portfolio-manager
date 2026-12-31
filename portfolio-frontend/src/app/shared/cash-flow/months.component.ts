@@ -1,16 +1,31 @@
-import '../texts';
-import { NgTemplateOutlet } from '@angular/common';
+import './texts';
 import { Component, Input } from '@angular/core';
-import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
-import { MonthFlow } from '../../services/cash-flow.service';
-import { monthName } from '../period';
+import { TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { Key } from '../../core/i18n/i18n';
 import { FigureComponent } from './figure.component';
+import { monthName } from './period';
 
-/** Money in and out per month, as bars of one scale. */
+/** @param name left out if the page already says what the amounts are */
+export interface Bar {
+  name?: Key;
+  amount: number;
+  kind: 'in' | 'out';
+}
+
+export interface MonthBars {
+  /** yyyy-MM */
+  month: string;
+  complete: boolean;
+  /** how many transactions are in no amount */
+  leftOut: number;
+  bars: Bar[];
+}
+
+/** Amounts per month, as bars of one scale. */
 @Component({
   selector: 'app-months',
   standalone: true,
-  imports: [FigureComponent, NgTemplateOutlet, TranslatePipe],
+  imports: [FigureComponent, TranslatePipe],
   template: `
     <ul>
       @for (month of months; track month.month) {
@@ -22,19 +37,18 @@ import { FigureComponent } from './figure.component';
           @if (month.leftOut) {
             <small class="left-out"><span aria-hidden="true">⚠</span> {{ (month.leftOut === 1 ? 'cashFlow.oneLeftOut' : 'cashFlow.leftOut') | t:{count: month.leftOut} }}</small>
           }
-          <ng-container *ngTemplateOutlet="bar; context: {$implicit: month.moneyIn, name: 'cashFlow.moneyIn', kind: 'in'}"></ng-container>
-          <ng-container *ngTemplateOutlet="bar; context: {$implicit: month.moneyOut, name: 'cashFlow.moneyOut', kind: 'out'}"></ng-container>
+          @for (bar of month.bars; track $index) {
+            <div class="row" [class.nameless]="!bar.name">
+              @if (bar.name) {
+                <span>{{ bar.name | t }}</span>
+              }
+              <span class="track" aria-hidden="true"><span [class]="bar.kind" [style.width.%]="share(bar.amount)"></span></span>
+              <b><app-figure [value]="bar.amount" [currency]="currency" [hidden]="hidden"></app-figure></b>
+            </div>
+          }
         </li>
       }
-    </ul>
-
-    <ng-template #bar let-value let-name="name" let-kind="kind">
-      <div class="row">
-        <span>{{ $any(name) | t }}</span>
-        <span class="track" aria-hidden="true"><span [class]="kind" [style.width.%]="share(value)"></span></span>
-        <b><app-figure [value]="value" [currency]="currency" [hidden]="hidden"></app-figure></b>
-      </div>
-    </ng-template>`,
+    </ul>`,
   styles: `
     ul {
       margin: 0;
@@ -71,6 +85,10 @@ import { FigureComponent } from './figure.component';
       font-size: 13px;
     }
 
+    .nameless {
+      grid-template-columns: minmax(0, 1fr) 112px;
+    }
+
     .row b {
       text-align: right;
     }
@@ -90,14 +108,14 @@ import { FigureComponent } from './figure.component';
     }`
 })
 export class MonthsComponent {
-  @Input({required: true}) months: MonthFlow[] = [];
+  @Input({required: true}) months: MonthBars[] = [];
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;
   readonly monthName = monthName;
 
   /** In percent of the largest amount of all months. More refunds than spending have no bar. */
   share(value: number): number {
-    const largest = Math.max(...this.months.flatMap(({moneyIn, moneyOut}) => [moneyIn, moneyOut]));
+    const largest = Math.max(...this.months.flatMap(({bars}) => bars.map(({amount}) => amount)));
     return largest > 0 ? Math.max(value, 0) / largest * 100 : 0;
   }
 }

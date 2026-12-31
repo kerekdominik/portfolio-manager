@@ -1,0 +1,54 @@
+h1 app-category-label {
+  font-size: inherit;
+}
+
+h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h3 {
+  margin: 0;
+  font: 700 16px var(--app-heading-font);
+}
+
+/* as on the Cash flow screen */
+button,
+.button {
+  color: var(--app-accent);
+}
+
+.card p {
+  margin: 4px 0 0;
+}
+
+.card .total {
+  font: 700 36px var(--app-heading-font);
+}
+
+.spent {
+  color: var(--app-spending);
+}
+
+.compared {
+  color: var(--app-muted);
+  font-size: 13px;
+}
+
+.without-rate,
+.old-rate,
+.incomplete {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.no-rate {
+  max-width: 9em;
+  white-space: normal;
+}

@@ -57,7 +57,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     List<BankTransaction> findByUserNewestFirst(User user);
 
     /** Those completed from the first time on and before the second one. Moves to, from or between pockets only if they have a fee. */
-    @EntityGraph(attributePaths = {"account", "category"})
+    @EntityGraph(attributePaths = {"account", "category", "pocket"})
     @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before "
             + "and (t.fee <> 0 or not exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
     List<BankTransaction> findCompletedBetween(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);

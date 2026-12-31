@@ -1,0 +1,17 @@
+<form class="correction category-form" (submit)="$event.preventDefault(); save()">
+  <app-category-select [categories]="categories" [value]="categoryId" [disabled]="saving"
+                       [label]="'transactions.category' | t" (chosen)="categoryId = $event" [investedIn]="investedIn" (invested)="investedIn = $event"></app-category-select>
+  @if (transaction.rememberedBy) {
+    <label class="check">
+      <input #same class="all-same" type="checkbox" [checked]="all" [disabled]="saving" (change)="all = same.checked">
+      {{ sameLabels[transaction.rememberedBy] | t }}
+    </label>
+  }
+  @if (error) {
+    <p class="failure" role="alert">{{ error }}</p>
+  }
+  <span class="links">
+    <button type="submit" class="primary" [disabled]="saving || !choice">{{ 'common.save' | t }}</button>
+    <button type="button" [disabled]="saving" (click)="cancelled.emit()">{{ 'common.cancel' | t }}</button>
+  </span>
+</form>

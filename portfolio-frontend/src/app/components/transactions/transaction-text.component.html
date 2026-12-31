@@ -1,0 +1,32 @@
+<b>{{ label }}</b>
+<small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+<small class="details">{{ details }}</small>
+@let current = category;
+@if (transaction.pair) {
+  <small class="pair">
+    @if (current) {
+      <app-category-label [category]="current">{{ pairLabel(transaction.pair, transaction.amount) }}</app-category-label>
+    } @else {
+      {{ pairLabel(transaction.pair, transaction.amount) }}
+    }
+  </small>
+} @else if (!transaction.move) {
+  <small class="category" [class.needs-category]="!current || lacksPlace">
+    @if (current) {
+      <app-category-label [category]="current">{{ categoryText(current) }}</app-category-label>
+    } @else {
+      {{ 'transactions.noCategory' | t }}
+    }
+  </small>
+  @if (missingSide; as text) {
+    <small class="outside">{{ text | t }}</small>
+  }
+}
+@if (transaction.inPockets || transaction.move) {
+  <small class="pocket">
+    {{ transaction.pocket ? ('transactions.inPocket' | t:{name: transaction.pocket}) : ('transactions.unnamedPocket' | t) }}
+  </small>
+}
+@if (transaction.madeByOther) {
+  <small class="other">{{ (transaction.confirmed ? 'transactions.madeByOther' : 'transactions.probablyMadeByOther') | t }}</small>
+}

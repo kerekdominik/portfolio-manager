@@ -1,7 +1,6 @@
 package com.portfolio.service.impl;
 
 import com.portfolio.entity.Category;
-import com.portfolio.service.impl.CashFlowTotals.CategoryAmount;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -9,6 +8,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /** How the spending per category of one month differs from the average of others. */
 final class SpendingChanges {
@@ -31,19 +31,23 @@ final class SpendingChanges {
         if (others.isEmpty()) {
             return List.of();
         }
-        BigDecimal count = BigDecimal.valueOf(others.size());
-        Map<Long, Change> sums = new HashMap<>();
-        month.spending().forEach(one -> add(sums, one, one.amount(), BigDecimal.ZERO));
-        others.forEach(other -> other.spending().forEach(one -> add(sums, one, BigDecimal.ZERO, one.amount())));
-        return sums.values().stream()
-                .map(sum -> new Change(sum.category(), sum.amount().setScale(CENTS, RoundingMode.HALF_UP),
-                        sum.usual().divide(count, CENTS, RoundingMode.HALF_UP)))
+        Map<Long, Category> categories = new HashMap<>();
+        Stream.concat(Stream.of(month), others.stream()).flatMap(totals -> totals.spending().stream())
+                .forEach(one -> categories.put(one.category().getId(), one.category()));
+        return categories.values().stream()
+                .map(category -> new Change(category, month.amount(category.getId()).setScale(CENTS, RoundingMode.HALF_UP),
+                        average(others, category.getId())))
                 .filter(change -> change.size().signum() != 0)
                 .sorted(Comparator.comparing(Change::size).reversed().thenComparing(change -> change.category().getId())).toList();
     }
 
-    private static void add(Map<Long, Change> sums, CategoryAmount one, BigDecimal amount, BigDecimal usual) {
-        sums.merge(one.category().getId(), new Change(one.category(), amount, usual),
-                (sum, more) -> new Change(sum.category(), sum.amount().add(more.amount()), sum.usual().add(more.usual())));
+    /**
+     * What was spent on a category in a month on average, or came in as this income.
+     *
+     * @param months at least one
+     */
+    static BigDecimal average(List<CashFlowTotals> months, long categoryId) {
+        return months.stream().map(month -> month.amount(categoryId)).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(months.size()), CENTS, RoundingMode.HALF_UP);
     }
 }

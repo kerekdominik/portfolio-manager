@@ -59,6 +59,7 @@ button,
 }
 
 .warning {
+  display: block;
   margin: 8px 0;
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -120,6 +121,7 @@ ul {
 
 li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
   padding: 10px 0;
@@ -128,6 +130,11 @@ li {
 
 li + li {
   border-top: 1px solid var(--app-line);
+}
+
+/* the room of the line is part of the link */
+li app-category-link {
+  margin: -10px 0;
 }
 
 li b {

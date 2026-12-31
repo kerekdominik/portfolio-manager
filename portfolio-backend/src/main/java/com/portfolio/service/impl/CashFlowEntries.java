@@ -2,10 +2,12 @@ package com.portfolio.service.impl;
 
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
+import com.portfolio.service.impl.ExchangeRateService.DayRate;
 import com.portfolio.service.impl.ExchangeRateService.Rates;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -53,10 +55,27 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return (int) within(period).count();
     }
 
+    /** Only those that count as this category. */
+    CashFlowEntries of(long categoryId) {
+        return new CashFlowEntries(transactions.stream().filter(transaction -> {
+            Category category = categories.get(transaction.getId());
+            return category != null && category.getId() == categoryId;
+        }).toList(), categories, rates, currency);
+    }
+
+    List<BankTransaction> newestFirst(Period period) {
+        return within(period).sorted(Comparator.comparing(BankTransaction::getCompletedAt)
+                .thenComparing(BankTransaction::getId).reversed()).toList();
+    }
+
+    /** @return the rate to the main currency on the day of the transaction, null if it is not known */
+    DayRate rate(BankTransaction transaction) {
+        return rates.rate(transaction.getAccount().getCurrency(), currency, transaction.getCompletedAt().toLocalDate()).orElse(null);
+    }
+
     CashFlowTotals totals(Period period) {
         CashFlowTotals totals = new CashFlowTotals();
-        within(period).forEach(transaction -> totals.add(transaction, categories.get(transaction.getId()),
-                rates.rate(transaction.getAccount().getCurrency(), currency, transaction.getCompletedAt().toLocalDate()).orElse(null)));
+        within(period).forEach(transaction -> totals.add(transaction, categories.get(transaction.getId()), rate(transaction)));
         return totals;
     }
 }

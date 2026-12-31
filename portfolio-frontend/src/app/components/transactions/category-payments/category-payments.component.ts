@@ -1,0 +1,178 @@
+import '../texts';
+import './texts';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { MatProgressSpinner } from '@angular/material/progress-spinner';
+import { ActivatedRoute, Params, RouterLink } from '@angular/router';
+import { forkJoin, Observable, Subscription } from 'rxjs';
+import { t } from '../../../core/i18n/i18n';
+import { DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
+import { FigureComponent } from '../../../shared/cash-flow/figure.component';
+import { amountsHidden, rememberAmountsHidden } from '../../../shared/cash-flow/hidden-amounts';
+import { MonthBars, MonthsComponent } from '../../../shared/cash-flow/months.component';
+import { monthNames, Period, periodBetween, periodName } from '../../../shared/cash-flow/period';
+import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
+import { categoryName } from '../../../shared/category-name/category-name';
+import { CashFlowService, CategoryPayments, Days, Payment } from '../../services/cash-flow.service';
+import { Category, CategoryService } from '../../services/category.service';
+import { reason } from '../../services/reason';
+import { Transaction } from '../../services/statement.service';
+import { CategoryChoice, CategoryFormComponent } from '../categories/category-form.component';
+import { TransactionTextComponent } from '../transaction-text.component';
+
+/** What makes up the figure of a category in the cash flow of a period. */
+@Component({
+  selector: 'app-category-payments',
+  standalone: true,
+  imports: [
+    CategoryFormComponent, CategoryLabelComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, TransactionTextComponent, TranslatePipe
+  ],
+  templateUrl: './category-payments.component.html',
+  styleUrls: ['../transactions.component.css', './category-payments.component.css']
+})
+export class CategoryPaymentsComponent implements OnInit {
+  readonly categoryName = categoryName;
+  readonly monthNames = monthNames;
+  readonly periodName = periodName;
+
+  state: 'loading' | 'error' | 'ready' = 'loading';
+  hidden = amountsHidden();
+  /** the figures, with the first page */
+  found?: CategoryPayments;
+  payments: Payment[] = [];
+  more = false;
+  loadingMore = false;
+  moreFailed = false;
+  categories: Category[] = [];
+  /** the id of the transaction whose category is being changed */
+  corrected: number | null = null;
+  correcting = false;
+  correctionError = '';
+
+  private categoryId = 0;
+  private days: Days = null;
+  /** null for all accounts */
+  private account: number | null = null;
+  private pages = 1;
+  private request?: Subscription;
+  private readonly cashFlow = inject(CashFlowService);
+  private readonly categoryService = inject(CategoryService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+
+  ngOnInit(): void {
+    const {paramMap, queryParamMap} = this.route.snapshot;
+    const from = queryParamMap.get('from');
+    const to = queryParamMap.get('to');
+    this.categoryId = Number(paramMap.get('id'));
+    this.days = from && to ? {from, to} : null;
+    this.account = Number(queryParamMap.get('account')) || null;
+    this.load();
+  }
+
+  load(): void {
+    this.state = 'loading';
+    this.pages = 1;
+    forkJoin([this.categoryService.list(), this.page(0)]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ([categories, first]) => {
+        this.categories = categories;
+        this.show([first]);
+      },
+      error: err => this.fail(err)
+    });
+  }
+
+  loadMore(): void {
+    this.loadingMore = true;
+    this.moreFailed = false;
+    this.request = this.page(this.pages).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: next => {
+        this.pages++;
+        this.payments = [...this.payments, ...next.payments];
+        this.more = next.more;
+        this.loadingMore = false;
+      },
+      error: err => {
+        console.error('Failed to load more payments', err);
+        this.moreFailed = true;
+        this.loadingMore = false;
+      }
+    });
+  }
+
+  edit({id}: Transaction): void {
+    this.corrected = id;
+    this.correctionError = '';
+  }
+
+  correct({id}: Transaction, {category, all, investedIn}: CategoryChoice): void {
+    this.correcting = true;
+    this.correctionError = '';
+    this.categoryService.correct(id, category.id, all, investedIn).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.loadAgain(),
+      error: err => {
+        this.correcting = false;
+        this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
+  }
+
+  /** As many pages as are shown, which stay until the new ones are there. */
+  private loadAgain(): void {
+    // a page that is still on its way is from before the correction
+    this.request?.unsubscribe();
+    this.loadingMore = false;
+    forkJoin(Array.from({length: this.pages}, (_, page) => this.page(page))).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: pages => this.show(pages),
+      error: err => this.fail(err)
+    });
+  }
+
+  private page(page: number): Observable<CategoryPayments> {
+    return this.cashFlow.payments(this.categoryId, this.days, this.account, page);
+  }
+
+  private show(pages: CategoryPayments[]): void {
+    this.found = pages[0];
+    this.payments = pages.flatMap(({payments}) => payments);
+    this.more = pages.at(-1)?.more ?? false;
+    this.moreFailed = false;
+    this.endCorrection();
+    this.state = 'ready';
+  }
+
+  private fail(err: unknown): void {
+    console.error('Failed to load the payments of a category', err);
+    this.endCorrection();
+    this.state = 'error';
+  }
+
+  private endCorrection(): void {
+    this.correcting = false;
+    this.corrected = null;
+  }
+
+  toggleHidden(): void {
+    this.hidden = !this.hidden;
+    rememberAmountsHidden(this.hidden);
+  }
+
+  periodOf({from, to}: CategoryPayments): Period {
+    return periodBetween(from, to);
+  }
+
+  /** The cash flow the user came from. */
+  get backParams(): Params {
+    const {from, to} = this.found ?? this.days ?? {};
+    return {from, to, account: this.account};
+  }
+
+  get isIncome(): boolean {
+    return this.categories.some(({id, type}) => id === this.categoryId && type === 'INCOME');
+  }
+
+  bars({months}: CategoryPayments): MonthBars[] {
+    const kind = this.isIncome ? 'in' : 'out';
+    return months.map(({amount, ...month}) => ({...month, bars: [{amount, kind}]}));
+  }
+}
