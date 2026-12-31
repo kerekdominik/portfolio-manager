@@ -34,7 +34,7 @@ class CashFlowApiTest extends StatementApiSupport {
 
     /** @param time also tells the pair of a transfer at Revolut */
     private static String row(String type, String time, String description, String amount, String fee, String currency) {
-        return "%s,Current,%s,%s,%s,%s,%s,%s,COMPLETED,0.00\n".formatted(type, time, time, description, amount, fee, currency);
+        return "%s,Current,%s,%s,%s,%s,%s,%s,COMPLETED,0.00%n".formatted(type, time, time, description, amount, fee, currency);
     }
 
     private static String account(String name, String currency, boolean joint) {

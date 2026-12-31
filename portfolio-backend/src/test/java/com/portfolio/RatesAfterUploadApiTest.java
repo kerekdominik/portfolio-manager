@@ -13,16 +13,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 import java.util.stream.StreamSupport;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
 @TestPropertySource(properties = {"spring.datasource.url=jdbc:h2:mem:ratesafterupload", "app.rate-refresh.enabled=true"})
 class RatesAfterUploadApiTest extends StatementApiSupport {
 
-    private static final int WAIT_MS = 20_000;
+    private static final Duration WAIT = Duration.ofSeconds(20);
     private static final LocalDate RATE_DAY = LocalDate.of(2020, 1, 2);
     private static final String JANUARY = "/api/cashflow?from=2020-01-01&to=2020-01-31";
     private static final String COFFEE_IN_EUROS =
@@ -50,7 +50,7 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
 
     @BeforeEach
     void setUp() throws Exception {
-        waitUntil(this::isRefreshedAtStartup);
+        await().atMost(WAIT).until(this::isRefreshedAtStartup);
         clearInvocations(ecb);
         rates.deleteAll();
     }
@@ -60,14 +60,6 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
         return scheduled.getScheduledTasks().stream().map(ScheduledTask::getTask)
                 .filter(task -> task.toString().contains("ExchangeRateRefreshJob"))
                 .anyMatch(task -> task.getLastExecutionOutcome().status() == Status.SUCCESS);
-    }
-
-    private static void waitUntil(BooleanSupplier done) throws InterruptedException {
-        long end = System.currentTimeMillis() + WAIT_MS;
-        while (!done.getAsBoolean() && System.currentTimeMillis() < end) {
-            TimeUnit.MILLISECONDS.sleep(50);
-        }
-        assertTrue(done.getAsBoolean());
     }
 
     private int upload(String token) throws Exception {
@@ -81,7 +73,7 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
         String token = signUp();
         CountDownLatch answered = new CountDownLatch(1);
         doAnswer(call -> {
-            answered.await(WAIT_MS, TimeUnit.MILLISECONDS);
+            answered.await(WAIT.toSeconds(), TimeUnit.SECONDS);
             return new TreeMap<>(Map.of(RATE_DAY, Map.of("HUF", new BigDecimal("330"))));
         }).when(ecb).allRates();
 
@@ -89,7 +81,7 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
         assertEquals(1, get(JANUARY, token).path("withoutRate").asInt());
 
         answered.countDown();
-        waitUntil(() -> rates.count() > 0);
+        await().atMost(WAIT).until(() -> rates.count() > 0);
         assertEquals(0, get(JANUARY, token).path("withoutRate").asInt());
         assertEquals(3_300, get(JANUARY, token).path("moneyOut").asDouble());
     }
@@ -101,7 +93,7 @@ class RatesAfterUploadApiTest extends StatementApiSupport {
 
         assertEquals(200, upload(token));
 
-        verify(ecb, timeout(WAIT_MS)).allRates();
+        verify(ecb, timeout(WAIT.toMillis())).allRates();
         assertEquals(1, get(JANUARY, token).path("withoutRate").asInt());
 
         // the same file again adds nothing, so there is nothing to fetch

@@ -294,7 +294,7 @@ public class StatementService {
         keepApart(user, undonePairs, savedRows);
         ownTransfers.recognise(user);
         if (added > 0) {
-            events.publishEvent(new StatementSavedEvent());
+            events.publishEvent(StatementEvent.SAVED);
         }
         return added;
     }

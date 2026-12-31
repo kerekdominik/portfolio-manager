@@ -341,6 +341,7 @@ class CashFlowServiceTest {
     void testRefusesDaysThatMakeNoSense() {
         assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, LAST, FIRST, null));
         assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, null, LAST, null));
-        assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, FIRST, LocalDate.of(2028, 1, 1), null));
+        LocalDate tooLate = LocalDate.of(2028, 1, 1);
+        assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, FIRST, tooLate, null));
     }
 }

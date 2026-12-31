@@ -24,7 +24,7 @@ public class ExchangeRateRefreshJob {
 
     /** Only once the upload is committed, and on another thread, so that the user does not wait for the ECB. */
     @Async
-    @TransactionalEventListener(StatementSavedEvent.class)
+    @TransactionalEventListener(StatementEvent.class)
     public void refreshAfterUpload() {
         refresh();
     }

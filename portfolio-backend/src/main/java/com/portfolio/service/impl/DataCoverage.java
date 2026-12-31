@@ -43,26 +43,28 @@ record DataCoverage(List<Span> spans) {
      * have existed.
      */
     List<YearMonth> incompleteMonths(LocalDate from, LocalDate to, LocalDate today) {
-        if (spans.isEmpty()) {
+        LocalDate first = from();
+        LocalDate until = until();
+        if (first == null || until == null) {
             return List.of();
         }
-        List<Span> holes = holes().stream().filter(hole -> hole.daysWithin(from, to) > 0).toList();
+        List<Span> holes = holes(first).stream().filter(hole -> hole.daysWithin(from, to) > 0).toList();
         YearMonth last = YearMonth.from(to.isBefore(today) ? to : today);
-        YearMonth start = YearMonth.from(from.isAfter(from()) ? from : from());
+        YearMonth start = YearMonth.from(from.isAfter(first) ? from : first);
         return Stream.iterate(start, month -> !month.isAfter(last), month -> month.plusMonths(1))
-                .filter(month -> endsEarly(month, to) || holes.stream()
+                .filter(month -> endsEarly(until, month, to) || holes.stream()
                         .anyMatch(hole -> hole.daysWithin(month.atDay(1), month.atEndOfMonth()) > IGNORED_IN_MONTH)).toList();
     }
 
-    private boolean endsEarly(YearMonth month, LocalDate to) {
+    private static boolean endsEarly(LocalDate until, YearMonth month, LocalDate to) {
         LocalDate end = month.atEndOfMonth();
-        return until().isBefore(end.isBefore(to) ? end : to);
+        return until.isBefore(end.isBefore(to) ? end : to);
     }
 
     /** The long ones between two statements, which can overlap and come in any order. */
-    private List<Span> holes() {
+    private List<Span> holes(LocalDate first) {
         List<Span> holes = new ArrayList<>();
-        LocalDate covered = from();
+        LocalDate covered = first;
         for (Span span : spans.stream().sorted(Comparator.comparing(Span::first)).toList()) {
             Span hole = new Span(covered.plusDays(1), span.first().minusDays(1));
             if (hole.days() > IGNORED_HOLE) {
