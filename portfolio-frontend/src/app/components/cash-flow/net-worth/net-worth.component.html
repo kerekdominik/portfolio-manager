@@ -1,0 +1,61 @@
+<section class="card net-worth">
+  <h3>{{ 'cashFlow.netWorth' | t }} · {{ worth.day | day }}</h3>
+  @if (worth.total !== null) {
+    <p class="amount"><app-figure [value]="worth.total" [currency]="currency" [hidden]="hidden"></app-figure></p>
+  } @else if (!isBeforeSavedDays) {
+    <p class="unknown"><span aria-hidden="true">⚠</span> {{ 'cashFlow.netWorthUnknown' | t }}</p>
+  } @else if (worth.portfolioSince) {
+    <p class="unknown">{{ 'cashFlow.portfolioUnknown' | t:{day: (worth.portfolioSince | day)} }}</p>
+  } @else {
+    <p class="unknown">{{ 'cashFlow.portfolioNotSaved' | t }}</p>
+  }
+  @if (worth.gain !== null) {
+    <p class="gain">
+      {{ 'cashFlow.gain' | t }}: <b><app-figure [value]="worth.gain" [currency]="currency" [hidden]="hidden" [signed]="true"></app-figure></b>
+    </p>
+    @if (worth.marketGainsMissing) {
+      <p class="note without-market">
+        {{ worth.portfolioSince ? ('cashFlow.withoutMarketGains' | t:{day: (worth.portfolioSince | day)}) : ('cashFlow.withoutAnyMarketGains' | t) }}
+      </p>
+    }
+  }
+  <dl>
+    @if (worth.cash !== null) {
+      <div class="cash">
+        <dt>{{ 'cashFlow.cash' | t }}</dt>
+        <dd><app-figure [value]="worth.cash" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+    @if (worth.portfolio !== null) {
+      <div class="portfolio">
+        <dt>{{ 'cashFlow.portfolio' | t }}</dt>
+        <dd><app-figure [value]="worth.portfolio" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+    @if (worth.newlyTracked) {
+      <div class="newly-tracked">
+        <dt>{{ 'cashFlow.newlyTracked' | t }}</dt>
+        <dd><app-figure [value]="worth.newlyTracked" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+    @if (worth.movedOut) {
+      <div class="moved-out">
+        <dt>{{ 'cashFlow.movedOut' | t }}</dt>
+        <dd><app-figure [value]="worth.movedOut" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+  </dl>
+  @if (worth.newlyTracked || worth.movedOut) {
+    <p class="note apart">{{ 'cashFlow.notInGain' | t }}</p>
+  }
+  @if (worth.withoutPrice) {
+    <p class="note without-price"><span aria-hidden="true">⚠</span>
+      {{ (worth.withoutPrice === 1 ? 'cashFlow.oneWithoutPrice' : 'cashFlow.withoutPrice') | t:{count: worth.withoutPrice} }}
+    </p>
+  }
+  @if (worth.oldRateDay) {
+    <p class="note old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (worth.oldRateDay | day)} }}</p>
+  }
+  <p class="note not-included">{{ 'cashFlow.notIncluded' | t }}</p>
+  <p class="note in-transit">{{ 'cashFlow.inTransit' | t }}</p>
+</section>

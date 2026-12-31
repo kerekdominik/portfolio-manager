@@ -11,6 +11,7 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -18,10 +19,11 @@ import java.util.stream.Stream;
  *
  * @param categories what each transaction counts as, by its id. One without a category is missing, and so is a contribution
  * @param contributions the money paid into joint accounts, by the id of the transaction
+ * @param outside    the ids of own transfers from or to accounts that are not in the app
  * @param currency   the main currency
  */
 record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> categories, Map<Long, Contribution> contributions,
-                       Rates rates, String currency) {
+                       Set<Long> outside, Rates rates, String currency) {
 
     /** Both days are part of it. */
     record Period(LocalDate from, LocalDate to) {
@@ -63,7 +65,12 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return new CashFlowEntries(transactions.stream().filter(transaction -> {
             Category category = categories.get(transaction.getId());
             return category != null && category.getId() == categoryId;
-        }).toList(), categories, contributions, rates, currency);
+        }).toList(), categories, contributions, outside, rates, currency);
+    }
+
+    /** Own transfers from or to accounts that are not in the app. */
+    Stream<BankTransaction> movedOutside(Period period) {
+        return within(period).filter(transaction -> outside.contains(transaction.getId()));
     }
 
     List<BankTransaction> newestFirst(Period period) {

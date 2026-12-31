@@ -5,18 +5,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Key } from '../../core/i18n/i18n';
+import { Key, locale } from '../../core/i18n/i18n';
 import { DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { AccountData, CashFlow, CashFlowService, MonthFlow } from '../services/cash-flow.service';
+import { AccountData, CashFlow, CashFlowService, MonthFlow, NetWorth } from '../services/cash-flow.service';
 import { toIsoDate } from '../services/dates';
 import { CategoryLinkComponent } from './category-link.component';
 import { ChangesComponent } from './charts/changes.component';
 import { FigureComponent } from '../../shared/cash-flow/figure.component';
-import { MonthBars, MonthsComponent } from '../../shared/cash-flow/months.component';
+import { Bar, MonthBars, MonthsComponent } from '../../shared/cash-flow/months.component';
 import { JointFiguresComponent } from './joint/joint-figures.component';
 import { TransactionLinksComponent } from './joint/transaction-links.component';
 import { Sankey, sankeyOf } from './charts/sankey';
 import { SankeyComponent } from './charts/sankey.component';
+import { NetWorthComponent } from './net-worth/net-worth.component';
 import { amountsHidden, rememberAmountsHidden } from '../../shared/cash-flow/hidden-amounts';
 import {
   canMoveTo, isValid, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodBetween, periodName, periodOf, switched
@@ -32,7 +33,7 @@ const ID = /^[1-9]\d*$/;
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, MatProgressSpinner, MonthsComponent, NetWorthComponent, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
@@ -229,6 +230,24 @@ export class CashFlowComponent implements OnInit {
     return months.map(({month, complete, leftOut, moneyIn, moneyOut}) => ({
       month, complete, leftOut, bars: [{name: 'cashFlow.moneyIn', amount: moneyIn, kind: 'in'}, {name: 'cashFlow.moneyOut', amount: moneyOut, kind: 'out'}]
     }));
+  }
+
+  /** Only what is known. The portfolio is not, before it was saved for the first time. */
+  worthBars(months: NetWorth['months']): MonthBars[] {
+    return months.map(({month, complete, cash, portfolio}) => {
+      const bars: Bar[] = [];
+      if (cash !== null) {
+        bars.push({name: 'cashFlow.cash', amount: cash, kind: 'cash'});
+      }
+      if (portfolio !== null) {
+        bars.push({name: 'cashFlow.portfolio', amount: portfolio, kind: 'portfolio'});
+      }
+      return {month, complete, leftOut: 0, bars, total: cash !== null && portfolio !== null ? cash + portfolio : undefined};
+    });
+  }
+
+  runway(months: number): string {
+    return months.toLocaleString(locale());
   }
 
   percent(rate: number): number {

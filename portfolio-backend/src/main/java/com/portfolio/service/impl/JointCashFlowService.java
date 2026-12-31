@@ -31,7 +31,7 @@ public class JointCashFlowService {
      */
     public CashFlowDto cashFlow(User user, LocalDate from, LocalDate to, Long accountId) {
         CashFlowData data = source.loadJoint(user, from, to, accountId);
-        return cashFlow.figures(user, data, balance(user, data));
+        return cashFlow.figures(user, data, balance(user, data), null);
     }
 
     /** That of the newest data, whatever the period is. Accounts without data are not in the sum. */

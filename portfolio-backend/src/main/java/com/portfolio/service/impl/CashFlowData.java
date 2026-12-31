@@ -18,10 +18,13 @@ import java.util.Map;
  * @param coverage which days the statements of each account of the view cover, by its id
  * @param shown    the last months up to the end of the period, the oldest first
  * @param compared those the period is compared with. Empty if it is not one month of the calendar, or if none is complete
+ * @param fullMonths up to six before the end of the period that the statements have all of, the oldest first. Only for all
+ *                 personal accounts, otherwise empty
  * @param entries  the transactions of the period and of all these months
  */
 record CashFlowData(LocalDate today, Period period, List<BankAccount> personal, List<BankAccount> joint, boolean ofJoint,
-                    List<BankAccount> chosen, Map<Long, DataCoverage> coverage, List<YearMonth> shown, List<YearMonth> compared, CashFlowEntries entries) {
+                    List<BankAccount> chosen, Map<Long, DataCoverage> coverage, List<YearMonth> shown, List<YearMonth> compared,
+                    List<YearMonth> fullMonths, CashFlowEntries entries) {
 
     /** The accounts that can be chosen. */
     List<BankAccount> ofView() {
@@ -35,8 +38,6 @@ record CashFlowData(LocalDate today, Period period, List<BankAccount> personal, 
 
     /** Whether the statements of the chosen accounts have the whole month. One that starts later may not have existed. */
     boolean isComplete(YearMonth month) {
-        return chosen.stream().map(account -> coverage.get(account.getId()))
-                .filter(one -> one.from() != null && !one.from().isAfter(month.atEndOfMonth()))
-                .allMatch(one -> one.covers(month, today));
+        return DataCoverage.allCover(chosen.stream().map(account -> coverage.get(account.getId())).toList(), month, today);
     }
 }

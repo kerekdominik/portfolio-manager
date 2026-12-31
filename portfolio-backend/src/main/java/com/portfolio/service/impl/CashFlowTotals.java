@@ -103,9 +103,13 @@ class CashFlowTotals {
         noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
     }
 
+    /** Whether the rate is too old for the day, so that some must be missing. */
+    static boolean isOld(LocalDate rateDay, LocalDate day) {
+        return rateDay.plusDays(LONGEST_GAP).isBefore(day);
+    }
+
     private void noteOldRate(LocalDate rateDay, LocalDate day) {
-        boolean old = rateDay.plusDays(LONGEST_GAP).isBefore(day);
-        if (old && (oldRateDay == null || rateDay.isAfter(oldRateDay))) {
+        if (isOld(rateDay, day) && (oldRateDay == null || rateDay.isAfter(oldRateDay))) {
             oldRateDay = rateDay;
         }
     }

@@ -79,7 +79,7 @@ A holding in Manual, or part of it, sold on a day at a price. The saved days bef
 A quantity in Manual that was wrong from the start, too high or too low. Putting it right changes the saved days too, but never their prices.
 
 **Newly tracked**:
-Value that appears because something already owned was added to the app. It is not a gain.
+Value that appears because something already owned was added to the app, or the user's own money that came from an account that is not in it. It is not a gain.
 
 **Moved out of tracking**:
 The user's own money sent to an account that is not in the app. It is neither spending nor a loss.

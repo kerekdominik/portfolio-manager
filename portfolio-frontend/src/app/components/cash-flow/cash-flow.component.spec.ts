@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationCancel, NavigationEnd, NavigationError, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
-import { Changes } from '../services/cash-flow.service';
+import { Changes, NetWorth } from '../services/cash-flow.service';
 import { setLanguage } from '../../core/i18n/i18n';
 import { routes } from '../../app-routing.module';
 
@@ -32,7 +32,13 @@ describe('CashFlowComponent', () => {
     changes: {
       months: ['2026-09', '2026-11'], leftOut: 2, categories: [{id: 22, name: null, standard: 'HEALTH', amount: 0, usual: 40000}, {id: 21, name: null, standard: 'GROCERIES', amount: 300000, usual: 299000},
         {id: 30, name: 'Pets', standard: null, amount: -500, usual: -500.4}]
-    } as Changes | null
+    } as Changes | null,
+    netWorth: null as NetWorth | null
+  };
+  const worth: NetWorth = {
+    day: '2026-12-20', total: 4800000.4, cash: 1500000, portfolio: 3300000.4, gain: 170000, marketGainsMissing: false, portfolioSince: '2026-11-10',
+    newlyTracked: 0, movedOut: 0, withoutPrice: 0, oldRateDay: null, runway: {months: 3.4, fullMonths: 6},
+    months: [{month: '2026-10', cash: 1000000, portfolio: null, complete: true}, {month: '2026-11', cash: 1450000, portfolio: 3000000, complete: false}]
   };
 
   beforeEach(async () => {
@@ -455,6 +461,7 @@ describe('CashFlowComponent', () => {
   it('fits a phone of 360 px', async () => {
     page.style.cssText = 'display: block; width: 360px';
     respond({
+      netWorth: {...worth, total: 123456789, cash: 123456789, portfolio: 123456789, gain: -123456789, newlyTracked: 123456789, movedOut: 123456789},
       moneyIn: 12345678, moneyOut: 12345678, invested: 12345678, saved: -12345678, withoutCategory: 100,
       accounts: [{...everyday, name: 'A'.repeat(100)}], incomplete: [{accountId: 1, months: ['2026-12']}],
       months: [{month: '2026-09', moneyIn: 12345678, moneyOut: -12345678, complete: false, leftOut: 100}],
@@ -463,6 +470,68 @@ describe('CashFlowComponent', () => {
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
     await enter('.kind', 'custom');
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
+  });
+
+  it('shows the net worth with the gain, and what is not included', () => {
+    respond({netWorth: worth});
+
+    expect(text('.net-worth h3')).toBe('Tracked net worth · Dec 20, 2026');
+    expect(text('.net-worth .amount')).toBe('Ft 4,800,000');
+    expect(text('.gain')).toBe('Gain in this period: +Ft 170,000');
+    expect(all('.net-worth dl div')).toEqual(['Cash Ft 1,500,000', 'Portfolio Ft 3,300,000']);
+    expect(text('.not-included')).toContain('Loans, property, physical cash');
+    expect(text('.in-transit')).toContain('Recent transfers to investments may be missing.');
+    expect(all('.runway dt, .runway dd')).toEqual(['Cash runway', '3.4 months', 'at the average of the last 6 full months']);
+    expect(['.apart', '.without-price', '.old-rate', '.unknown'].map(note => page.querySelector(note))).toEqual([null, null, null, null]);
+  });
+
+  it('shows what is newly tracked and what was moved out apart from the gain', () => {
+    respond({netWorth: {...worth, newlyTracked: 5000, movedOut: 300, withoutPrice: 1, oldRateDay: '2026-12-02', runway: null}});
+
+    expect(all('.net-worth dl div').slice(2)).toEqual(['Newly tracked Ft 5,000', 'Moved out of tracking Ft 300']);
+    expect(text('.apart')).toContain('is no gain');
+    expect(text('.without-price')).toContain('1 holding is not included');
+    expect(text('.net-worth .old-rate')).toContain('Dec 2, 2026');
+    expect(page.querySelector('.runway')).toBeNull();
+  });
+
+  it('says that market gains are missing before the portfolio was tracked', async () => {
+    const before = {...worth, day: '2026-10-31', total: null, portfolio: null, gain: 720000, marketGainsMissing: true};
+    respond({netWorth: before});
+    expect(page.querySelector('.net-worth .amount')).toBeNull();
+    expect(text('.unknown')).toBe('Not known for this day, because the portfolio is tracked since Nov 10, 2026.');
+    expect(text('.gain')).toBe('Gain in this period: +Ft 720,000');
+    expect(text('.without-market')).toBe('Without market gains, because the portfolio is tracked since Nov 10, 2026.');
+
+    await press('.previous');
+    respond({netWorth: {...before, portfolioSince: null}}, '?from=2026-11-01&to=2026-11-30');
+    expect(text('.unknown')).toContain('that has not happened so far');
+    expect(text('.without-market')).toContain('the portfolio has not been saved yet');
+
+    await press('.previous');
+    respond({netWorth: {...worth, total: null, cash: null, gain: null}}, '?from=2026-10-01&to=2026-10-31');
+    expect(text('.unknown')).toContain('a balance or an exchange rate is missing');
+    expect(page.querySelector('.gain')).toBeNull();
+  });
+
+  it('shows the net worth of each month, split into cash and portfolio', async () => {
+    respond({transactions: 0, netWorth: worth});
+
+    expect(all('.worth-months li')).toEqual(['October 2026Cash Ft 1,000,000', 'November 2026 Ft 4,450,000 ⚠ not completeCash Ft 1,450,000 Portfolio Ft 3,000,000']);
+    // also without a transaction in the period
+    expect(page.querySelector('.net-worth')).not.toBeNull();
+    await press('.hide');
+    expect(all('.net-worth .amount, .worth-months .total')).toEqual(['•••Hidden', '•••Hidden']);
+    expect(page.querySelector('.runway')).toBeNull();
+  });
+
+  it('has no net worth of a single account', async () => {
+    respond({netWorth: worth});
+    await enter('.account', '1');
+    respond({}, `?${DECEMBER}&account=1`);
+
+    expect(page.querySelector('.net-worth')).toBeNull();
+    expect(page.querySelector('.worth-months')).toBeNull();
   });
 
   describe('of a joint account', () => {

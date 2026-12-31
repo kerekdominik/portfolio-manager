@@ -10,6 +10,7 @@ import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
@@ -138,7 +139,11 @@ class CashFlowSourceTest {
         assertEquals(List.of(YearMonth.of(2026, 8), YearMonth.of(2026, 9), YearMonth.of(2026, 10)), data.compared());
         assertTrue(data.isComplete(YearMonth.of(2026, 10)));
         assertFalse(data.isComplete(YearMonth.of(2026, 11)));
-        verify(transactions).findCompletedBetween(List.of(everyday, euros), LocalDate.of(2026, 6, 1).atStartOfDay(),
+        // November is not over in the data, so the last six full ones start a month earlier
+        assertEquals(YearMonth.of(2026, 5), data.fullMonths().get(0));
+        assertEquals(YearMonth.of(2026, 10), data.fullMonths().get(5));
+        assertEquals(List.of(), source.load(user, null, null, 1L).fullMonths());
+        verify(transactions).findCompletedBetween(List.of(everyday, euros), LocalDate.of(2026, 5, 1).atStartOfDay(),
                 LocalDate.of(2026, 12, 1).atStartOfDay());
 
         assertEquals(List.of(), source.load(user, FIRST, LAST.minusDays(1), null).compared());
@@ -160,5 +165,21 @@ class CashFlowSourceTest {
         when(ownTransfers.categoryOf(PairType.OWN_TRANSFER)).thenReturn(ownTransfer);
 
         assertEquals(Map.of(1L, jointAccount, 2L, ownTransfer, 3L, groceries), source.load(user, FIRST, LAST, null).entries().categories());
+    }
+
+    @Test
+    void testAnOwnTransferIsOutsideWhenNoAccountInTheAppCanHaveItsOtherSide() {
+        Category ownTransfer = category(13, StandardCategory.OWN_TRANSFER);
+        BankTransaction transfer = transaction(1, "0", ownTransfer);
+        transfer.setKind(TransactionKind.TRANSFER);
+        transfer.setStartedAt(FIRST.atTime(12, 0));
+        BankTransaction groceries = transaction(2, "0", category(11, StandardCategory.GROCERIES));
+        when(transactions.findCompletedBetween(any(), any(), any())).thenReturn(List.of(transfer, groceries));
+
+        assertEquals(Set.of(1L), source.load(user, FIRST, LAST, null).entries().outside());
+
+        // the joint account is in forints too, and its statement can still come
+        when(imports.findByUser(user)).thenReturn(List.of(statement(ours, "2026-10-01", "2026-10-31")));
+        assertEquals(Set.of(), source.load(user, FIRST, LAST, null).entries().outside());
     }
 }

@@ -9,7 +9,7 @@ import { monthName } from './period';
 export interface Bar {
   name?: Key;
   amount: number;
-  kind: 'in' | 'out';
+  kind: 'in' | 'out' | 'cash' | 'portfolio';
 }
 
 export interface MonthBars {
@@ -19,6 +19,8 @@ export interface MonthBars {
   /** how many transactions are in no amount */
   leftOut: number;
   bars: Bar[];
+  /** of all bars, if the page shows it */
+  total?: number;
 }
 
 /** Amounts per month, as bars of one scale. */
@@ -31,6 +33,9 @@ export interface MonthBars {
       @for (month of months; track month.month) {
         <li>
           <h4>{{ monthName(month.month) }}</h4>
+          @if (month.total !== undefined) {
+            <b class="total"><app-figure [value]="month.total" [currency]="currency" [hidden]="hidden"></app-figure></b>
+          }
           @if (!month.complete) {
             <small class="not-complete"><span aria-hidden="true">⚠</span> {{ 'cashFlow.notComplete' | t }}</small>
           }
@@ -99,12 +104,21 @@ export interface MonthBars {
       border-radius: 3px;
     }
 
-    .in {
+    .total {
+      margin-right: 8px;
+    }
+
+    .in,
+    .cash {
       background: var(--app-info);
     }
 
     .out {
       background: var(--app-spending);
+    }
+
+    .portfolio {
+      background: color-mix(in srgb, var(--app-info) 50%, var(--app-surface));
     }`
 })
 export class MonthsComponent {

@@ -8,6 +8,7 @@ import com.portfolio.dto.CashFlowDto.ChangesDto;
 import com.portfolio.dto.CashFlowDto.ContributionsDto;
 import com.portfolio.dto.CashFlowDto.IncompleteDto;
 import com.portfolio.dto.CashFlowDto.MonthDto;
+import com.portfolio.dto.NetWorthDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.User;
 import com.portfolio.mapper.BankMapper;
@@ -31,6 +32,7 @@ public class CashFlowService {
     private static final int CENTS = 2;
 
     private final CashFlowSource source;
+    private final NetWorthService netWorth;
     private final CategoryMapper categoryMapper;
     private final BankMapper bankMapper;
 
@@ -39,11 +41,16 @@ public class CashFlowService {
      * @param accountId null for all personal accounts
      */
     public CashFlowDto cashFlow(User user, LocalDate from, LocalDate to, Long accountId) {
-        return figures(user, source.load(user, from, to, accountId), null);
+        CashFlowData data = source.load(user, from, to, accountId);
+        // the net worth of one account would say nothing
+        return figures(user, data, null, accountId == null ? netWorth.netWorth(user, data) : null);
     }
 
-    /** @param balance null for personal accounts */
-    CashFlowDto figures(User user, CashFlowData data, BalanceDto balance) {
+    /**
+     * @param balance null for personal accounts
+     * @param worth   null unless it is of all personal accounts
+     */
+    CashFlowDto figures(User user, CashFlowData data, BalanceDto balance, NetWorthDto worth) {
         Period period = data.period();
         CashFlowEntries entries = data.entries();
         CashFlowTotals totals = entries.totals(period);
@@ -57,7 +64,7 @@ public class CashFlowService {
                 data.ofView().stream().map(account -> toDto(account, data.coverage().get(account.getId()))).toList(),
                 incomplete(data), months(data),
                 period.isMonth() ? changes(entries, totals, data.compared()) : null,
-                !data.joint().isEmpty(), contributions(data, totals), balance);
+                !data.joint().isEmpty(), contributions(data, totals), balance, worth);
     }
 
     private List<CategoryAmountDto> toDtos(List<CategoryAmount> amounts) {

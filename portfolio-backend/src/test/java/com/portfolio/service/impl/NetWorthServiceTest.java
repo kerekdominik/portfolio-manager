@@ -1,0 +1,419 @@
+package com.portfolio.service.impl;
+
+import com.portfolio.dto.NetWorthDto;
+import com.portfolio.dto.NetWorthDto.MonthWorthDto;
+import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
+import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.ManualSale;
+import com.portfolio.entity.Portfolio;
+import com.portfolio.entity.PortfolioAsset;
+import com.portfolio.entity.StatementImport;
+import com.portfolio.entity.User;
+import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.MainCurrency;
+import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.repository.BankTransactionRepository;
+import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.ManualSaleRepository;
+import com.portfolio.repository.PortfolioAssetRepository;
+import com.portfolio.service.impl.CashFlowEntries.Period;
+import com.portfolio.service.impl.DataCoverage.Span;
+import com.portfolio.service.impl.ExchangeRateService.DayRate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+
+/** All prices are in dollars at one forint each, unless a test says otherwise. */
+@ExtendWith(MockitoExtension.class)
+class NetWorthServiceTest {
+
+    private static final LocalDate TODAY = LocalDate.of(2027, 4, 10);
+    private static final Period YEAR_BEFORE = new Period(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+    private static final Period FEBRUARY = Period.of(YearMonth.of(2027, 2));
+
+    @Mock
+    private BankTransactionRepository transactions;
+    @Mock
+    private ConfirmedBalanceService confirmedBalances;
+    @Mock
+    private HoldingSnapshotRepository savedDays;
+    @Mock
+    private ManualSaleRepository sales;
+    @Mock
+    private PortfolioAssetRepository holdings;
+    @Mock
+    private ExchangeRateService exchangeRates;
+
+    private final User user = User.builder().id(1).build();
+    private final BankAccount everyday = account(1, "HUF");
+    private final Category investing = category(StandardCategory.INVESTING);
+    private final Category groceries = category(StandardCategory.GROCERIES);
+    private final Category ownTransfer = category(StandardCategory.OWN_TRANSFER);
+    private final Category salary = category(StandardCategory.SALARY);
+    private final Map<BankAccount, List<BankTransaction>> rows = new HashMap<>();
+    private final Set<Long> outside = new HashSet<>();
+    private final List<HoldingSnapshot> saved = new ArrayList<>();
+    private final List<PortfolioAsset> held = new ArrayList<>();
+    private final List<ManualSale> sold = new ArrayList<>();
+    private NetWorthService service;
+    private long lastId;
+
+    private BankAccount account(long id, String currency) {
+        BankAccount account = new BankAccount(user, Bank.REVOLUT, currency, "Account " + id, false);
+        ReflectionTestUtils.setField(account, "id", id);
+        return account;
+    }
+
+    private static Category category(StandardCategory standard) {
+        Category category = new Category(standard);
+        category.setId(10L + standard.ordinal());
+        return category;
+    }
+
+    @BeforeEach
+    void setUp() {
+        user.setMainCurrency(MainCurrency.HUF);
+        service = new NetWorthService(new AccountHistories(transactions, confirmedBalances),
+                new PortfolioHistories(savedDays, sales, holdings), exchangeRates);
+        lenient().when(transactions.findByAccount(any())).thenAnswer(call -> rows.getOrDefault(call.<BankAccount>getArgument(0), List.of()));
+        lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> Optional.of(new DayRate(BigDecimal.ONE, day)));
+        lenient().when(savedDays.findFirstDay()).thenAnswer(call -> saved.stream().map(HoldingSnapshot::getDay).min(Comparator.naturalOrder()));
+        lenient().when(savedDays.findFirstWithPrice(user)).thenAnswer(call -> saved.stream().filter(one -> one.getPrice() != null)
+                .filter(one -> saved.stream().noneMatch(other -> other.getHoldingId().equals(one.getHoldingId())
+                        && other.getPrice() != null && other.getDay().isBefore(one.getDay()))).toList());
+        lenient().when(savedDays.findLastUntil(any(), any())).thenAnswer(call -> {
+            LocalDate day = call.getArgument(1);
+            List<HoldingSnapshot> until = saved.stream().filter(one -> !one.getDay().isAfter(day)).toList();
+            return until.stream().filter(one -> until.stream().noneMatch(other -> other.getHoldingId().equals(one.getHoldingId())
+                    && other.getDay().isAfter(one.getDay()))).toList();
+        });
+        lenient().when(sales.findByUser(user)).thenReturn(sold);
+        lenient().when(holdings.findByPortfolioUser(user)).thenReturn(held);
+    }
+
+    /** Follows the row before it. The first one says what was on the account. */
+    private BankTransaction row(BankAccount account, String day, int amount, int balanceAfter, Category category) {
+        LocalDate date = LocalDate.parse(day);
+        BankTransaction row = new BankTransaction(new StatementImport(account, Instant.EPOCH, date, date, 1), "fingerprint");
+        row.setId(++lastId);
+        row.setStartedAt(date.atTime(12, 0));
+        row.setCompletedAt(date.atTime(12, 0));
+        row.setAmount(BigDecimal.valueOf(amount));
+        row.setFee(BigDecimal.ZERO);
+        row.setBalanceAfter(BigDecimal.valueOf(balanceAfter));
+        row.setCategory(category);
+        rows.computeIfAbsent(account, key -> new ArrayList<>()).add(row);
+        return row;
+    }
+
+    private void saved(long holding, String day, int quantity, Integer price) {
+        HoldingSnapshot snapshot = new HoldingSnapshot(holding, LocalDate.parse(day));
+        snapshot.setQuantity(BigDecimal.valueOf(quantity));
+        if (price != null) {
+            snapshot.setPrice(BigDecimal.valueOf(price));
+            snapshot.setPriceCurrency("USD");
+        }
+        saved.add(snapshot);
+    }
+
+    private PortfolioAsset holding(long id, String purchased, double price) {
+        Portfolio portfolio = new Portfolio();
+        portfolio.setUser(user);
+        PortfolioAsset holding = new PortfolioAsset();
+        holding.setId(id);
+        holding.setPortfolio(portfolio);
+        holding.setPurchaseDate(purchased == null ? null : LocalDate.parse(purchased));
+        holding.setPriceWhenBought(price);
+        return holding;
+    }
+
+    private void held(long id, String purchased, double price) {
+        held.add(holding(id, purchased, price));
+    }
+
+    private void sold(PortfolioAsset holding, String day, int quantity) {
+        sold.add(new ManualSale(holding, LocalDate.parse(day), BigDecimal.valueOf(quantity), BigDecimal.TEN, "USD"));
+    }
+
+    private NetWorthDto netWorth(Period period, YearMonth... fullMonths) {
+        List<BankAccount> accounts = rows.keySet().stream().sorted(Comparator.comparing(BankAccount::getId)).toList();
+        Map<Long, DataCoverage> coverage = new HashMap<>();
+        Map<Long, Category> categories = new HashMap<>();
+        rows.forEach((account, all) -> {
+            coverage.put(account.getId(), new DataCoverage(List.of(new Span(all.get(0).getCompletedAt().toLocalDate(),
+                    all.get(all.size() - 1).getCompletedAt().toLocalDate()))));
+            all.stream().filter(row -> row.getCategory() != null).forEach(row -> categories.put(row.getId(), row.getCategory()));
+        });
+        CashFlowEntries entries = new CashFlowEntries(rows.values().stream().flatMap(List::stream).toList(), categories, Map.of(), outside,
+                (from, to, day) -> Optional.of(new DayRate(BigDecimal.ONE, day)), "HUF");
+        return service.netWorth(user, new CashFlowData(TODAY, period, accounts, List.of(), false, accounts, coverage, List.of(), List.of(),
+                List.of(fullMonths), entries));
+    }
+
+    private static void assertAmount(int expected, BigDecimal actual) {
+        assertEquals(BigDecimal.valueOf(expected).setScale(2), actual);
+    }
+
+    /** The first example of the spec. */
+    @Test
+    void testBeforeTheFirstSavedDayItIsTheChangeInCashAndWhatWasInvested() {
+        row(everyday, "2025-12-20", 0, 1_000_000, salary);
+        row(everyday, "2026-05-10", 720_000, 1_720_000, salary);
+        row(everyday, "2026-06-10", -300_000, 1_420_000, investing);
+        saved(1, "2027-01-10", 1, 3_000_000);
+
+        NetWorthDto worth = netWorth(YEAR_BEFORE);
+
+        assertAmount(720_000, worth.gain());
+        assertTrue(worth.marketGainsMissing());
+        assertEquals(LocalDate.of(2027, 1, 10), worth.portfolioSince());
+        assertAmount(1_420_000, worth.cash());
+        assertNull(worth.portfolio());
+        assertNull(worth.total());
+    }
+
+    /** The second example of the spec. */
+    @Test
+    void testFromTheFirstSavedDayOnMarketGainsArePartOfIt() {
+        row(everyday, "2027-01-20", 0, 1_450_000, salary);
+        row(everyday, "2027-02-05", 130_000, 1_580_000, salary);
+        row(everyday, "2027-02-10", -80_000, 1_500_000, investing);
+        held(1, "2026-01-01", 1);
+        saved(1, "2027-01-10", 1, 3_100_000);
+        saved(1, "2027-01-31", 1, 3_180_000);
+        saved(1, "2027-02-28", 1, 3_300_000);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(170_000, worth.gain());
+        assertFalse(worth.marketGainsMissing());
+        assertAmount(4_800_000, worth.total());
+        assertAmount(3_300_000, worth.portfolio());
+        assertAmount(0, worth.newlyTracked());
+        assertAmount(0, worth.movedOut());
+        assertEquals(FEBRUARY.to(), worth.day());
+    }
+
+    @Test
+    void testAHoldingOwnedBeforeTrackingBeganIsNewlyTrackedAndNoGain() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+        held(1, "2026-12-01", 400);
+        held(2, "2024-03-01", 50);
+        held(3, null, 0);
+        saved(2, "2027-02-10", 10, 200);
+        saved(2, "2027-02-28", 10, 230);
+        saved(3, "2027-02-11", 1, 70);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(2_070, worth.newlyTracked());
+        assertAmount(300, worth.gain());
+        assertAmount(2_870, worth.portfolio());
+    }
+
+    @Test
+    void testAPurchaseEnteredLaterCountsFromItsDayAtWhatItCost() {
+        row(everyday, "2026-12-01", 0, 10_000, salary);
+        row(everyday, "2027-02-20", -1_000, 9_000, investing);
+        saved(1, "2027-01-10", 1, 500);
+        held(1, "2026-12-01", 400);
+        held(2, "2027-02-20", 100);
+        saved(2, "2027-03-05", 10, 103);
+
+        NetWorthDto february = netWorth(FEBRUARY);
+        assertAmount(0, february.gain());
+        assertAmount(1_500, february.portfolio());
+
+        NetWorthDto march = netWorth(Period.of(YearMonth.of(2027, 3)));
+        assertAmount(30, march.gain());
+        assertAmount(0, march.newlyTracked());
+    }
+
+    /** Without bank data of that day nobody can tell what it was paid from. */
+    @Test
+    void testAPurchaseBeforeTheBankDataIsNewlyTracked() {
+        row(everyday, "2027-02-01", 0, 10_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+        held(1, "2026-12-01", 400);
+        held(2, "2027-01-20", 100);
+        saved(2, "2027-03-05", 10, 103);
+
+        NetWorthDto march = netWorth(Period.of(YearMonth.of(2027, 3)));
+
+        assertAmount(1_030, march.newlyTracked());
+        assertAmount(0, march.gain());
+    }
+
+    @Test
+    void testASoldHoldingIsNoLongerCountedAlsoWithoutASavedDayAfterwards() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        saved(1, "2027-01-10", 5, 100);
+        saved(1, "2027-02-10", 5, 100);
+        sold(holding(1, "2026-12-01", 80), "2027-02-11", 5);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(0, worth.portfolio());
+        assertAmount(-500, worth.gain());
+    }
+
+    @Test
+    void testWhatWasOnANewlyAddedAccountIsNewlyTracked() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        BankAccount travel = account(2, "HUF");
+        row(travel, "2027-02-10", -200, 4_800, groceries);
+        saved(1, "2027-01-10", 1, 500);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(5_000, worth.newlyTracked());
+        assertAmount(-200, worth.gain());
+        assertAmount(5_800, worth.cash());
+    }
+
+    @Test
+    void testMoneyMovedToAnAccountNotInTheAppIsNoLossAndMoneyFromThereNoGain() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        outside.add(row(everyday, "2027-02-10", -300, 700, ownTransfer).getId());
+        outside.add(row(everyday, "2027-02-11", 50, 750, ownTransfer).getId());
+        saved(1, "2027-01-10", 1, 500);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(300, worth.movedOut());
+        assertAmount(50, worth.newlyTracked());
+        assertAmount(0, worth.gain());
+    }
+
+    @Test
+    void testEachEndIsConvertedAtTheRateOfItsOwnDay() {
+        BankAccount euros = account(2, "EUR");
+        row(euros, "2026-12-01", 0, 10, salary);
+        saved(1, "2027-01-10", 1, 2);
+        lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> Optional.of(new DayRate(
+                BigDecimal.valueOf(from.equals("EUR") ? 390 + day.getMonthValue() * 5L : 300 + day.getMonthValue() * 10L), day)));
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(4_000, worth.cash());
+        assertAmount(640, worth.portfolio());
+        assertAmount(50 + 20, worth.gain());
+    }
+
+    @Test
+    void testIsPerMonthSplitIntoCashAndPortfolio() {
+        row(everyday, "2026-12-02", 0, 1_000, salary);
+        row(everyday, "2027-01-15", 500, 1_500, salary);
+        saved(1, "2027-01-10", 1, 500);
+        saved(1, "2027-02-10", 1, 600);
+
+        List<MonthWorthDto> months = netWorth(FEBRUARY).months();
+
+        assertEquals(List.of("2026-12 1000.00 null", "2027-01 1500.00 500.00", "2027-02 1500.00 600.00"),
+                months.stream().map(one -> one.month() + " " + one.cash() + " " + one.portfolio()).toList());
+        // the statement ends in January
+        assertEquals(List.of(true, false, false), months.stream().map(MonthWorthDto::complete).toList());
+    }
+
+    @Test
+    void testTheCurrentMonthGoesUntilToday() {
+        row(everyday, "2027-03-05", 0, 1_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+
+        assertEquals(TODAY, netWorth(Period.of(YearMonth.of(2027, 4))).day());
+    }
+
+    @Test
+    void testAHoldingThatNeverHadAPriceIsCountedApart() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+        saved(2, "2027-01-10", 3, null);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertEquals(1, worth.withoutPrice());
+        assertAmount(500, worth.portfolio());
+    }
+
+    @Test
+    void testIsNotKnownWithoutAnExchangeRate() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+        lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
+                from.equals(to) ? Optional.of(new DayRate(BigDecimal.ONE, day)) : Optional.empty());
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(1_000, worth.cash());
+        assertNull(worth.portfolio());
+        assertNull(worth.total());
+        assertNull(worth.gain());
+    }
+
+    @Test
+    void testSaysHowOldTheRateIs() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        saved(1, "2027-01-10", 1, 500);
+        LocalDate last = LocalDate.of(2027, 2, 20);
+        lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
+                Optional.of(new DayRate(BigDecimal.ONE, from.equals(to) || day.isBefore(last) ? day : last)));
+
+        assertEquals(last, netWorth(FEBRUARY).oldRateDay());
+        assertNull(netWorth(Period.of(YearMonth.of(2027, 1))).oldRateDay());
+    }
+
+    @Test
+    void testTheRunwayIsCashByTheAverageMoneyOutOfTheFullMonths() {
+        row(everyday, "2026-12-01", 0, 3_000, salary);
+        row(everyday, "2026-12-10", -400, 2_600, groceries);
+        row(everyday, "2027-01-10", -600, 2_000, groceries);
+        row(everyday, "2027-02-10", -300, 1_700, investing);
+
+        NetWorthDto worth = netWorth(FEBRUARY, YearMonth.of(2026, 12), YearMonth.of(2027, 1));
+
+        assertEquals(new BigDecimal("3.4"), worth.runway().months());
+        assertEquals(2, worth.runway().fullMonths());
+        assertNull(netWorth(FEBRUARY).runway());
+        // nothing was spent
+        assertNull(netWorth(FEBRUARY, YearMonth.of(2027, 2)).runway());
+    }
+
+    @Test
+    void testPocketsAreCash() {
+        row(everyday, "2026-12-01", 0, 1_000, salary);
+        BankTransaction pocket = row(everyday, "2027-02-05", 20, 220, salary);
+        pocket.setInPockets(true);
+
+        NetWorthDto worth = netWorth(FEBRUARY);
+
+        assertAmount(1_220, worth.cash());
+        // the pocket had 200 before its first row
+        assertAmount(20, worth.gain());
+    }
+}

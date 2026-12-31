@@ -8,6 +8,8 @@ import java.util.List;
 /** Finds the balance an account ended with. */
 final class LastBalance {
 
+    private static final int OLDEST_ROWS = 10;
+
     private LastBalance() {
     }
 
@@ -30,6 +32,22 @@ final class LastBalance {
         return known.stream()
                 .filter(row -> known.stream().noneMatch(next -> next != row && before(next).compareTo(row.getBalanceAfter()) == 0))
                 .findFirst().orElse(newest).getBalanceAfter();
+    }
+
+    /**
+     * What was there before the first one, which is the oldest that continues from no other.
+     *
+     * @return null if there is none
+     */
+    static BigDecimal beforeAll(List<BankTransaction> newestFirst) {
+        List<BankTransaction> known = newestFirst.stream().filter(row -> row.getBalanceAfter() != null).toList();
+        if (known.isEmpty()) {
+            return null;
+        }
+        List<BankTransaction> oldest = known.subList(Math.max(0, known.size() - OLDEST_ROWS), known.size());
+        return before(oldest.stream()
+                .filter(row -> oldest.stream().noneMatch(other -> other != row && other.getBalanceAfter().compareTo(before(row)) == 0))
+                .reduce((newer, older) -> older).orElse(oldest.get(oldest.size() - 1)));
     }
 
     private static BigDecimal before(BankTransaction row) {

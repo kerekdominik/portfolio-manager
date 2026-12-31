@@ -46,6 +46,34 @@ export interface CashFlow {
   contributions: Contributions | null;
   /** null for personal accounts */
   balance: Balance | null;
+  /** null for joint accounts, and if one account was chosen */
+  netWorth: NetWorth | null;
+}
+
+/** What is at the bank and in the portfolio. Amounts are null if a balance or an exchange rate is not known. */
+export interface NetWorth {
+  /** the last one of the period, or today if that is earlier */
+  day: string;
+  /** null also before the first saved day, like the portfolio */
+  total: number | null;
+  cash: number | null;
+  portfolio: number | null;
+  /** without what is newly tracked or was moved out */
+  gain: number | null;
+  /** the gain is the change in cash and what was invested, because the period starts before the first saved day */
+  marketGainsMissing: boolean;
+  /** the first saved day, null if there is none */
+  portfolioSince: string | null;
+  newlyTracked: number | null;
+  movedOut: number | null;
+  /** how many holdings are in no figure */
+  withoutPrice: number;
+  /** the day of the last known rate, if it is too old for the day */
+  oldRateDay: string | null;
+  /** how many months the cash lasts at the average money out of the last full months */
+  runway: { months: number; fullMonths: number } | null;
+  /** up to six until the end of the period, the oldest first */
+  months: { month: string; cash: number | null; portfolio: number | null; complete: boolean }[];
 }
 
 /** What was paid into joint accounts. It is part of the money in, but no income. */

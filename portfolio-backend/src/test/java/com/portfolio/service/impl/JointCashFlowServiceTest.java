@@ -46,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -112,7 +113,7 @@ class JointCashFlowServiceTest {
         user.setMainCurrency(MainCurrency.HUF);
         CashFlowSource source = new CashFlowSource(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
                 Clock.fixed(Instant.parse("2026-12-15T12:00:00Z"), ZoneOffset.UTC));
-        service = new JointCashFlowService(source, new CashFlowService(source, Mappers.getMapper(CategoryMapper.class),
+        service = new JointCashFlowService(source, new CashFlowService(source, mock(NetWorthService.class), Mappers.getMapper(CategoryMapper.class),
                 Mappers.getMapper(BankMapper.class)), bankTransactions, exchangeRates);
         lenient().when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, ours, ourEuros));
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->

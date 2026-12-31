@@ -121,6 +121,9 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
 - [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
+- [ ] A holding is a purchase if it was bought on or after the first saved day and within the bank data. Entered later, it counts from the day it was bought at what it cost. Any other holding added after the first saved day is newly tracked, at its value on its own first saved day.
+- [ ] What was on an account when its data starts, and money from an own account that is not in the app, are newly tracked too.
+- [ ] Net worth is of all personal accounts together, so it is not shown when one account is chosen.
 - [ ] Correcting a wrong quantity corrects all saved days of the holding too. Their prices stay.
 - [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
 - [ ] Money that has arrived in an investment account, or paid for a manual purchase, but is not in the bank data yet is taken off cash and shown as not in the bank statement yet. The user can say that it came from a bank that is not in the app.
