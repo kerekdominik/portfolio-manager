@@ -133,3 +133,10 @@ li + li {
 li b {
   white-space: nowrap;
 }
+
+/* the labels of the Sankey do not fit on a phone */
+@media (max-width: 599.98px) {
+  .way {
+    display: none;
+  }
+}

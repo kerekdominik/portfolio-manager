@@ -82,8 +82,8 @@
           <p class="warning without-category"><span aria-hidden="true">⚠</span>
             {{ (flow.withoutCategory === 1 ? 'cashFlow.oneWithoutCategory' : 'cashFlow.withoutCategory') | t:{count: flow.withoutCategory} }}
             <span class="uncategorised">
-              {{ 'cashFlow.moneyIn' | t }} <b><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.uncategorisedIn, flow}"></ng-container></b> ·
-              {{ 'cashFlow.moneyOut' | t }} <b><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.uncategorisedOut, flow}"></ng-container></b>
+              {{ 'cashFlow.moneyIn' | t }} <b><app-figure [value]="flow.uncategorisedIn" [currency]="flow.currency" [hidden]="hidden"></app-figure></b> ·
+              {{ 'cashFlow.moneyOut' | t }} <b><app-figure [value]="flow.uncategorisedOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
             </span>
             <a class="button" routerLink="/transactions/sort-out" [queryParams]="{from: flow.from, to: flow.to, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
           </p>
@@ -102,33 +102,59 @@
         } @else {
           <section class="card figures">
             <h3>{{ 'cashFlow.saved' | t }}</h3>
-            <p class="saved"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.saved, flow}"></ng-container></p>
+            <p class="saved"><app-figure [value]="flow.saved" [currency]="flow.currency" [hidden]="hidden"></app-figure></p>
             @if (flow.savingsRate !== null && !hidden) {
               <p class="rate">{{ 'cashFlow.savingsRate' | t:{percent: percent(flow.savingsRate)} }}</p>
             }
             <dl>
               <div class="in">
                 <dt>{{ 'cashFlow.moneyIn' | t }}</dt>
-                <dd><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.moneyIn, flow}"></ng-container></dd>
+                <dd><app-figure [value]="flow.moneyIn" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
               </div>
               <div class="out">
                 <dt>{{ 'cashFlow.moneyOut' | t }}</dt>
-                <dd class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.moneyOut, flow}"></ng-container></dd>
+                <dd class="spent"><app-figure [value]="flow.moneyOut" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
               </div>
               <div class="invested">
                 <dt>{{ 'cashFlow.invested' | t }}</dt>
-                <dd><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.invested, flow}"></ng-container></dd>
+                <dd><app-figure [value]="flow.invested" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
               </div>
             </dl>
           </section>
 
+          @if (sankey; as way) {
+            <section class="card way">
+              <h3>{{ 'cashFlow.way' | t }}</h3>
+              <app-sankey [sankey]="way" [currency]="flow.currency" [hidden]="hidden"></app-sankey>
+            </section>
+          }
+
+          @if (flow.changes) {
+            <section class="card changes">
+              <h3>{{ 'cashFlow.changes' | t }}</h3>
+              <app-changes [changes]="flow.changes" [currency]="flow.currency" [hidden]="hidden"></app-changes>
+            </section>
+          }
+
           <section class="card spending">
             <h3>{{ 'cashFlow.spending' | t }}</h3>
+            @if (flow.spending.length) {
+              <dl>
+                <div>
+                  <dt>{{ 'cashFlow.fixed' | t }}</dt>
+                  <dd class="spent"><app-figure [value]="spent(flow, true)" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
+                </div>
+                <div>
+                  <dt>{{ 'cashFlow.flexible' | t }}</dt>
+                  <dd class="spent"><app-figure [value]="spent(flow, false)" [currency]="flow.currency" [hidden]="hidden"></app-figure></dd>
+                </div>
+              </dl>
+            }
             <ul>
               @for (category of flow.spending; track category.id) {
                 <li>
                   <app-category-label [category]="category">{{ categoryName(category) }}</app-category-label>
-                  <b class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: category.amount, flow}"></ng-container></b>
+                  <b class="spent"><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
                 </li>
               } @empty {
                 <li>{{ 'cashFlow.noSpending' | t }}</li>
@@ -136,22 +162,20 @@
               @if (flow.fees) {
                 <li class="fees">
                   <span>{{ 'cashFlow.fees' | t }}</span>
-                  <b class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.fees, flow}"></ng-container></b>
+                  <b class="spent"><app-figure [value]="flow.fees" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
                 </li>
               }
             </ul>
+          </section>
+        }
+
+        @if (flow.months.length) {
+          <section class="card months">
+            <h3>{{ 'cashFlow.months' | t }}</h3>
+            <app-months [months]="flow.months" [currency]="flow.currency" [hidden]="hidden"></app-months>
           </section>
         }
       }
     }
   }
 </main>
-
-<!-- a hidden amount is not in the page at all, so nothing can read it out -->
-<ng-template #figure let-value let-flow="flow">
-  @if (hidden) {
-    <span class="hidden-amount"><span aria-hidden="true">•••</span><span class="cdk-visually-hidden">{{ 'cashFlow.hiddenAmount' | t }}</span></span>
-  } @else {
-    {{ amount(value, flow) }}
-  }
-</ng-template>

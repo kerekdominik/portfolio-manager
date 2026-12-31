@@ -2,7 +2,10 @@ package com.portfolio.service.impl;
 
 import com.portfolio.dto.CashFlowDto;
 import com.portfolio.dto.CashFlowDto.AccountDataDto;
+import com.portfolio.dto.CashFlowDto.CategoryAmountDto;
+import com.portfolio.dto.CashFlowDto.ChangesDto;
 import com.portfolio.dto.CashFlowDto.IncompleteDto;
+import com.portfolio.dto.CashFlowDto.MonthDto;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.dto.statement.TransferPairDto.PairType;
 import com.portfolio.entity.BankAccount;
@@ -17,8 +20,9 @@ import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.service.impl.CashFlowEntries.Period;
+import com.portfolio.service.impl.CashFlowTotals.CategoryAmount;
 import com.portfolio.service.impl.DataCoverage.Span;
-import com.portfolio.service.impl.ExchangeRateService.Rates;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,6 +50,8 @@ public class CashFlowService {
 
     private static final int FIRST_YEAR = 2000;
     private static final int CENTS = 2;
+    private static final int MONTHS_SHOWN = 6;
+    private static final int MONTHS_COMPARED = 3;
 
     private final BankAccountRepository accounts;
     private final BankTransactionRepository transactions;
@@ -56,12 +62,6 @@ public class CashFlowService {
     private final CategoryMapper categoryMapper;
     private final BankMapper bankMapper;
     private final Clock clock;
-
-    private record Period(LocalDate from, LocalDate to) {
-        private static Period of(YearMonth month) {
-            return new Period(month.atDay(1), month.atEndOfMonth());
-        }
-    }
 
     /**
      * @param from      null, together with to, for the month of the newest data
@@ -77,17 +77,51 @@ public class CashFlowService {
         Map<Long, DataCoverage> coverage = coverage(user, personal);
         Period period = from == null ? newestMonth(chosen, coverage, today) : new Period(from, to);
 
-        List<BankTransaction> found = transactions.findCompletedBetween(chosen, period.from().atStartOfDay(),
-                period.to().plusDays(1).atStartOfDay());
-        CashFlowTotals totals = addUp(user, chosen, period, found);
-        return new CashFlowDto(period.from(), period.to(), user.getMainCurrency(), found.size(),
+        List<DataCoverage> data = chosen.stream().map(account -> coverage.get(account.getId())).toList();
+        List<YearMonth> shown = monthsShown(period, data);
+        List<YearMonth> compared = period.isMonth() ? monthsToCompare(period, data, today) : List.of();
+        CashFlowEntries entries = entries(user, chosen, period.withAll(shown).withAll(compared));
+        CashFlowTotals totals = entries.totals(period);
+        return new CashFlowDto(period.from(), period.to(), user.getMainCurrency(), entries.count(period),
                 rounded(totals.in()), rounded(totals.out()), rounded(totals.saved()), totals.savingsRate(),
                 rounded(totals.invested()), rounded(totals.fees()),
-                totals.spending().stream().map(one -> categoryMapper.toSpending(one.category(), rounded(one.amount()))).toList(),
+                toDtos(totals.spending()), toDtos(totals.income()),
                 totals.withoutCategory(), rounded(totals.uncategorisedIn()),
                 rounded(totals.uncategorisedOut()), totals.withoutRate(), totals.oldRateDay(),
                 personal.stream().map(account -> toDto(account, coverage.get(account.getId()))).toList(),
-                incomplete(chosen, coverage, period, today));
+                incomplete(chosen, coverage, period, today), months(entries, shown, data, today),
+                period.isMonth() ? changes(entries, totals, compared) : null);
+    }
+
+    private List<CategoryAmountDto> toDtos(List<CategoryAmount> amounts) {
+        return amounts.stream().map(one -> categoryMapper.toAmount(one.category(), rounded(one.amount()))).toList();
+    }
+
+    /** Up to six, the oldest first, as far as there is data. */
+    private static List<YearMonth> monthsShown(Period period, List<DataCoverage> data) {
+        DataCoverage together = new DataCoverage(data.stream().flatMap(one -> one.spans().stream()).toList());
+        if (together.spans().isEmpty()) {
+            return List.of();
+        }
+        YearMonth first = YearMonth.from(together.from());
+        YearMonth newest = YearMonth.from(together.until());
+        YearMonth last = YearMonth.from(period.to());
+        YearMonth end = last.isBefore(newest) ? last : newest;
+        return lastMonths(end, MONTHS_SHOWN).filter(month -> !month.isBefore(first)).toList();
+    }
+
+    /**
+     * Those of the three before that are complete for each account with data in the month itself. A month without a statement
+     * would look like one without spending.
+     */
+    private static List<YearMonth> monthsToCompare(Period month, List<DataCoverage> data, LocalDate today) {
+        List<DataCoverage> inUse = data.stream().filter(one -> one.touches(month.from(), month.to())).toList();
+        return inUse.isEmpty() ? List.of() : lastMonths(YearMonth.from(month.from()).minusMonths(1), MONTHS_COMPARED)
+                .filter(before -> inUse.stream().allMatch(one -> one.covers(before, today))).toList();
+    }
+
+    private static Stream<YearMonth> lastMonths(YearMonth last, int count) {
+        return Stream.iterate(last.minusMonths(count - 1L), month -> month.plusMonths(1)).limit(count);
     }
 
     private static void check(LocalDate from, LocalDate to, LocalDate today) {
@@ -132,17 +166,29 @@ public class CashFlowService {
         return new Span(statementImport.getFirstDay(), lastDay == null || lastDay.isBefore(lastRow) ? lastRow : lastDay);
     }
 
-    private CashFlowTotals addUp(User user, List<BankAccount> chosen, Period period, List<BankTransaction> found) {
+    private CashFlowEntries entries(User user, List<BankAccount> chosen, Period period) {
+        List<BankTransaction> found = transactions.findCompletedBetween(chosen, period.from().atStartOfDay(),
+                period.to().plusDays(1).atStartOfDay());
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
-        Rates rates = exchangeRates.between(currencies, period.from(), period.to());
-        Map<Long, Category> categories = categories(user, found);
-        CashFlowTotals totals = new CashFlowTotals();
-        for (BankTransaction transaction : found) {
-            totals.add(transaction, categories.get(transaction.getId()), rates.rate(transaction.getAccount().getCurrency(), main,
-                    transaction.getCompletedAt().toLocalDate()).orElse(null));
-        }
-        return totals;
+        return new CashFlowEntries(found, categories(user, found), exchangeRates.between(currencies, period.from(), period.to()), main);
+    }
+
+    private static List<MonthDto> months(CashFlowEntries entries, List<YearMonth> months, List<DataCoverage> data, LocalDate today) {
+        return months.stream().map(month -> {
+            CashFlowTotals totals = entries.totals(Period.of(month));
+            // an account that starts later may not have existed
+            boolean complete = data.stream().filter(one -> one.from() != null && !one.from().isAfter(month.atEndOfMonth()))
+                    .allMatch(one -> one.covers(month, today));
+            return new MonthDto(month, rounded(totals.in()), rounded(totals.out()), complete, totals.leftOut());
+        }).toList();
+    }
+
+    private ChangesDto changes(CashFlowEntries entries, CashFlowTotals totals, List<YearMonth> compared) {
+        List<CashFlowTotals> others = compared.stream().map(month -> entries.totals(Period.of(month))).toList();
+        return new ChangesDto(compared, totals.leftOut() + others.stream().mapToInt(CashFlowTotals::leftOut).sum(),
+                SpendingChanges.between(totals, others).stream()
+                        .map(change -> categoryMapper.toChange(change.category(), change.amount(), change.usual())).toList());
     }
 
     /** What each transaction counts as, by its id. One without a category is missing. */

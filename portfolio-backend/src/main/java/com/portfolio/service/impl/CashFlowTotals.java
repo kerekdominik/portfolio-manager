@@ -24,17 +24,19 @@ class CashFlowTotals {
     private BigDecimal spent = BigDecimal.ZERO;
     private BigDecimal invested = BigDecimal.ZERO;
     private BigDecimal fees = BigDecimal.ZERO;
-    private final Map<Long, Spending> spending = new HashMap<>();
+    private final Map<Long, CategoryAmount> spending = new HashMap<>();
+    private final Map<Long, CategoryAmount> income = new HashMap<>();
     private BigDecimal uncategorisedIn = BigDecimal.ZERO;
     private BigDecimal uncategorisedOut = BigDecimal.ZERO;
     private int withoutCategory;
     private int withoutRate;
+    private int leftOut;
     private LocalDate oldRateDay;
 
-    /** @param amount more than zero for money spent */
-    record Spending(Category category, BigDecimal amount) {
-        private Spending plus(Spending other) {
-            return new Spending(category, amount.add(other.amount));
+    /** @param amount more than zero for money spent, or for money that came in as income */
+    record CategoryAmount(Category category, BigDecimal amount) {
+        private CategoryAmount plus(CategoryAmount other) {
+            return new CategoryAmount(category, amount.add(other.amount));
         }
     }
 
@@ -45,11 +47,13 @@ class CashFlowTotals {
     void add(BankTransaction transaction, Category category, DayRate rate) {
         if (category == null) {
             withoutCategory++;
+            leftOut++;
             addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
             // nothing to convert, so a missing rate does not matter
         } else if (rate == null) {
             withoutRate++;
+            leftOut++;
         } else {
             addAmount(category, transaction.getAmount().multiply(rate.rate()));
             fees = fees.add(transaction.getFee().multiply(rate.rate()));
@@ -79,10 +83,13 @@ class CashFlowTotals {
     /** @param amount less than zero for money that left the account */
     private void addAmount(Category category, BigDecimal amount) {
         switch (category.getType()) {
-            case INCOME -> in = in.add(amount);
+            case INCOME -> {
+                in = in.add(amount);
+                income.merge(category.getId(), new CategoryAmount(category, amount), CategoryAmount::plus);
+            }
             case SPENDING -> {
                 spent = spent.subtract(amount);
-                spending.merge(category.getId(), new Spending(category, amount.negate()), Spending::plus);
+                spending.merge(category.getId(), new CategoryAmount(category, amount.negate()), CategoryAmount::plus);
             }
             case INVESTING -> invested = invested.subtract(amount);
             case TRANSFER -> {
@@ -136,14 +143,28 @@ class CashFlowTotals {
         return withoutRate;
     }
 
+    /** How many are in no figure, for either reason. */
+    int leftOut() {
+        return leftOut;
+    }
+
     /** @return the newest of the rates that were too old for their transaction, null if none was */
     LocalDate oldRateDay() {
         return oldRateDay;
     }
 
     /** The largest first. */
-    List<Spending> spending() {
-        return spending.values().stream().sorted(Comparator.comparing(Spending::amount).reversed()
+    List<CategoryAmount> spending() {
+        return largestFirst(spending);
+    }
+
+    /** The largest first. */
+    List<CategoryAmount> income() {
+        return largestFirst(income);
+    }
+
+    private static List<CategoryAmount> largestFirst(Map<Long, CategoryAmount> amounts) {
+        return amounts.values().stream().sorted(Comparator.comparing(CategoryAmount::amount).reversed()
                 .thenComparing(one -> one.category().getId())).toList();
     }
 }

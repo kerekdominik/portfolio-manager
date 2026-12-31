@@ -1,18 +1,22 @@
 import './texts';
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Key, locale, t } from '../../core/i18n/i18n';
-import { amount, day, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { Key, t } from '../../core/i18n/i18n';
+import { day, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { AccountData, CashFlow, CashFlowService } from '../services/cash-flow.service';
-import { fromIsoDate, toIsoDate } from '../services/dates';
+import { toIsoDate } from '../services/dates';
 import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
 import { categoryName } from '../../shared/category-name/category-name';
+import { ChangesComponent } from './charts/changes.component';
+import { FigureComponent } from './charts/figure.component';
+import { MonthsComponent } from './charts/months.component';
+import { Sankey, sankeyOf } from './charts/sankey';
+import { SankeyComponent } from './charts/sankey.component';
 import { amountsHidden, rememberAmountsHidden } from './hidden-amounts';
-import { canMoveTo, isValid, monthRanges, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
+import { canMoveTo, isValid, monthName, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodOf, switched } from './period';
 
 const KIND_NAMES: Record<PeriodKind, Key> = {
   month: 'cashFlow.month', quarter: 'cashFlow.quarter', year: 'cashFlow.year', custom: 'cashFlow.custom'
@@ -21,7 +25,7 @@ const KIND_NAMES: Record<PeriodKind, Key> = {
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLabelComponent, DayPipe, MatProgressSpinner, NgTemplateOutlet, RouterLink, TranslatePipe],
+  imports: [CategoryLabelComponent, ChangesComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, SankeyComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
@@ -134,14 +138,19 @@ export class CashFlowComponent implements OnInit {
 
   incomplete(flow: CashFlow): { months: string; account: string }[] {
     return flow.incomplete.map(({accountId, months}) => ({
-      months: monthRanges(months).map(([first, last]) => first === last ? monthName(first) : `${monthName(first)} – ${monthName(last)}`).join(', '),
+      months: monthNames(months),
       account: this.accounts.find(({id}) => id === accountId)?.name ?? ''
     }));
   }
 
-  /** In whole units and never as minus zero. */
-  amount(value: number, {currency}: CashFlow): string {
-    return amount(Math.round(value) || 0, currency, '1.0-0');
+  /** On fixed or on flexible categories. The fees are neither. */
+  spent(flow: CashFlow, fixed: boolean): number {
+    return flow.spending.filter(category => category.fixed === fixed).reduce((total, {amount}) => total + amount, 0);
+  }
+
+  /** Worked out each time, because its names follow the language. */
+  get sankey(): Sankey | null {
+    return this.flow ? sankeyOf(this.flow) : null;
   }
 
   percent(rate: number): number {
@@ -151,9 +160,4 @@ export class CashFlowComponent implements OnInit {
   private today(): string {
     return toIsoDate(new Date());
   }
-}
-
-/** @param month yyyy-MM */
-function monthName(month: string): string {
-  return fromIsoDate(`${month}-01`).toLocaleDateString(locale(), {year: 'numeric', month: 'long'});
 }

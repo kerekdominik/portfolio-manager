@@ -41,7 +41,26 @@ const en = {
   'cashFlow.invested': 'Invested',
   'cashFlow.spending': 'Spending by category',
   'cashFlow.noSpending': 'Nothing was spent in a category.',
-  'cashFlow.fees': 'Fees on transactions'
+  'cashFlow.fees': 'Fees on transactions',
+  'cashFlow.fixed': 'Fixed',
+  'cashFlow.flexible': 'Flexible',
+  'cashFlow.way': 'Where the money went',
+  'cashFlow.fromSavings': 'From savings',
+  'cashFlow.takenBack': 'Taken back from investments',
+  'cashFlow.otherAndFees': 'Other and fees',
+  'cashFlow.kept': 'Kept as cash',
+  'cashFlow.changes': 'What changed',
+  'cashFlow.comparedWith': 'Compared with the average of {months}.',
+  'cashFlow.comparedWithOne': 'Compared with {months}.',
+  'cashFlow.nothingToCompare': 'None of the three months before has all statements, so there is nothing to compare with.',
+  'cashFlow.nothingChanged': 'You spent as much as usual in every category.',
+  'cashFlow.usually': 'usually',
+  'cashFlow.leftOutOfChanges': '{count} transactions of these months are left out, because they have no category or exchange rate.',
+  'cashFlow.oneLeftOutOfChanges': '1 transaction of these months is left out, because it has no category or exchange rate.',
+  'cashFlow.months': 'Money in and out by month',
+  'cashFlow.notComplete': 'not complete',
+  'cashFlow.leftOut': '{count} transactions left out',
+  'cashFlow.oneLeftOut': '1 transaction left out'
 };
 
 type Texts = typeof en;
@@ -90,7 +109,26 @@ const hu: Record<keyof Texts, string> = {
   'cashFlow.invested': 'Befektetve',
   'cashFlow.spending': 'Kiadások kategóriánként',
   'cashFlow.noSpending': 'Egyik kategóriában sem volt kiadás.',
-  'cashFlow.fees': 'Tranzakciók díjai'
+  'cashFlow.fees': 'Tranzakciók díjai',
+  'cashFlow.fixed': 'Állandó',
+  'cashFlow.flexible': 'Változó',
+  'cashFlow.way': 'Hová ment a pénz',
+  'cashFlow.fromSavings': 'Megtakarításból',
+  'cashFlow.takenBack': 'Befektetésből kivéve',
+  'cashFlow.otherAndFees': 'Egyéb és díjak',
+  'cashFlow.kept': 'Számlán maradt',
+  'cashFlow.changes': 'Mi változott',
+  'cashFlow.comparedWith': 'E hónapok átlagához képest: {months}.',
+  'cashFlow.comparedWithOne': 'Ehhez a hónaphoz képest: {months}.',
+  'cashFlow.nothingToCompare': 'Az előző három hónap egyikéhez sincs meg minden kivonat, ezért nincs mivel összehasonlítani.',
+  'cashFlow.nothingChanged': 'Minden kategóriában a szokásos összeget költötted.',
+  'cashFlow.usually': 'általában',
+  'cashFlow.leftOutOfChanges': 'E hónapokból {count} tranzakció kimaradt, mert nincs kategóriájuk vagy árfolyamuk.',
+  'cashFlow.oneLeftOutOfChanges': 'E hónapokból 1 tranzakció kimaradt, mert nincs kategóriája vagy árfolyama.',
+  'cashFlow.months': 'Bevétel és kiadás havonta',
+  'cashFlow.notComplete': 'nem teljes',
+  'cashFlow.leftOut': '{count} tranzakció kimaradt',
+  'cashFlow.oneLeftOut': '1 tranzakció kimaradt'
 };
 
 addTexts({en, hu}, {}, []);

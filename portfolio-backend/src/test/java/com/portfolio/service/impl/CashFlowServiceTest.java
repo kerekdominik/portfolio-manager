@@ -154,7 +154,7 @@ class CashFlowServiceTest {
         assertAmount("-200.00", flow.moneyOut());
         assertAmount("1200.00", flow.saved());
         assertEquals(new BigDecimal("1.2000"), flow.savingsRate());
-        assertEquals(List.of(StandardCategory.GROCERIES, StandardCategory.HEALTH), flow.spending().stream().map(CashFlowDto.CategorySpendingDto::standard).toList());
+        assertEquals(List.of(StandardCategory.GROCERIES, StandardCategory.HEALTH), flow.spending().stream().map(CashFlowDto.CategoryAmountDto::standard).toList());
         assertAmount("-500.00", flow.spending().get(1).amount());
     }
 
@@ -176,7 +176,7 @@ class CashFlowServiceTest {
 
         assertAmount("1505.00", flow.moneyOut());
         assertAmount("5.00", flow.fees());
-        assertEquals(List.of(StandardCategory.JOINT_ACCOUNT), flow.spending().stream().map(CashFlowDto.CategorySpendingDto::standard).toList());
+        assertEquals(List.of(StandardCategory.JOINT_ACCOUNT), flow.spending().stream().map(CashFlowDto.CategoryAmountDto::standard).toList());
         assertEquals(0, flow.withoutCategory());
     }
 
@@ -343,5 +343,124 @@ class CashFlowServiceTest {
         assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, null, LAST, null));
         LocalDate tooLate = LocalDate.of(2028, 1, 1);
         assertThrows(ResponseStatusException.class, () -> service.cashFlow(user, FIRST, tooLate, null));
+    }
+
+    private CashFlowDto withData(String first, String last, BankTransaction... found) {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, first, last)));
+        return november(found);
+    }
+
+    @Test
+    void testIncomeIsGivenPerCategoryAndSpendingSaysWhetherItIsFixed() {
+        Category housing = category(15, StandardCategory.HOUSING);
+        Category other = category(16, StandardCategory.OTHER_INCOME);
+
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "100", "0", other), transaction(everyday, "2026-11-03", "900", "0", salary),
+                transaction(everyday, "2026-11-04", "-300", "0", housing), transaction(everyday, "2026-11-05", "-200", "0", groceries));
+
+        assertEquals(List.of(StandardCategory.SALARY, StandardCategory.OTHER_INCOME), flow.income().stream().map(CashFlowDto.CategoryAmountDto::standard).toList());
+        assertAmount("900.00", flow.income().get(0).amount());
+        assertEquals(List.of(true, false), flow.spending().stream().map(CashFlowDto.CategoryAmountDto::fixed).toList());
+    }
+
+    @Test
+    void testShowsTheLastSixMonthsOfThePeriod() {
+        CashFlowDto flow = withData("2026-01-05", "2026-11-20",
+                transaction(everyday, "2026-05-31", "-1", "0", groceries), transaction(everyday, "2026-06-01", "-20", "1", groceries),
+                transaction(everyday, "2026-06-30", "500", "0", salary), transaction(everyday, "2026-06-30", "-9", "0", null),
+                transaction(everyday, "2026-11-30", "-40", "0", groceries));
+
+        assertEquals(months("2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"), flow.months().stream().map(CashFlowDto.MonthDto::month).toList());
+        assertAmount("500.00", flow.months().get(0).moneyIn());
+        assertAmount("21.00", flow.months().get(0).moneyOut());
+        assertEquals(1, flow.months().get(0).leftOut());
+        assertEquals(List.of(true, true, true, true, true, false), flow.months().stream().map(CashFlowDto.MonthDto::complete).toList());
+        // they are only in the months
+        assertEquals(1, flow.transactions());
+        assertAmount("40.00", flow.moneyOut());
+        assertEquals(0, flow.withoutCategory());
+    }
+
+    @Test
+    void testMonthsWithoutAnyDataAreLeftOut() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-09-05", "2026-10-20")));
+
+        CashFlowDto year = service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), null);
+
+        assertEquals(months("2026-09", "2026-10"), year.months().stream().map(CashFlowDto.MonthDto::month).toList());
+        assertNull(year.changes());
+        assertEquals(List.of(), service.cashFlow(user, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 31), null).months());
+        assertEquals(List.of(), service.cashFlow(user, FIRST, LAST, 2L).months());
+    }
+
+    @Test
+    void testChangesAreSortedByTheirDifferenceFromTheAverageOfThreeMonths() {
+        Category transport = category(17, StandardCategory.TRANSPORT);
+        Category housing = category(18, StandardCategory.HOUSING);
+
+        CashFlowDto flow = withData("2026-01-05", "2026-11-30",
+                transaction(everyday, "2026-07-31", "-9000", "0", groceries),
+                transaction(everyday, "2026-08-01", "-100", "0", groceries), transaction(everyday, "2026-10-31", "-200", "0", groceries),
+                transaction(everyday, "2026-09-10", "-1000", "0", health), transaction(everyday, "2026-09-11", "-1", "0", null),
+                transaction(everyday, "2026-08-03", "-50", "0", housing), transaction(everyday, "2026-09-03", "-50", "0", housing),
+                transaction(everyday, "2026-10-03", "-50", "0", housing), transaction(everyday, "2026-11-03", "-50", "0", housing),
+                transaction(everyday, "2026-11-04", "-70", "0", transport), transaction(everyday, "2026-11-05", "-300", "0", groceries),
+                transaction(everyday, "2026-11-06", "-1", "0", null));
+
+        assertEquals(months("2026-08", "2026-09", "2026-10"), flow.changes().months());
+        assertEquals(2, flow.changes().leftOut());
+        // what stayed the same is not a change
+        assertEquals(List.of("HEALTH 0.00 333.33", "GROCERIES 300.00 100.00", "TRANSPORT 70.00 0.00"), flow.changes().categories().stream()
+                .map(change -> change.standard() + " " + change.amount() + " " + change.usual()).toList());
+    }
+
+    @Test
+    void testComparesWithFewerMonthsIfTheDataStartsLater() {
+        CashFlowDto flow = withData("2026-10-01", "2026-11-30",
+                transaction(everyday, "2026-10-05", "-100", "0", groceries), transaction(everyday, "2026-11-05", "-300", "0", groceries));
+
+        assertEquals(months("2026-10"), flow.changes().months());
+        assertAmount("100.00", flow.changes().categories().get(0).usual());
+
+        CashFlowDto first = withData("2026-11-01", "2026-11-30", transaction(everyday, "2026-11-05", "-300", "0", groceries));
+        assertEquals(new CashFlowDto.ChangesDto(List.of(), 0, List.of()), first.changes());
+    }
+
+    @Test
+    void testAMonthWithoutAllStatementsIsNotComparedWith() {
+        BankTransaction[] rents = {transaction(everyday, "2026-08-02", "-90", "0", groceries), transaction(everyday, "2026-10-02", "-90", "0", groceries),
+                transaction(everyday, "2026-11-02", "-90", "0", groceries)};
+        StatementImport later = statement(everyday, "2026-10-01", "2026-11-30");
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-08-01", "2026-08-31"), later));
+
+        CashFlowDto flow = november(rents);
+        assertEquals(months("2026-08", "2026-10"), flow.changes().months());
+        assertEquals(List.of(), flow.changes().categories());
+
+        // another account that is in use in November, but has data from the middle of October only
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-08-01", "2026-08-31"), later, statement(euros, "2026-10-15", "2026-11-30")));
+        assertEquals(List.of(), november(rents).changes().months());
+
+        // one that is no longer in use
+        when(imports.findByUser(user)).thenReturn(List.of(later, statement(euros, "2026-01-01", "2026-05-31")));
+        assertEquals(months("2026-10"), november(rents).changes().months());
+    }
+
+    @Test
+    void testAMonthThatTheDataStartsInTheMiddleOfIsNotComplete() {
+        CashFlowDto flow = withData("2026-09-20", "2026-11-30");
+
+        assertEquals(List.of(false, true, true), flow.months().stream().map(CashFlowDto.MonthDto::complete).toList());
+        assertEquals(months("2026-10"), flow.changes().months());
+        assertEquals(List.of(true, true, true), withData("2026-09-04", "2026-11-30").months().stream().map(CashFlowDto.MonthDto::complete).toList());
+
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-09-01", "2026-11-30"), statement(euros, "2026-11-01", "2026-11-30")));
+        assertEquals(List.of(true, true, true), november().months().stream().map(CashFlowDto.MonthDto::complete).toList());
+    }
+
+    @Test
+    void testOnlyAWholeMonthIsCompared() {
+        assertNull(service.cashFlow(user, FIRST, LAST.minusDays(1), null).changes());
+        assertNull(service.cashFlow(user, FIRST.minusMonths(1), LAST, null).changes());
     }
 }
