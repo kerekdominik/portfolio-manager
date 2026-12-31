@@ -1,0 +1,41 @@
+#!/bin/sh
+# Checks the architecture before a push, for the parts that differ from origin/main.
+# Switch it on once per computer with: git config core.hooksPath .githooks
+# It checks the files as they are in the folder now, so commit first. Skip it with: git push --no-verify
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+changed=""
+while read -r _ local_sha _ _; do
+  case "$local_sha" in
+    *[!0]*) ;;
+    *) continue ;; # a branch is being deleted
+  esac
+  # without origin/main to compare with, check both parts
+  base=$(git merge-base origin/main "$local_sha" 2>/dev/null) || { changed="portfolio-backend/ portfolio-frontend/"; break; }
+  changed="$changed $(git diff --name-only --no-renames "$base" "$local_sha")" || exit 1
+done
+
+# IntelliJ keeps its Java here without adding it to the path
+if [ -z "$JAVA_HOME" ] && ! command -v java >/dev/null; then
+  for jdk in "$HOME"/.jdks/*; do
+    if [ -x "$jdk/bin/java" ]; then JAVA_HOME=$jdk; export JAVA_HOME; fi
+  done
+fi
+
+failed=0
+case "$changed" in
+  *portfolio-backend/*)
+    echo "Checking the architecture of the backend"
+    (cd portfolio-backend && ./gradlew --console=plain test --tests '*ArchitectureTest' -x jacocoTestReport </dev/null) || failed=1 ;;
+esac
+case "$changed" in
+  *portfolio-frontend/*)
+    echo "Checking the architecture of the frontend"
+    (cd portfolio-frontend && npm run -s architecture </dev/null) || failed=1 ;;
+esac
+
+if [ "$failed" = 1 ]; then
+  echo "Not pushed: the architecture check failed, see above."
+fi
+exit "$failed"

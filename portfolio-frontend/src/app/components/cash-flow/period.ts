@@ -1,0 +1,68 @@
+import { fromIsoDate, toIsoDate } from '../services/dates';
+
+export const PERIOD_KINDS = ['month', 'quarter', 'year', 'custom'] as const;
+export type PeriodKind = typeof PERIOD_KINDS[number];
+
+/** Its first and last day, yyyy-MM-dd. Such days can be compared as text. */
+export interface Period {
+  kind: PeriodKind;
+  from: string;
+  to: string;
+}
+
+type FixedKind = Exclude<PeriodKind, 'custom'>;
+
+const MONTHS: Record<FixedKind, number> = {month: 1, quarter: 3, year: 12};
+/** The server accepts nothing earlier. */
+const FIRST_DAY = '2000-01-01';
+
+/** The month, quarter or year the day is in. */
+export function periodOf(kind: FixedKind, day: string): Period {
+  const date = fromIsoDate(day);
+  const start = Math.floor(date.getMonth() / MONTHS[kind]) * MONTHS[kind];
+  return {
+    kind,
+    from: toIsoDate(new Date(date.getFullYear(), start, 1)),
+    to: toIsoDate(new Date(date.getFullYear(), start + MONTHS[kind], 0))
+  };
+}
+
+/** The one before or after. Days chosen by the user have none. */
+export function moved(period: Period, by: 1 | -1): Period {
+  if (period.kind === 'custom') {
+    return period;
+  }
+  const date = fromIsoDate(period.from);
+  return periodOf(period.kind, toIsoDate(new Date(date.getFullYear(), date.getMonth() + by * MONTHS[period.kind], 1)));
+}
+
+export function canMoveTo(period: Period, today: string): boolean {
+  return period.from >= FIRST_DAY && period.from <= today;
+}
+
+/** Keeps the end of the period in view, as far as it has come. */
+export function switched(period: Period, kind: PeriodKind, today: string): Period {
+  if (kind === 'custom') {
+    return {...period, kind};
+  }
+  return periodOf(kind, period.to < today ? period.to : today);
+}
+
+/** Whether the server accepts the days. An input that is not filled in gives an empty text. */
+export function isValid(from: string, to: string, today: string): boolean {
+  return from >= FIRST_DAY && from <= to && to <= `${Number(today.slice(0, 4)) + 1}-12-31`;
+}
+
+/** The first and the last month of each run of months, which are yyyy-MM and in order. */
+export function monthRanges(months: string[]): [string, string][] {
+  const ranges: [string, string][] = [];
+  for (const month of months) {
+    const last = ranges.at(-1);
+    if (last && moved(periodOf('month', `${last[1]}-01`), 1).from === `${month}-01`) {
+      last[1] = month;
+    } else {
+      ranges.push([month, month]);
+    }
+  }
+  return ranges;
+}

@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { QuantityChange } from './quantity-change';
 import { ApiMessage } from './api-message';
 import { environment } from '../../../environments/environment';
 
@@ -55,11 +56,11 @@ export class StockService {
     return this.http.post<ApiMessage>(`${this.baseUrl}/stock`, stock);
   }
 
-  updateStock(id: number, stock: StockRequest): Observable<ApiMessage> {
+  updateStock(id: number, stock: StockRequest & { change?: QuantityChange }): Observable<ApiMessage> {
     return this.http.put<ApiMessage>(`${this.baseUrl}/stock/${id}`, stock);
   }
 
-  deleteStock(id: number): Observable<ApiMessage> {
-    return this.http.delete<ApiMessage>(`${this.baseUrl}/stock/${id}`);
+  deleteStock(id: number, change: QuantityChange): Observable<ApiMessage> {
+    return this.http.delete<ApiMessage>(`${this.baseUrl}/stock/${id}`, {body: change});
   }
 }

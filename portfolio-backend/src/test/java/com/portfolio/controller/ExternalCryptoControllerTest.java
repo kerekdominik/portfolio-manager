@@ -2,9 +2,8 @@ package com.portfolio.controller;
 
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
-import com.portfolio.entity.asset.external.CryptoListItem;
-import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.service.ExternalCryptoService;
+import com.portfolio.service.impl.CryptoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -27,7 +26,7 @@ class ExternalCryptoControllerTest {
     private ExternalCryptoService externalCryptoService;
 
     @Mock
-    private CryptoListRepository cryptoListRepository;
+    private CryptoService cryptoService;
 
     @InjectMocks
     private ExternalCryptoController controller;
@@ -46,12 +45,13 @@ class ExternalCryptoControllerTest {
     }
 
     @Test
-    void getAllCryptoDetails_mapsListItems() {
-        when(cryptoListRepository.findAll()).thenReturn(List.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
+    void getAllCryptoDetails_answersWithTheKnownOnes() {
+        List<Map<String, String>> known = List.of(Map.of("id", "bitcoin", "name", "Bitcoin", "symbol", "btc"));
+        when(cryptoService.knownCryptos()).thenReturn(known);
 
         ResponseEntity<List<Map<String, String>>> response = controller.getAllCryptoDetails();
 
-        assertEquals(List.of(Map.of("id", "bitcoin", "name", "Bitcoin", "symbol", "btc")), response.getBody());
+        assertEquals(known, response.getBody());
     }
 
     @Test

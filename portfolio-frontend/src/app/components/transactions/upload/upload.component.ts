@@ -10,7 +10,7 @@ import { Key, t } from '../../../core/i18n/i18n';
 import { AccountChoice, BankAccount, RowCategory, StatementPart, StatementRow, StatementSection, StatementService, TransferPair, UndonePair } from '../../services/statement.service';
 import { Category, CategoryService, InvestmentAccount } from '../../services/category.service';
 import { reason } from '../../services/reason';
-import { pairLabel, SAME_LABELS } from '../categories/category-name';
+import { pairLabel, SAME_LABELS } from '../categories/category-labels';
 import { CategorySelectComponent } from '../categories/category-select.component';
 
 /** The server takes a little more, but the form around the file counts as well. */

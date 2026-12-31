@@ -16,5 +16,11 @@ docker compose up -d --build
 ```
 Open <http://localhost:8082>. The data is kept in a Docker volume across restarts. Each release publishes images to ghcr.io (`docker compose pull` instead of `--build`). Details, ports and backups: [Running in containers](portfolio-backend/README.md#running-in-containers).
 
+## Check the architecture before each push
+```bash
+git config core.hooksPath .githooks   # once per computer
+```
+Both parts have rules about what may use what ([backend](portfolio-backend/README.md#architecture), [frontend](portfolio-frontend/README.md#architecture)). CI checks them too; the hook stops a violation before it is pushed.
+
 ## Licence
 Copyright © 2024-2026 Dominik Kerek. All rights reserved. You are welcome to read the code; any other use requires prior written permission. Outside contributions are kindly declined. Please see [LICENSE](LICENSE) for details.

@@ -1,9 +1,14 @@
 package com.portfolio;
 
+import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.ExchangeRate;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.PortfolioAsset;
+import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
+import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.TransactionKind;
 import com.portfolio.entity.asset.Stock;
 import com.portfolio.repository.ExchangeRateRepository;
 import com.portfolio.service.ExternalRateService;
@@ -27,6 +32,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -193,5 +199,44 @@ class ExchangeRateServiceTest {
         DayRate toEuro = service.rate("USD", "EUR", SUNDAY).orElseThrow();
         assertEquals(0, new BigDecimal("0.8").compareTo(toEuro.rate()));
         assertEquals(FRIDAY, toEuro.day());
+    }
+
+    @Test
+    void theHistoryAlsoReachesBackToTheEarliestBankTransaction() throws Exception {
+        LocalDate wednesday = LocalDate.of(2025, 3, 5);
+        purchase(FRIDAY);
+        User user = db.persist(User.builder().email("bank@example.com").build());
+        BankAccount account = db.persist(new BankAccount(user, Bank.REVOLUT, "USD", "Dollars", false));
+        StatementImport statement = db.persist(new StatementImport(account, Instant.EPOCH, wednesday, wednesday, 1));
+        BankTransaction transaction = new BankTransaction(statement, "fingerprint");
+        transaction.setKind(TransactionKind.CARD);
+        transaction.setStartedAt(wednesday.atTime(8, 0));
+        transaction.setCompletedAt(wednesday.atTime(9, 0));
+        transaction.setAmount(BigDecimal.ONE);
+        transaction.setFee(BigDecimal.ZERO);
+        db.persistAndFlush(transaction);
+        when(ecb.allRates()).thenReturn(file(Map.of(
+                LocalDate.of(2025, 3, 4), day("1.05", "400"), wednesday, day("1.06", "401"), FRIDAY, day("1.07", "365"))));
+
+        service.refresh();
+
+        assertEquals(List.of(wednesday, FRIDAY), storedDays());
+    }
+
+    @Test
+    void ratesLoadedTogetherAreTheSameAsTheSingleOnes() {
+        rates.save(new ExchangeRate(LocalDate.of(2026, 12, 30), "USD", new BigDecimal("1.25")));
+        rates.save(new ExchangeRate(LocalDate.of(2026, 12, 31), "HUF", new BigDecimal("400")));
+        rates.save(new ExchangeRate(THURSDAY, "HUF", new BigDecimal("380")));
+
+        ExchangeRateService.Rates together = service.between(Set.of("USD", "HUF", "EUR", "GBP"), LocalDate.of(2027, 1, 1), SUNDAY);
+
+        for (LocalDate day : List.of(LocalDate.of(2027, 1, 1), THURSDAY, SUNDAY)) {
+            for (String currency : List.of("USD", "EUR", "GBP", "HUF")) {
+                assertEquals(service.rate(currency, "HUF", day), together.rate(currency, "HUF", day), currency + " on " + day);
+            }
+        }
+        assertEquals(0, new BigDecimal("320").compareTo(together.rate("USD", "HUF", LocalDate.of(2027, 1, 6)).orElseThrow().rate()));
+        assertTrue(together.rate("GBP", "HUF", SUNDAY).isEmpty());
     }
 }

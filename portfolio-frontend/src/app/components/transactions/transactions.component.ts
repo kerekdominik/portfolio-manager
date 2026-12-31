@@ -2,14 +2,15 @@ import './texts';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
 import { Category, CategoryService, InvestmentAccount } from '../services/category.service';
 import { reason } from '../services/reason';
-import { categoryName, INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-name';
+import { categoryName } from '../../shared/category-name/category-name';
+import { INVESTMENT_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
@@ -56,9 +57,14 @@ export class TransactionsComponent implements OnInit {
   private request?: Subscription;
   private readonly statements = inject(StatementService);
   private readonly categoryService = inject(CategoryService);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
+    // another screen can link to a part of the list
+    const {queryParamMap} = this.route.snapshot;
+    this.withoutCategory = queryParamMap.get('withoutCategory') === 'true';
+    this.account = Number(queryParamMap.get('account')) || null;
     this.load();
   }
 

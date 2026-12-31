@@ -66,7 +66,17 @@ Money that an investment account already shows as received or spent, while the b
 Cash, broker cash, money on the way and portfolio together, less what is not in the bank statement yet. Loans, property, physical cash and accounts not in the app are not part of it.
 _Avoid_: Total net worth, wealth
 
+**Saved day**:
+A holding as it was on one day: how much of it there was and its price. Net worth of the past is worked out from these.
+_Avoid_: Snapshot (in the app)
+
 ## How it changes
+
+**Sale**:
+A holding in Manual, or part of it, sold on a day at a price. The saved days before it stay as they are.
+
+**Entered by mistake**:
+A quantity in Manual that was wrong from the start, too high or too low. Putting it right changes the saved days too, but never their prices.
 
 **Newly tracked**:
 Value that appears because something already owned was added to the app. It is not a gain.

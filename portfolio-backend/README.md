@@ -35,6 +35,7 @@ REST API of **portfolio-manager**, an application for tracking an investment por
 - Upload Revolut (CSV) and OTP (Excel, HUF only) statements: preview every row, save it to a personal or joint account, and see the transactions in a list. Pockets are shown inside their account: moves to and from them, which ones are shared, and what someone else put in. The balances in the file are checked. OTP files have none, so the user gives the balance and later confirms the expected one; a difference stays visible. An import can be undone, and a bank account deleted with its transactions. Names of people and account numbers are never saved.
 - Give bank transactions a category, in the preview of a statement or later. A correction can be remembered for the shop, the partner or the kind of transaction, past and future. Everyone has the default categories and can add their own.
 - Recognise money moved between your own accounts, at one bank or between OTP and Revolut, in whichever order the statements are uploaded. It is neither income nor spending; money moved to a joint account is spending. A wrong pair can be undone. For an investment you say whether it went to IBKR or to Manual.
+- See for a month, quarter, year or any days how much came in, went out, was saved and was invested, and the spending of each category. What is missing from the figures is said on the screen, and the amounts can be hidden.
 - See every amount in a main currency (HUF, EUR, USD, GBP or CHF), chosen on Profile. Prices are stored in US dollars and converted for display. Gain includes exchange rate changes: the cost is converted at the rate of the purchase day, the value at today's.
 - Dashboard figures: total PnL, PnL per asset and per group, portfolio composition and portfolio values.
 - Interactive API documentation (Swagger UI).
@@ -58,6 +59,12 @@ flowchart LR
 ```
 
 The backend is layered: **controller → service → repository → entity**, with DTOs at the API boundary and MapStruct for mapping. Lombok removes boilerplate. The API is stateless: every request carries a JWT.
+
+Which layer may use which is listed in `sonar-architecture.json`; what is not listed there is forbidden. `ArchitectureTest` checks it with [ArchUnit](https://www.archunit.org) in every test run, without exceptions, and SonarCloud reads the same file for its Architecture page and for issues on pull requests. A new package has to be added to the file, otherwise the test fails.
+
+`ArchitectureTest` also checks what the file cannot say:
+- DTOs contain no entities (enums are fine), and controllers get none from the services.
+- No endpoint takes or returns an entity, and each says what it returns (no `ResponseEntity<?>`). The signed-in `User` (`@AuthenticationPrincipal`) is the only entity a controller knows.
 
 ## Getting started (backend)
 
@@ -192,15 +199,15 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |
 | | `GET /api/stock` | Your stocks |
-| | `PUT /api/stock/{id}` | Update a holding |
-| | `DELETE /api/stock/{id}` | Remove a holding |
+| | `PUT /api/stock/{id}` | Update a holding; another quantity needs a `change`, see below |
+| | `DELETE /api/stock/{id}` | Remove a holding; the body is a `change`, see below |
 | **Crypto** | `GET /api/crypto/list` | All available coins (CoinGecko) |
 | | `GET /api/crypto/current/price?id=` | Current price in USD |
 | | `GET /api/crypto/historical/price?id=&date=` | Price on a given date |
 | | `POST /api/crypto` | Add a coin to your portfolio |
 | | `GET /api/crypto` | Your coins, each with its CoinGecko `coinId` |
-| | `PUT /api/crypto/{id}` | Update a holding |
-| | `DELETE /api/crypto/{id}` | Remove a holding |
+| | `PUT /api/crypto/{id}` | Update a holding, like a stock |
+| | `DELETE /api/crypto/{id}` | Remove a holding, like a stock |
 | **Groups** | `POST /api/groups` | Create a group |
 | | `GET /api/groups` | Your groups |
 | | `PUT /api/groups/{id}` | Rename or update a group |
@@ -219,6 +226,7 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `PUT /api/transactions/{id}/pocket` | `{"name": "Holiday", "madeByOther": false}`: which pocket it belongs to, by a new or existing name or `null`, and whether someone else made it. Kept when the statement is uploaded again |
 | | `PUT /api/transactions/{id}/category` | `{"categoryId": 5, "all": true}`: with `all` also for all others of the same shop, partner or kind (`rememberedBy`), past and future. An investing category needs `"investedIn"`, `IBKR` or `MANUAL`. 400 for a side of a transfer between your accounts. Answers with the ids of the `changed` ones |
 | | `DELETE /api/transactions/{id}/pair` | Say that it and its other side (`pair`) are not a transfer between your accounts. The two are not paired again |
+| **Cash flow** | `GET /api/cashflow?from=&to=&account=` | What came in, went out, was saved and was invested, in the main currency, on your personal accounts or one of them (404 for a joint one). Each amount is converted at the rate of the day it was completed. Without days it is the month of the newest data. `spending` per category and `fees` make up `moneyOut`; `savingsRate` is null without income. `withoutCategory` and `withoutRate` count the transactions that are in no figure, `oldRateDay` is set if a rate more than 5 days old had to be used. `accounts` say from when until when each has data, `incomplete` lists the months an account does not cover to their end. 400 for days in the wrong order, before 2000 or after next year |
 | **Categories** | `GET /api/categories` | The default categories and your own, with the number of your transactions. A default one has a `standard` key instead of a name |
 | | `POST /api/categories`, `PUT /api/categories/{id}` | Your own: `{"name": "Pets", "type": "SPENDING", "fixed": false}`, type `INCOME`, `SPENDING`, `INVESTING` or `TRANSFER`; 409 for a default one or a name you already have |
 | | `DELETE /api/categories/{id}?moveTo=` | Delete one of your own. If it is in use, `moveTo` is the category its transactions get, otherwise 409 |
@@ -229,6 +237,16 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/dashboard/portfolio-values` | Portfolio values |
 
 When adding or updating a stock or cryptocurrency, `groupId` must be one of your own groups. Any other ID is ignored, the same as an ID that does not exist.
+
+A holding is never lowered, raised or removed without saying why. `change` is
+
+```json
+{"reason": "SOLD", "previousQuantity": 10, "date": "2026-01-05", "price": 120.5}
+```
+
+- `SOLD`: `quantity` is what is left, the difference to `previousQuantity` is saved as a sale, or all of it with `DELETE`. `date` is a day from the purchase until today, `price` is for one piece in US dollars. The saved days from that date on get the lower quantity.
+- `MISTAKE`: the quantity was wrong from the start, too high or too low. All its saved days are corrected; what was sold later still counts in them. `date` and `price` are not used.
+- 409 without a `change`, if `previousQuantity` is not the saved one (it was changed in the meantime), for a sale before the purchase, and for a purchase date after a sale.
 
 Example:
 ```bash
@@ -307,6 +325,8 @@ erDiagram
     USER ||--o{ WATCHLIST_ITEM : follows
     USER ||--o{ HOLDING_SNAPSHOT : "had each day"
     COMMON_ASSET ||--o{ HOLDING_SNAPSHOT : "was held as"
+    USER ||--o{ MANUAL_SALE : sold
+    COMMON_ASSET ||--o{ MANUAL_SALE : "was sold as"
     USER ||--o{ BANK_ACCOUNT : has
     BANK_ACCOUNT ||--o{ STATEMENT_IMPORT : "filled by"
     STATEMENT_IMPORT ||--o{ BANK_TRANSACTION : adds
@@ -336,7 +356,9 @@ erDiagram
 - `Category` is income, spending (fixed or flexible), investing or a transfer. The default ones have no user; they are listed in `StandardCategory`, and `StandardCategories` adds missing ones when the app starts. `CategoryRule` is what a correction is remembered for: a shop, the keyed hash of a partner, or the kind of a transaction that names neither, such as a bank fee. Money moved to or from a pocket has no category.
 - `TransferPair` is the two sides of money moved between accounts of a user, found by `TransferMatcher` after each upload and when the app starts. At Revolut both start in the same second; between banks the amounts are equal and at most three days apart. A pair decides what its transactions are, whatever category they have, so the category counts again once the pair is undone. An undone pair is kept, so that it is not found again. All pairs are worked out again each time, so the order of the uploads does not matter. An own transfer without a pair was moved out of tracking, or its other side is in a statement that is not uploaded yet.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
+- `ManualSale` is what was sold of a holding on a day, and the price of one piece, with the purchase price and date it had, because these are gone once all of it is sold. Like the saved days it stays when the holding is gone, and goes when the user is deleted. The holding itself has only what is left: what was held on an earlier day is that plus what was sold later (`HoldingService`), so a sale can be dated in the past, and correcting the quantity never contradicts the sales. What can be sold is never more than what is left now.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
+- The cash flow is worked out by `CashFlowService` each time and never saved. A pair decides before the category what a transaction is. The fee of a transaction is money out of its own, also on own transfers, exchanges and moves to a pocket, so money in − money out − invested and the own transfers together give the change of the balances. Without a category neither the amount nor the fee counts. `DataCoverage` tells how far the statements of an account go: an OTP statement to the day of its confirmed balance, a Revolut one, which names no period, to its last transaction. A hole of more than 14 days between two statements makes each month it takes more than 3 days of not complete.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.
 
 ## External data sources
@@ -345,7 +367,7 @@ erDiagram
 |---|---|---|
 | [CoinGecko](https://www.coingecko.com/en/api) | Coin list, current and historical prices (USD) | Public API with rate limits. Price calls are cached for 3 minutes (`cryptoPriceCache`, `historicalCryptoPriceCache`). All coins needed are fetched in one request and saved; the 1 January price of watched coins is fetched once a year. If CoinGecko fails, the last saved price is used. |
 | [Alpha Vantage](https://www.alphavantage.co/documentation/) | Stock listing and quotes (`LISTING_STATUS`, `GLOBAL_QUOTE`) | The free tier has strict daily request limits. Each stock is quoted at most once a day and last year's close is fetched once a year; over the daily limit, or without a key, the last saved price is used. The nightly job asks through the same path, once per stock for all users together. The trading day of a quote is stored next to the day it was looked up; the nightly job saves the trading day. |
-| [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Daily reference rates of about 30 currencies | No key. Published on working days around 16:00 CET. `ExchangeRateRefreshJob` asks right after startup and then every hour (`app.rate-refresh.interval`; `app.rate-refresh.enabled=false` turns it off). The 90-day file is used, or the whole history (about 8 MB) when rates back to the earliest purchase are missing. If the ECB cannot be reached, the stored rates are used; the app shows the day of the rate and warns when it is more than 5 days old. |
+| [European Central Bank](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) | Daily reference rates of about 30 currencies | No key. Published on working days around 16:00 CET. `ExchangeRateRefreshJob` asks right after startup and then every hour (`app.rate-refresh.interval`), and after an upload added transactions, which can be older than the stored rates (`app.rate-refresh.enabled=false` turns all of this off). The 90-day file is used, or the whole history (about 8 MB) when rates back to the earliest purchase or bank transaction are missing. If the ECB cannot be reached, the stored rates are used; the app shows the day of the rate and warns when it is more than 5 days old. |
 
 ## Testing and quality
 - JUnit 5, Mockito and Spring Security Test. Tests use an in-memory **H2** database configured in `src/test/resources/application-test.properties`.
@@ -354,7 +376,7 @@ erDiagram
 - External APIs are never called in tests: the CoinGecko, Alpha Vantage and ECB clients take an injectable `HttpClient`, so tests pass a Mockito mock.
 - CI ([`.github/workflows`](../.github/workflows)) runs `./gradlew build jacocoTestReport sonar` for backend changes on every push to `main` and on pull requests (the frontend has its own workflow and SonarCloud project, `portfolio-manager-frontend`), publishing results to [SonarCloud](https://sonarcloud.io) (project `portfolio-manager-backend`). It needs the repository secrets `SONAR_TOKEN` and `JWT_SECRET_KEY`.
 
-CI builds and tests both projects on every pull request and push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`).
+CI builds and tests both projects on every pull request, and on a push to `main` that touches them, as separate steps before the SonarCloud scan (`.github/workflows/sonarcloud.yml` and `sonarcloud-frontend.yml`). The job waits for the quality gate and fails if it is red.
 
 ### Running tests
 ```bash
@@ -367,10 +389,10 @@ On Windows use `gradlew.bat`. Coverage reports are written to `build/reports/jac
 ### Adding new tests
 1. Create the test class under `src/test/java`, in the same package as the class under test.
 2. Use JUnit 5 (Jupiter) and follow the existing patterns:
-   - `@BeforeEach` for setup, test methods named `test...` plus the behaviour, Arrange-Act-Assert structure.
+   - `@BeforeEach` for setup, test methods named after the behaviour (`testPnlSummaryUsesFreshPrices` or `updateGroup_notFound_isTold`), Arrange-Act-Assert structure.
    - **Entity tests:** constructors, getters/setters, `equals`/`hashCode`, `toString`.
-   - **Service tests:** mock dependencies with Mockito.
-   - **Controller tests:** plain Mockito unit tests that call the controller methods directly (see `CryptoControllerTest`). Pass a fixed `Clock` when the code uses today's date.
+   - **Service tests:** mock dependencies with Mockito. Pass a fixed `Clock` when the code uses today's date.
+   - **Controller tests:** plain Mockito unit tests that call the controller methods directly, with the services mocked (see `CryptoControllerTest`).
    - **Security tests:** `SecurityConfigTest` runs the real filter chain in a `@WebMvcTest` slice.
 
 Example entity test:

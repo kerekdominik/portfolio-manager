@@ -1,0 +1,153 @@
+<main class="page">
+  <div class="heading">
+    <h1>{{ 'cashFlow.title' | t }}</h1>
+    @if (accounts.length) {
+      <button type="button" class="hide" (click)="toggleHidden()">{{ (hidden ? 'cashFlow.show' : 'cashFlow.hide') | t }}</button>
+    }
+  </div>
+
+  @if (accounts.length && period) {
+    <p class="data">{{ 'cashFlow.dataUntil' | t }}:
+      @for (option of shownAccounts; track option.id) {
+        <span>{{ option.name }} <b>{{ option.dataUntil ? (option.dataUntil | day) : ('cashFlow.noData' | t) }}</b></span>
+      }
+    </p>
+
+    <div class="choices">
+      <label class="field">{{ 'cashFlow.period' | t }}
+        <select #kind class="kind" (change)="chooseKind(kind.value)">
+          @for (option of kinds; track option) {
+            <option [value]="option" [selected]="period.kind === option">{{ kindNames[option] | t }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">{{ 'cashFlow.account' | t }}
+        <select #chosen class="account" (change)="chooseAccount(chosen.value)">
+          <option value="" [selected]="account === null">{{ 'cashFlow.allAccounts' | t }}</option>
+          @for (option of accounts; track option.id) {
+            <option [value]="option.id" [selected]="account === option.id">{{ option.name }} ({{ option.currency }})</option>
+          }
+        </select>
+      </label>
+      @if (period.kind === 'custom') {
+        <label class="field">{{ 'cashFlow.from' | t }}
+          <input #from class="from" type="date" [value]="period.from" (change)="chooseDays(from.value, to.value)">
+        </label>
+        <label class="field">{{ 'cashFlow.to' | t }}
+          <input #to class="to" type="date" [value]="period.to" (change)="chooseDays(from.value, to.value)">
+        </label>
+      }
+    </div>
+    @if (wrongDays) {
+      <p class="failure" role="alert">{{ 'cashFlow.wrongDays' | t }}</p>
+    }
+
+    <div class="period">
+      @if (period.kind !== 'custom') {
+        <button type="button" class="previous" [disabled]="!canMove(period, -1)" (click)="move(period, -1)"
+                [attr.aria-label]="'cashFlow.previous' | t">‹</button>
+      }
+      <h2 aria-live="polite">{{ periodName(period) }}</h2>
+      @if (period.kind !== 'custom') {
+        <button type="button" class="next" [disabled]="!canMove(period, 1)" (click)="move(period, 1)"
+                [attr.aria-label]="'cashFlow.next' | t">›</button>
+      }
+    </div>
+  }
+
+  @switch (state) {
+    @case ('loading') {
+      <div class="status"><mat-spinner diameter="40" [attr.aria-label]="'cashFlow.loading' | t"></mat-spinner></div>
+    }
+    @case ('error') {
+      <section class="card status error" role="alert">
+        <p>{{ 'cashFlow.loadFailed' | t }}</p>
+        <button type="button" (click)="load()">{{ 'common.tryAgain' | t }}</button>
+      </section>
+    }
+    @case ('ready') {
+      @if (!accounts.length) {
+        <section class="card status empty">
+          <p>{{ 'cashFlow.noAccounts' | t }}</p>
+          <a class="button" routerLink="/transactions/upload">{{ 'cashFlow.upload' | t }}</a>
+        </section>
+      } @else if (flow) {
+        @for (missing of incomplete(flow); track missing.account) {
+          <p class="warning incomplete"><span aria-hidden="true">⚠</span> {{ 'cashFlow.incomplete' | t:missing }}</p>
+        }
+        @for (later of startingLater(flow); track later.id) {
+          <p class="data later">{{ 'cashFlow.startsLater' | t:{account: later.name, day: (later.dataFrom | day)} }}</p>
+        }
+        @if (flow.withoutCategory) {
+          <p class="warning without-category"><span aria-hidden="true">⚠</span>
+            {{ (flow.withoutCategory === 1 ? 'cashFlow.oneWithoutCategory' : 'cashFlow.withoutCategory') | t:{count: flow.withoutCategory} }}
+            <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: true, account}">{{ 'cashFlow.showWithoutCategory' | t }}</a>
+          </p>
+        }
+        @if (flow.withoutRate) {
+          <p class="warning without-rate"><span aria-hidden="true">⚠</span>
+            {{ (flow.withoutRate === 1 ? 'cashFlow.oneWithoutRate' : 'cashFlow.withoutRate') | t:{count: flow.withoutRate} }}
+          </p>
+        }
+        @if (flow.oldRateDay) {
+          <p class="warning old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (flow.oldRateDay | day)} }}</p>
+        }
+
+        @if (!flow.transactions) {
+          <section class="card status empty"><p>{{ 'cashFlow.empty' | t }}</p></section>
+        } @else {
+          <section class="card figures">
+            <h3>{{ 'cashFlow.saved' | t }}</h3>
+            <p class="saved"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.saved, flow}"></ng-container></p>
+            @if (flow.savingsRate !== null && !hidden) {
+              <p class="rate">{{ 'cashFlow.savingsRate' | t:{percent: percent(flow.savingsRate)} }}</p>
+            }
+            <dl>
+              <div class="in">
+                <dt>{{ 'cashFlow.moneyIn' | t }}</dt>
+                <dd><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.moneyIn, flow}"></ng-container></dd>
+              </div>
+              <div class="out">
+                <dt>{{ 'cashFlow.moneyOut' | t }}</dt>
+                <dd class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.moneyOut, flow}"></ng-container></dd>
+              </div>
+              <div class="invested">
+                <dt>{{ 'cashFlow.invested' | t }}</dt>
+                <dd><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.invested, flow}"></ng-container></dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="card spending">
+            <h3>{{ 'cashFlow.spending' | t }}</h3>
+            <ul>
+              @for (category of flow.spending; track category.id) {
+                <li>
+                  <span>{{ categoryName(category) }}</span>
+                  <b class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: category.amount, flow}"></ng-container></b>
+                </li>
+              } @empty {
+                <li>{{ 'cashFlow.noSpending' | t }}</li>
+              }
+              @if (flow.fees) {
+                <li class="fees">
+                  <span>{{ 'cashFlow.fees' | t }}</span>
+                  <b class="spent"><ng-container *ngTemplateOutlet="figure; context: {$implicit: flow.fees, flow}"></ng-container></b>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    }
+  }
+</main>
+
+<!-- a hidden amount is not in the page at all, so nothing can read it out -->
+<ng-template #figure let-value let-flow="flow">
+  @if (hidden) {
+    <span class="hidden-amount"><span aria-hidden="true">•••</span><span class="cdk-visually-hidden">{{ 'cashFlow.hiddenAmount' | t }}</span></span>
+  } @else {
+    {{ amount(value, flow) }}
+  }
+</ng-template>

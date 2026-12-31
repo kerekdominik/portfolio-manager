@@ -1,15 +1,10 @@
 package com.portfolio.configuration.security;
 
-import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.configuration.AppProperties;
 import com.portfolio.controller.DashboardController;
-import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
-import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.service.impl.DashboardService;
 import com.portfolio.service.impl.JwtService;
-import com.portfolio.service.impl.PnlCalculationService;
-import com.portfolio.service.impl.PortfolioCompositionService;
-import com.portfolio.service.impl.PortfolioValueService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.oauth2.client.autoconfigure.servlet.OAuth2ClientWebSecurityAutoConfiguration;
@@ -29,7 +24,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
-import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -61,16 +55,7 @@ class SecurityConfigTest {
     @MockitoBean
     private UserDetailsService userDetailsService;
     @MockitoBean
-    private PnlCalculationService pnlCalculationService;
-    @MockitoBean
-    private PortfolioCompositionService portfolioCompositionService;
-    @MockitoBean
-    private PortfolioValueService portfolioValueService;
-    @MockitoBean
-    private PortfolioRepository portfolioRepository;
-
-    @MockitoBean
-    private PortfolioPriceService portfolioPriceService;
+    private DashboardService dashboardService;
 
     @TestConfiguration
     @EnableConfigurationProperties(AppProperties.class)
@@ -97,8 +82,7 @@ class SecurityConfigTest {
     void protectedEndpoint_whenAuthenticated_returnsData() throws Exception {
         // The JWT handling itself is covered by JwtAuthFilterTest; here we only check the authorization rules
         User user = User.builder().id(1L).email("test@example.com").build();
-        when(portfolioRepository.findByUser(any())).thenReturn(Optional.of(new Portfolio()));
-        when(pnlCalculationService.calculatePnlForPortfolio(any())).thenReturn(Map.of("total", 42.0));
+        when(dashboardService.pnlSummary(any())).thenReturn(Map.of("total", 42.0));
 
         mockMvc.perform(get(PROTECTED_URL)
                         .with(authentication(new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()))))

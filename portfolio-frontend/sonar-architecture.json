@@ -1,0 +1,219 @@
+{
+  "perspectives": [
+    {
+      "label": "Intended architecture",
+      "language": "ts",
+      "qualifiers": "file",
+      "groups": [
+        {
+          "label": "core",
+          "patterns": [
+            "src/app/core/**"
+          ]
+        },
+        {
+          "label": "shared",
+          "patterns": [
+            "src/app/shared/**"
+          ]
+        },
+        {
+          "label": "services",
+          "patterns": [
+            "src/app/components/services/**"
+          ]
+        },
+        {
+          "label": "cash-flow",
+          "patterns": [
+            "src/app/components/cash-flow/**"
+          ]
+        },
+        {
+          "label": "dashboard",
+          "patterns": [
+            "src/app/components/dashboard/**"
+          ]
+        },
+        {
+          "label": "login",
+          "patterns": [
+            "src/app/components/login/**"
+          ]
+        },
+        {
+          "label": "not-found",
+          "patterns": [
+            "src/app/components/not-found/**"
+          ]
+        },
+        {
+          "label": "oauth2-redirect",
+          "patterns": [
+            "src/app/components/oauth2-redirect/**"
+          ]
+        },
+        {
+          "label": "portfolio",
+          "patterns": [
+            "src/app/components/portfolio/**"
+          ]
+        },
+        {
+          "label": "profile",
+          "patterns": [
+            "src/app/components/profile/**"
+          ]
+        },
+        {
+          "label": "register",
+          "patterns": [
+            "src/app/components/register/**"
+          ]
+        },
+        {
+          "label": "transactions",
+          "patterns": [
+            "src/app/components/transactions/**"
+          ]
+        },
+        {
+          "label": "admin",
+          "patterns": [
+            "projects/admin/**"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "from": "shared",
+          "to": "core"
+        },
+        {
+          "from": "shared",
+          "to": "services"
+        },
+        {
+          "from": "services",
+          "to": "core"
+        },
+        {
+          "from": "cash-flow",
+          "to": "core"
+        },
+        {
+          "from": "cash-flow",
+          "to": "shared"
+        },
+        {
+          "from": "cash-flow",
+          "to": "services"
+        },
+        {
+          "from": "dashboard",
+          "to": "core"
+        },
+        {
+          "from": "dashboard",
+          "to": "shared"
+        },
+        {
+          "from": "dashboard",
+          "to": "services"
+        },
+        {
+          "from": "login",
+          "to": "core"
+        },
+        {
+          "from": "login",
+          "to": "shared"
+        },
+        {
+          "from": "login",
+          "to": "services"
+        },
+        {
+          "from": "not-found",
+          "to": "core"
+        },
+        {
+          "from": "not-found",
+          "to": "shared"
+        },
+        {
+          "from": "not-found",
+          "to": "services"
+        },
+        {
+          "from": "oauth2-redirect",
+          "to": "core"
+        },
+        {
+          "from": "oauth2-redirect",
+          "to": "shared"
+        },
+        {
+          "from": "oauth2-redirect",
+          "to": "services"
+        },
+        {
+          "from": "portfolio",
+          "to": "core"
+        },
+        {
+          "from": "portfolio",
+          "to": "shared"
+        },
+        {
+          "from": "portfolio",
+          "to": "services"
+        },
+        {
+          "from": "profile",
+          "to": "core"
+        },
+        {
+          "from": "profile",
+          "to": "shared"
+        },
+        {
+          "from": "profile",
+          "to": "services"
+        },
+        {
+          "from": "register",
+          "to": "core"
+        },
+        {
+          "from": "register",
+          "to": "shared"
+        },
+        {
+          "from": "register",
+          "to": "services"
+        },
+        {
+          "from": "transactions",
+          "to": "core"
+        },
+        {
+          "from": "transactions",
+          "to": "shared"
+        },
+        {
+          "from": "transactions",
+          "to": "services"
+        },
+        {
+          "from": "admin",
+          "to": "core"
+        },
+        {
+          "from": "admin",
+          "to": "shared"
+        }
+      ]
+    }
+  ]
+}

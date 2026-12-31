@@ -15,7 +15,7 @@ import java.util.Optional;
 public interface PortfolioAssetRepository extends JpaRepository<PortfolioAsset, Long> {
     List<PortfolioAsset> findByPortfolio(Portfolio portfolio);
 
-    Optional<PortfolioAsset> findByIdAndPortfolio(Long id, Portfolio portfolio);
+    Optional<PortfolioAsset> findByIdAndPortfolioUser(Long id, User user);
 
     List<PortfolioAsset> findByGroupId(Long groupId);
 

@@ -8,7 +8,8 @@
     "build": "ng build portfolio-frontend",
     "build:admin": "ng build admin",
     "watch": "ng build portfolio-frontend --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "architecture": "depcruise src projects"
   },
   "private": true,
   "dependencies": {
@@ -31,6 +32,7 @@
     "@angular/cli": "^18.2.7",
     "@angular/compiler-cli": "^18.2.0",
     "@types/jasmine": "~5.1.0",
+    "dependency-cruiser": "^17.4.3",
     "jasmine-core": "~5.2.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",

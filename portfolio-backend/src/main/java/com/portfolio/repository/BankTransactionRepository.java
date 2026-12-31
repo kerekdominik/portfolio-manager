@@ -39,6 +39,15 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + OTHER_SIDE + ")) order by t.completedAt desc, t.id desc")
     Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
 
+    /** Those completed from the first time on and before the second one. Moves to, from or between pockets only if they have a fee. */
+    @EntityGraph(attributePaths = {"account", "category"})
+    @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before "
+            + "and (t.fee <> 0 or not exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
+    List<BankTransaction> findCompletedBetween(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
+
+    @Query("select min(t.completedAt) from BankTransaction t")
+    Optional<LocalDateTime> findEarliestTime();
+
     /** What can be a side of a pair: transfers, exchanges and payments by card from OTP to Revolut. */
     @EntityGraph(attributePaths = "account")
     @Query("select t from BankTransaction t where t.account.user = :user and (t.kind = TRANSFER or t.kind = EXCHANGE "

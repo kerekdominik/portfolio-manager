@@ -1,0 +1,133 @@
+{
+  "perspectives": [
+    {
+      "label": "Intended architecture",
+      "language": "java",
+      "qualifiers": "namespace",
+      "groups": [
+        {
+          "label": "configuration",
+          "patterns": [
+            "com.portfolio.configuration.**"
+          ]
+        },
+        {
+          "label": "controller",
+          "patterns": [
+            "com.portfolio.controller.**"
+          ]
+        },
+        {
+          "label": "service",
+          "patterns": [
+            "com.portfolio.service.**"
+          ]
+        },
+        {
+          "label": "mapper",
+          "patterns": [
+            "com.portfolio.mapper.**"
+          ]
+        },
+        {
+          "label": "repository",
+          "patterns": [
+            "com.portfolio.repository.**"
+          ]
+        },
+        {
+          "label": "dto",
+          "patterns": [
+            "com.portfolio.dto.**"
+          ]
+        },
+        {
+          "label": "entity",
+          "patterns": [
+            "com.portfolio.entity.**"
+          ]
+        },
+        {
+          "label": "exception",
+          "patterns": [
+            "com.portfolio.exception.**"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "from": "configuration",
+          "to": "service"
+        },
+        {
+          "from": "configuration",
+          "to": "repository"
+        },
+        {
+          "from": "configuration",
+          "to": "dto"
+        },
+        {
+          "from": "configuration",
+          "to": "entity"
+        },
+        {
+          "from": "configuration",
+          "to": "exception"
+        },
+        {
+          "from": "controller",
+          "to": "service"
+        },
+        {
+          "from": "controller",
+          "to": "dto"
+        },
+        {
+          "from": "controller",
+          "to": "entity"
+        },
+        {
+          "from": "controller",
+          "to": "exception"
+        },
+        {
+          "from": "service",
+          "to": "mapper"
+        },
+        {
+          "from": "service",
+          "to": "repository"
+        },
+        {
+          "from": "service",
+          "to": "dto"
+        },
+        {
+          "from": "service",
+          "to": "entity"
+        },
+        {
+          "from": "service",
+          "to": "exception"
+        },
+        {
+          "from": "mapper",
+          "to": "dto"
+        },
+        {
+          "from": "mapper",
+          "to": "entity"
+        },
+        {
+          "from": "repository",
+          "to": "entity"
+        },
+        {
+          "from": "dto",
+          "to": "entity"
+        }
+      ]
+    }
+  ]
+}

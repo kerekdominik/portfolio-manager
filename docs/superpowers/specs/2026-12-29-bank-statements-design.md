@@ -95,13 +95,14 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 **Cash flow screen**
 
-- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears.
+- [ ] Under the title: until which day each account has data. A month in which an account ends early is marked as not complete everywhere it appears. So is one that a hole of more than 14 days between two statements takes more than 3 days of.
 - [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.
 - [ ] A button hides all amounts, for use where others can see the screen. The choice is remembered on the device.
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
-- [ ] Period: month, quarter, year or custom. Filter by account.
+- [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
+- [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
 
@@ -116,7 +117,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
 - [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
-- [ ] Correcting a wrong quantity corrects the saved days too, from the purchase date. Their prices stay.
+- [ ] Correcting a wrong quantity corrects all saved days of the holding too. Their prices stay.
 - [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
 - [ ] Money that has arrived in an investment account, or paid for a manual purchase, but is not in the bank data yet is taken off cash and shown as not in the bank statement yet. The user can say that it came from a bank that is not in the app.
 
@@ -142,7 +143,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Figure | Meaning |
 |---|---|
 | Money in | Income categories |
-| Money out | Spending categories, refunds deducted |
+| Money out | Spending categories, refunds deducted, and the fees of all categorised transactions, own transfers included |
 | Saved | Money in − money out |
 | Savings rate | Saved ÷ money in; not shown without income |
 | Invested | Investing categories, money taken back deducted. Part of what was saved, not of spending |
@@ -176,7 +177,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
-| `manual_sale` | holding, date, quantity, price |
+| `manual_sale` | user, holding, asset, date, quantity, price, currency, purchase price and date. Kept when the holding is gone |
 
 - **Finding duplicates:** OTP gives every row a unique id. Revolut has none, so there it is a fingerprint: a keyed hash of the row's own data plus its number among identical rows in the file, unique per account.
 - **Deleting a user** in the admin app must delete all of this too; today it knows only the existing tables.

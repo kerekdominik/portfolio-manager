@@ -10,7 +10,8 @@ import { PortfolioComponent } from './portfolio.component';
 import { DOLLARS, respondCurrency } from '../../core/services/currency.testing';
 import { MainCurrency } from '../../core/services/currency.service';
 import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
-import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { SoldOrMistakeData } from './sold-or-mistake/sold-or-mistake-data';
+import { SoldOrMistakeComponent } from './sold-or-mistake/sold-or-mistake.component';
 
 describe('PortfolioComponent', () => {
   let fixture: ComponentFixture<PortfolioComponent>;
@@ -141,40 +142,57 @@ describe('PortfolioComponent', () => {
     expect(page.querySelector('app-rate-note')!.textContent).toContain('no exchange rate for the day');
   });
 
-  it('keeps the purchase when the deletion is not confirmed', () => {
-    respond();
-    rows()[1].click();
+  /** Presses delete at the first purchase; the question is loaded only then. */
+  async function pressDelete(row: number): Promise<SoldOrMistakeData> {
+    rows()[row].click();
     fixture.detectChanges();
-    answer(false);
-
     click('.purchase .delete');
+    await import('./sold-or-mistake/sold-or-mistake.component');
+    await new Promise(resolve => setTimeout(resolve));
+    expect(open).toHaveBeenCalledOnceWith(SoldOrMistakeComponent, jasmine.anything());
+    return open.calls.mostRecent().args[1].data;
+  }
 
-    expect(open).toHaveBeenCalledWith(ConfirmDialogComponent, jasmine.anything());
+  it('asks whether a deleted purchase was sold or a mistake, and keeps it when that is cancelled', async () => {
+    respond();
+    answer(undefined);
+
+    const {lot, removed} = await pressDelete(1);
+
+    expect([lot.symbol, lot.quantity, lot.purchaseDate, removed]).toEqual(['AAPL', 10, '2025-03-14', 10]);
     http.expectNone('/api/stock/1');
+    http.expectNone('/api/stock');
   });
 
-  it('deletes a confirmed purchase and reloads', () => {
+  it('sends the answer with the deletion and reloads', async () => {
     respond();
-    rows()[1].click();
-    fixture.detectChanges();
     answer(true);
 
-    click('.purchase .delete');
-    http.expectOne({method: 'DELETE', url: '/api/stock/1'}).flush({});
+    const {save} = await pressDelete(1);
     respond([moreApple], [bitcoin]);
-
     expect(page.querySelectorAll('.purchase')).toHaveSize(1);
+
+    const change = {reason: 'MISTAKE' as const, previousQuantity: 10};
+    save(change).subscribe();
+    expect(http.expectOne({method: 'DELETE', url: '/api/stock/1'}).request.body).toEqual(change);
   });
 
-  it('says so when a deletion fails', () => {
+  it('deletes a coin in the same way', async () => {
+    respond();
+    answer(undefined);
+    const change = {reason: 'SOLD' as const, previousQuantity: 1, date: '2026-01-05', price: 4000};
+
+    (await pressDelete(0)).save(change).subscribe();
+
+    expect(http.expectOne({method: 'DELETE', url: '/api/crypto/3'}).request.body).toEqual(change);
+  });
+
+  it('says so when the question cannot be opened', async () => {
     spyOn(console, 'error');
     respond();
-    rows()[0].click();
-    fixture.detectChanges();
-    answer(true);
+    open.and.throwError('not loaded');
 
-    click('.purchase .delete');
-    http.expectOne('/api/crypto/3').flush('', {status: 500, statusText: 'Server Error'});
+    await pressDelete(0);
     fixture.detectChanges();
 
     expect(page.querySelector('[role="alert"]')!.textContent).toContain('could not be deleted');
