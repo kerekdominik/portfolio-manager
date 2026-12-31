@@ -1,3 +1,4 @@
+import { locale } from '../../core/i18n/i18n';
 import { fromIsoDate, toIsoDate } from '../services/dates';
 
 export const PERIOD_KINDS = ['month', 'quarter', 'year', 'custom'] as const;
@@ -65,4 +66,9 @@ export function monthRanges(months: string[]): [string, string][] {
     }
   }
   return ranges;
+}
+
+/** @param month yyyy-MM */
+export function monthName(month: string): string {
+  return fromIsoDate(`${month}-01`).toLocaleDateString(locale(), {year: 'numeric', month: 'long'});
 }

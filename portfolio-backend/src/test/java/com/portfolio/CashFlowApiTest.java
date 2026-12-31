@@ -100,6 +100,16 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals(2, spending.size());
         assertEquals("GROCERIES 2500.0", spending.get(0).path("standard").asText() + " " + spending.get(0).path("amount").asDouble());
         assertEquals("EATING_OUT 2000.0", spending.get(1).path("standard").asText() + " " + spending.get(1).path("amount").asDouble());
+        assertEquals("SALARY 10000.0", flow.path("income").get(0).path("standard").asText() + " " + flow.path("income").get(0).path("amount").asDouble());
+        assertFalse(spending.get(0).path("fixed").asBoolean());
+        JsonNode november = flow.path("months").get(0);
+        assertEquals("2026-11 111.0", november.path("month").asText() + " " + november.path("moneyOut").asDouble());
+        assertEquals(4_550, flow.path("months").get(1).path("moneyOut").asDouble());
+        assertEquals(1, flow.path("months").get(1).path("leftOut").asInt());
+        // groceries were 111 the month before
+        assertEquals(1, flow.path("changes").path("months").asInt());
+        assertEquals("GROCERIES 111.0", flow.path("changes").path("categories").get(0).path("standard").asText() + " "
+                + flow.path("changes").path("categories").get(0).path("usual").asDouble());
         assertFalse(output.getAll().contains("moneyIn="));
     }
 

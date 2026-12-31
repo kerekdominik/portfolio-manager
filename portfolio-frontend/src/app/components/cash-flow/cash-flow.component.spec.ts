@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { CashFlowComponent } from './cash-flow.component';
+import { Changes } from '../services/cash-flow.service';
 import { setLanguage } from '../../core/i18n/i18n';
 
 describe('CashFlowComponent', () => {
@@ -15,9 +16,15 @@ describe('CashFlowComponent', () => {
   const december = {
     from: '2026-12-01', to: '2026-12-31', currency: 'HUF', transactions: 8, moneyIn: 600000, moneyOut: 450000.4, saved: 149999.6,
     savingsRate: 0.25 as number | null, invested: 80000, fees: 120,
-    spending: [{id: 21, name: null, standard: 'GROCERIES', amount: 300000}, {id: 30, name: 'Pets', standard: null, amount: -500}],
+    spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500}],
+    income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000}],
     withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
-    incomplete: [] as { accountId: number; months: string[] }[]
+    incomplete: [] as { accountId: number; months: string[] }[],
+    months: [{month: '2026-11', moneyIn: 500000, moneyOut: 1000000, complete: true, leftOut: 0}, {month: '2026-12', moneyIn: 600000, moneyOut: 450000.4, complete: false, leftOut: 2}],
+    changes: {
+      months: 3, leftOut: 2, categories: [{id: 22, name: null, standard: 'HEALTH', amount: 0, usual: 40000}, {id: 21, name: null, standard: 'GROCERIES', amount: 300000, usual: 299000},
+        {id: 30, name: 'Pets', standard: null, amount: -500, usual: -500.4}]
+    } as Changes | null
   };
 
   beforeEach(async () => {
@@ -73,8 +80,9 @@ describe('CashFlowComponent', () => {
     expect(text('h2')).toBe('December 2026');
     expect(text('.figures .saved')).toBe('Ft 150,000');
     expect(text('.rate')).toBe('Savings rate: 25%');
-    expect(all('dl div')).toEqual(['Money in Ft 600,000', 'Money out Ft 450,000', 'Invested Ft 80,000']);
+    expect(all('.figures dl div')).toEqual(['Money in Ft 600,000', 'Money out Ft 450,000', 'Invested Ft 80,000']);
     expect(all('.spending li')).toEqual(['Groceries Ft 300,000', 'Pets -Ft 500', 'Fees on transactions Ft 120']);
+    expect(all('.spending dl div')).toEqual(['Fixed -Ft 500', 'Flexible Ft 300,000']);
     expect(page.querySelector('.warning')).toBeNull();
   });
 
@@ -166,10 +174,11 @@ describe('CashFlowComponent', () => {
     press('.hide');
 
     expect(text('.hide')).toBe('Show amounts');
-    const shown = page.querySelector('.figures')!.outerHTML + page.querySelector('.spending')!.outerHTML;
-    // the hue of a category is a number too
-    expect(shown.replace(/_ng\S+|style="[^"]*"/g, '')).not.toMatch(/Ft|%|\d{3}/);
-    expect(Array.from(page.querySelectorAll('.hidden-amount'), hidden => hidden.textContent)).toEqual(Array(7).fill('•••Hidden'));
+    const cards = Array.from(page.querySelectorAll('.card'), card => card.outerHTML).join('');
+    // the drawing has numbers of its own, but only as shares of the whole
+    expect(cards.replace(/_ng\S+|ng-reflect-\S+|style="[^"]*"|<svg.*?<\/svg>|20\d\d/gs, '')).not.toMatch(/Ft|%|\d{3}/);
+    expect(['.figures', '.way', '.changes', '.spending', '.months'].map(card => page.querySelectorAll(`${card} .hidden-amount`).length)).toEqual([4, 6, 6, 5, 4]);
+    expect(text('.hidden-amount')).toBe('•••Hidden');
 
     open();
     respond();
@@ -177,6 +186,46 @@ describe('CashFlowComponent', () => {
     press('.hide');
     expect(text('.figures .saved')).toBe('Ft 150,000');
     expect(localStorage.getItem('amountsHidden')).toBe('false');
+  });
+
+  it('shows the way of the money, but only if it moved', () => {
+    respond();
+    expect(all('.sources li')).toEqual(['Salary Ft 600,000', 'Pets Ft 500']);
+    expect(all('.uses li')).toEqual(['Groceries Ft 300,000', 'Other and fees Ft 120', 'Invested Ft 80,000', 'Kept as cash Ft 70,000']);
+    expect(page.querySelectorAll('.way path')).toHaveSize(6);
+
+    press('.previous');
+    respond({income: [], spending: [], fees: 0, saved: 0, invested: 0}, '?from=2026-11-01&to=2026-11-30');
+    expect(page.querySelector('.way')).toBeNull();
+  });
+
+  it('shows what changed, with what is left out', () => {
+    respond();
+    expect(text('.changes')).toContain('Compared with the average of the 3 months before.');
+    expect(text('.changes .left-out')).toContain('2 transactions of these months are left out');
+    // less than one forint is no change
+    expect(all('.changes li')).toEqual(['Health Ft 0 · usually Ft 40,000 -Ft 40,000', 'Groceries Ft 300,000 · usually Ft 299,000 +Ft 1,000']);
+
+    press('.previous');
+    respond({changes: {months: 1, leftOut: 0, categories: []}}, '?from=2026-11-01&to=2026-11-30');
+    expect(text('.changes')).toBe('What changedCompared with the month before.You spent as much as usual in every category.');
+    press('.previous');
+    respond({changes: {months: 0, leftOut: 0, categories: []}}, '?from=2026-10-01&to=2026-10-31');
+    expect(text('.changes')).toContain('no data of an earlier month');
+    enter('.kind', 'year');
+    respond({changes: null}, '?from=2026-01-01&to=2026-12-31');
+    expect(page.querySelector('.changes')).toBeNull();
+  });
+
+  it('shows the money in and out of the last months and marks those not complete', () => {
+    respond();
+    expect(all('.months li')).toEqual(['November 2026Money in Ft 500,000 Money out Ft 1,000,000',
+      'December 2026⚠ not complete⚠ 2 transactions left outMoney in Ft 600,000 Money out Ft 450,000']);
+    expect(Array.from(page.querySelectorAll<HTMLElement>('.months .track span'), bar => Math.round(parseFloat(bar.style.width)))).toEqual([50, 100, 60, 45]);
+
+    press('.previous');
+    respond({months: []}, '?from=2026-11-01&to=2026-11-30');
+    expect(page.querySelector('.months')).toBeNull();
   });
 
   it('hides the amounts without a category as well', () => {
@@ -233,6 +282,9 @@ describe('CashFlowComponent', () => {
     expect(text('h1')).toBe('Pénzforgalom');
     expect(text('h2')).toBe('2026. december');
     expect(text('.figures h3')).toBe('Megtakarítás');
+    expect(text('.uses')).toContain('Számlán maradt');
+    expect(text('.changes')).toContain('Az előző 3 hónap átlagához képest.');
+    expect(text('.months h4')).toBe('2026. november');
     enter('.kind', 'quarter');
     respond({}, '?from=2026-10-01&to=2026-12-31');
     expect(text('h2')).toBe('2026. 4. negyedév');
@@ -242,7 +294,9 @@ describe('CashFlowComponent', () => {
     page.style.cssText = 'display: block; width: 360px';
     respond({
       moneyIn: 12345678, moneyOut: 12345678, invested: 12345678, saved: -12345678, withoutCategory: 100,
-      accounts: [{...everyday, name: 'A'.repeat(100)}], incomplete: [{accountId: 1, months: ['2026-12']}]
+      accounts: [{...everyday, name: 'A'.repeat(100)}], incomplete: [{accountId: 1, months: ['2026-12']}],
+      months: [{month: '2026-09', moneyIn: 12345678, moneyOut: -12345678, complete: false, leftOut: 100}],
+      changes: {months: 3, leftOut: 100, categories: [{id: 30, name: 'P'.repeat(50), standard: null, amount: -12345678, usual: 12345678}]}
     });
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
     enter('.kind', 'custom');

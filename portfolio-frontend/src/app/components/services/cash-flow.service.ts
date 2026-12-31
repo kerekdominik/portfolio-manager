@@ -20,7 +20,9 @@ export interface CashFlow {
   invested: number;
   fees: number;
   /** the largest first */
-  spending: CategorySpending[];
+  spending: CategoryAmount[];
+  /** the largest first */
+  income: CategoryAmount[];
   /** how many transactions are in no figure because they have no category */
   withoutCategory: number;
   /** the money in and out of those, fees included */
@@ -33,10 +35,39 @@ export interface CashFlow {
   /** all personal accounts, also if one was chosen */
   accounts: AccountData[];
   incomplete: { accountId: number; months: string[] }[];
+  /** up to six until the end of the period, the oldest first */
+  months: MonthFlow[];
+  /** null unless the period is one month of the calendar */
+  changes: Changes | null;
 }
 
-export interface CategorySpending extends Pick<Category, 'id' | 'name' | 'standard'> {
-  /** negative if more was given back than spent */
+export interface MonthFlow {
+  /** yyyy-MM */
+  month: string;
+  moneyIn: number;
+  moneyOut: number;
+  complete: boolean;
+  /** how many transactions are in no figure */
+  leftOut: number;
+}
+
+export interface Changes {
+  /** how many months the average is of, 0 if there are none */
+  months: number;
+  /** how many transactions of the month and those before are in no figure */
+  leftOut: number;
+  /** the largest difference first */
+  categories: CategoryChange[];
+}
+
+export interface CategoryChange extends Pick<Category, 'id' | 'name' | 'standard'> {
+  amount: number;
+  /** the average of the months before */
+  usual: number;
+}
+
+export interface CategoryAmount extends Pick<Category, 'id' | 'name' | 'standard' | 'fixed'> {
+  /** negative if more was given back than spent, or than came in */
   amount: number;
 }
 
