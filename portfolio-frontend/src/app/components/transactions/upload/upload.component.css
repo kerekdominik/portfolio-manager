@@ -45,6 +45,10 @@ td {
   overflow-wrap: anywhere;
 }
 
+.clear {
+  margin-top: 8px;
+}
+
 .date,
 .row-status {
   white-space: nowrap;

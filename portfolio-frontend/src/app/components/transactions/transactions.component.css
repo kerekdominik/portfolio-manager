@@ -141,7 +141,8 @@ small {
   font-size: 13px;
 }
 
-.needs-category {
+.needs-category,
+.suggested {
   color: var(--app-ink);
   font-weight: 600;
 }

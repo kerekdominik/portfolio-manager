@@ -180,7 +180,12 @@ public class OwnTransferService {
     /** Whether it is an own transfer also without its other side. */
     static boolean isAlwaysOwn(Bank bank, TransactionKind kind, String shop) {
         return kind == TransactionKind.EXCHANGE
-                || kind == TransactionKind.CARD && bank == Bank.OTP && shop != null && shop.toLowerCase().startsWith("revolut");
+                || kind == TransactionKind.CARD && bank == Bank.OTP && shop != null && isRevolut(shop);
+    }
+
+    /** Paid by card, this tops up an account at Revolut. */
+    static boolean isRevolut(String shop) {
+        return shop.toLowerCase().startsWith("revolut");
     }
 
     private static Side toSide(BankTransaction transaction) {

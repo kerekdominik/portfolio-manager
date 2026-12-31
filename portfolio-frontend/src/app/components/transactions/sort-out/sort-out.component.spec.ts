@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter } from '@angular/router';
+import { setLanguage } from '../../../core/i18n/i18n';
 import { SortOutComponent } from './sort-out.component';
 
 describe('SortOutComponent', () => {
@@ -12,15 +13,18 @@ describe('SortOutComponent', () => {
   const LAST_YEAR = '/api/uncategorised?from=2025-12-20';
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
+  const transport = {id: 24, name: null, standard: 'TRANSPORT', type: 'SPENDING', fixed: false, transactions: 0};
   const everyday = {id: 1, name: 'Everyday', currency: 'HUF'};
   const one = (id: number, amount: number) => ({id, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, fee: 0, pocket: null as string | null, amount, currency: 'HUF', accountName: 'Everyday'});
   const cafe = {
     transactionId: 10, rememberedBy: 'SHOP', shop: 'Bean Cafe', partner: null, kind: 'CARD', lastDay: '2026-12-02', converted: -1000 as number | null,
-    totals: [{currency: 'EUR', amount: -2}, {currency: 'HUF', amount: -200}], transactions: [one(10, -900), one(9, -100)]
+    totals: [{currency: 'EUR', amount: -2}, {currency: 'HUF', amount: -200}], transactions: [one(10, -900), one(9, -100)], suggestedCategoryId: null as number | null
   };
+  const lidl = {...cafe, transactionId: 20, shop: 'LIDL 0123', transactions: [one(20, -700)], suggestedCategoryId: 21};
+  const mol = {...cafe, transactionId: 30, shop: 'MOL 7', transactions: [one(30, -800)], suggestedCategoryId: 24};
   const person = {
     transactionId: 8, rememberedBy: 'PARTNER_SENT', shop: null, partner: null as string | null, kind: 'TRANSFER', lastDay: '2026-12-01', converted: -5000,
-    totals: [{currency: 'HUF', amount: -5000}], transactions: [one(8, -5000)]
+    totals: [{currency: 'HUF', amount: -5000}], transactions: [one(8, -5000)], suggestedCategoryId: null as number | null
   };
   const fees = {...person, transactionId: 7, rememberedBy: 'KIND', kind: 'FEE', converted: null, transactions: [one(7, -5)]};
   const before = {transactionIds: [10], remembered: []};
@@ -36,6 +40,7 @@ describe('SortOutComponent', () => {
   });
 
   afterEach(() => {
+    setLanguage('en');
     jasmine.clock().uninstall();
     http.verify();
   });
@@ -45,7 +50,7 @@ describe('SortOutComponent', () => {
     fixture = TestBed.createComponent(SortOutComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/categories').flush([groceries, investing]);
+    http.expectOne('/api/categories').flush([groceries, investing, transport]);
     http.expectOne('/api/bank-accounts').flush([everyday]);
     list(lines, url, others);
   }
@@ -250,8 +255,69 @@ describe('SortOutComponent', () => {
     expect(text('.together')).toContain('40 ticked');
   });
 
+  const selected = () => Array.from(page.querySelectorAll<HTMLSelectElement>('.line select'), select => select.value);
+
+  it('fills in a suggestion, marks it and saves it only when it is confirmed', () => {
+    open([cafe, lidl]);
+    expect(selected()).toEqual(['', '21']);
+    expect(page.querySelectorAll('.suggested')).toHaveSize(1);
+    expect(text('.suggested')).toBe('Suggested');
+
+    expect(page.querySelector('.confirm')!.getAttribute('aria-label')).toBe('Confirm the suggestion: LIDL 0123');
+    press('.confirm');
+    saved({transactionIds: [20], categoryId: 21, investedIn: null, onlyThese: false});
+    list([cafe]);
+
+    expect(page.querySelector('.suggested')).toBeNull();
+    expect(page.querySelector('.confirm-all')).toBeNull();
+    expect(text('.undo-bar')).toContain('LIDL 0123: Groceries');
+  });
+
+  it('confirms all suggestions that are shown with one request, and can undo it', () => {
+    const others = Array.from({length: 48}, (_, i) => ({...cafe, transactionId: 100 + i, transactions: [one(100 + i, -1)]}));
+    open([lidl, ...others, mol, {...lidl, transactionId: 40}]);
+    expect(text('.confirm-all')).toBe('Confirm all suggestions shown (2)');
+
+    press('.confirm-all');
+    saved({transactionIds: [20, 30], suggested: true}, {transactionIds: [20, 30], remembered: []});
+    list([]);
+    expect(text('.undo-bar')).toContain('2 suggestions confirmed');
+
+    press('.undo');
+    const undone = http.expectOne('/api/uncategorised/undo');
+    expect(undone.request.body).toEqual({transactionIds: [20, 30], remembered: []});
+    undone.flush(null);
+    list([lidl, mol]);
+    expect(selected()).toEqual(['21', '24']);
+  });
+
+  it('takes another category instead of the suggestion, and shows the suggestion again if that fails', () => {
+    open([lidl]);
+    choose('.line select', '23');
+    expect(page.querySelector('.suggested')).toBeNull();
+    choose('.line .invested-in', 'IBKR');
+    http.expectOne('/api/uncategorised').flush({}, {status: 500, statusText: 'Error'});
+    fixture.detectChanges();
+
+    expect(selected()).toEqual(['21']);
+    expect(page.querySelector('.suggested')).not.toBeNull();
+  });
+
+  it('loads the list again if a suggestion is gone by now', () => {
+    open([lidl, mol]);
+    setLanguage('hu');
+    fixture.detectChanges();
+    expect(text('.suggested')).toBe('Javasolt');
+    press('.confirm-all');
+    http.expectOne('/api/uncategorised').flush({error: 'Some of these transactions have no suggestion any more'}, {status: 409, statusText: 'Conflict'});
+    list([cafe]);
+
+    expect(text('.failure')).toBe('Némelyik tranzakcióhoz már nincs javaslat');
+    expect(page.querySelector('.undo')).toBeNull();
+  });
+
   it('fits a phone of 360 px', () => {
-    open([{...cafe, shop: 'A'.repeat(100)}, person, fees], {others: 1});
+    open([{...cafe, shop: 'A'.repeat(100)}, {...lidl, shop: 'LIDL ' + 'A'.repeat(100)}, person, fees], {others: 1});
     page.style.cssText = 'display: block; width: 360px';
     press('.open');
     press('.tick-all');

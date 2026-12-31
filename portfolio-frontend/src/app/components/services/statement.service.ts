@@ -109,6 +109,8 @@ export interface StatementRow {
   categorisable: boolean;
   /** the category remembered for it */
   categoryId: number | null;
+  /** for a well-known shop without a remembered category, null if there is no suggestion */
+  suggestedCategoryId: number | null;
   rememberedBy: RememberedBy | null;
   /** rows with the same number are of the same shop, partner or kind, null if that is not known */
   same: number | null;
@@ -188,6 +190,8 @@ export interface RowCategory {
   all: boolean;
   /** for an investing category only */
   investedIn: InvestmentAccount | null;
+  /** it was suggested and the user left it */
+  suggested?: true;
 }
 
 @Injectable({

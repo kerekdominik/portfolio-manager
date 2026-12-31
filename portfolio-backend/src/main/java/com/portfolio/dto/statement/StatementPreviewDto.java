@@ -57,11 +57,12 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, int withoutName, Lis
      * @param investedIn    remembered with an investing category
      * @param pair          the other side of a transfer between the user's accounts, null if none was found
      * @param decideEachTime the user said that its shop or partner gets no category by itself
+     * @param suggestedCategoryId for a well-known shop without a remembered category, null if there is no suggestion
      */
     public record RowDto(int number, LocalDate day, LocalDateTime startedAt, String text, BigDecimal amount, BigDecimal fee,
                          BigDecimal balanceAfter, RowStatus status,
                          boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same,
-                         InvestmentAccount investedIn, TransferPairDto pair, boolean decideEachTime) {
+                         InvestmentAccount investedIn, TransferPairDto pair, boolean decideEachTime, Long suggestedCategoryId) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

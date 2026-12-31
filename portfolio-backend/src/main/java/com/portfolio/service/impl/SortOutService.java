@@ -56,6 +56,7 @@ public class SortOutService {
     private final BankTransactionRepository transactions;
     private final CategoryService categories;
     private final CategoryRuleService rules;
+    private final CategorySuggestionService suggestions;
     private final ExchangeRateService exchangeRates;
     private final BankMapper mapper;
 
@@ -76,17 +77,18 @@ public class SortOutService {
         if (found.isEmpty()) {
             return new UncategorisedDto(List.of(), 0);
         }
-        Set<CategoryKey> decidedEachTime = rules.decidedEachTime(user);
+        Map<CategoryKey, CategoryChoice> remembered = rules.rules(user);
         Map<CategoryKey, List<BankTransaction>> byKey = new LinkedHashMap<>();
         for (BankTransaction transaction : found) {
             CategoryKey key = CategoryKey.of(transaction);
-            if (key != null && !decidedEachTime.contains(key)) {
+            if (key != null && !CategoryChoice.NONE.equals(remembered.get(key))) {
                 byKey.computeIfAbsent(key, added -> new ArrayList<>()).add(transaction);
             }
         }
         Function<BankTransaction, Optional<BigDecimal>> converted = converter(user, found);
+        Map<CategoryKey, Category> suggested = suggestions.suggest(byKey.keySet(), remembered.keySet());
         // the sort keeps the order of those with as many, so the newest is first
-        List<LineDto> lines = byKey.entrySet().stream().map(line -> toDto(line.getKey(), line.getValue(), converted))
+        List<LineDto> lines = byKey.entrySet().stream().map(line -> toDto(line.getKey(), line.getValue(), converted, suggested.get(line.getKey())))
                 .sorted(Comparator.comparing((LineDto line) -> line.transactions().size()).reversed()).toList();
         return new UncategorisedDto(lines, found.size() - byKey.values().stream().mapToInt(List::size).sum());
     }
@@ -106,7 +108,9 @@ public class SortOutService {
                 .map(rate -> transaction.getAmount().multiply(rate));
     }
 
-    private LineDto toDto(CategoryKey key, List<BankTransaction> same, Function<BankTransaction, Optional<BigDecimal>> converter) {
+    /** @param suggested null if there is no suggestion */
+    private LineDto toDto(CategoryKey key, List<BankTransaction> same, Function<BankTransaction, Optional<BigDecimal>> converter,
+                          Category suggested) {
         BankTransaction newest = same.get(0);
         Map<String, BigDecimal> totals = same.stream().collect(Collectors.groupingBy(SortOutService::currency, TreeMap::new,
                 Collectors.reducing(BigDecimal.ZERO, BankTransaction::getAmount, BigDecimal::add)));
@@ -117,7 +121,7 @@ public class SortOutService {
         return new LineDto(newest.getId(), key.by(), key.by() == RememberedBy.SHOP ? newest.getShop() : null,
                 same.stream().map(BankTransaction::getPartnerName).filter(Objects::nonNull).findFirst().orElse(null), newest.getKind(), day(newest),
                 totals.entrySet().stream().map(one -> new TotalDto(one.getKey(), one.getValue())).toList(), total,
-                same.stream().map(mapper::toLineTransaction).toList());
+                same.stream().map(mapper::toLineTransaction).toList(), suggested == null ? null : suggested.getId());
     }
 
     private static LocalDate day(BankTransaction transaction) {
@@ -136,18 +140,42 @@ public class SortOutService {
     @Transactional
     public SortedOutDto choose(User user, SortOutDto request) {
         users.lock(user.getId());
+        refuseMixed(request);
+        boolean suggested = Boolean.TRUE.equals(request.suggested());
+        boolean decideEachTime = Boolean.TRUE.equals(request.decideEachTime());
+        CategoryChoice choice = suggested || decideEachTime ? CategoryChoice.NONE
+                : categories.choice(user, request.categoryId(), request.investedIn());
+        // also those of joint accounts, because the choice counts for the shop or partner everywhere
+        List<BankTransaction> open = withoutCategory(accounts.findByUserOrderById(user), FIRST_DAY, LAST_DAY);
+        List<BankTransaction> chosen = chosen(open, request.transactionIds());
+        if (Boolean.TRUE.equals(request.onlyThese())) {
+            return new SortedOutDto(give(chosen, transaction -> choice), List.of());
+        }
+        Map<CategoryKey, BankTransaction> lines = lines(chosen);
+        Map<CategoryKey, CategoryChoice> before = rules.rules(user);
+        Map<CategoryKey, CategoryChoice> choices = suggested ? suggested(lines.keySet(), before.keySet())
+                : lines.keySet().stream().collect(Collectors.toMap(Function.identity(), key -> choice));
+        List<RememberedBeforeDto> remembered = lines.entrySet().stream()
+                .map(line -> toDto(line.getValue(), before.get(line.getKey()))).toList();
+        lines.keySet().forEach(key -> rules.save(user, key, choices.get(key)));
+        List<BankTransaction> same = decideEachTime ? List.of()
+                : open.stream().filter(transaction -> lines.containsKey(CategoryKey.of(transaction))).toList();
+        return new SortedOutDto(give(same, transaction -> choices.get(CategoryKey.of(transaction))), remembered);
+    }
+
+    private static void refuseMixed(SortOutDto request) {
         boolean onlyThese = Boolean.TRUE.equals(request.onlyThese());
         boolean decideEachTime = Boolean.TRUE.equals(request.decideEachTime());
         if (onlyThese && decideEachTime) {
             throw new InvalidStatementException("Choose a category for a single transaction");
         }
-        CategoryChoice choice = decideEachTime ? CategoryChoice.NONE : categories.choice(user, request.categoryId(), request.investedIn());
-        // also those of joint accounts, because the choice counts for the shop or partner everywhere
-        List<BankTransaction> open = withoutCategory(accounts.findByUserOrderById(user), FIRST_DAY, LAST_DAY);
-        List<BankTransaction> chosen = chosen(open, request.transactionIds());
-        if (onlyThese) {
-            return new SortedOutDto(give(chosen, choice), List.of());
+        if (Boolean.TRUE.equals(request.suggested()) && (onlyThese || decideEachTime || request.categoryId() != null)) {
+            throw new InvalidStatementException("Either confirm the suggestions or choose a category");
         }
+    }
+
+    /** @return one of the transactions of each line */
+    private static Map<CategoryKey, BankTransaction> lines(List<BankTransaction> chosen) {
         Map<CategoryKey, BankTransaction> lines = new LinkedHashMap<>();
         for (BankTransaction transaction : chosen) {
             CategoryKey key = CategoryKey.of(transaction);
@@ -156,13 +184,15 @@ public class SortOutService {
             }
             lines.putIfAbsent(key, transaction);
         }
-        Map<CategoryKey, CategoryChoice> before = rules.rules(user);
-        List<RememberedBeforeDto> remembered = lines.entrySet().stream()
-                .map(line -> toDto(line.getValue(), before.get(line.getKey()))).toList();
-        lines.keySet().forEach(key -> rules.save(user, key, choice));
-        List<BankTransaction> same = decideEachTime ? List.of()
-                : open.stream().filter(transaction -> lines.containsKey(CategoryKey.of(transaction))).toList();
-        return new SortedOutDto(give(same, choice), remembered);
+        return lines;
+    }
+
+    private Map<CategoryKey, CategoryChoice> suggested(Set<CategoryKey> lines, Set<CategoryKey> remembered) {
+        Map<CategoryKey, Category> suggested = suggestions.suggest(lines, remembered);
+        if (suggested.size() < lines.size()) {
+            throw new ConflictException("Some of these transactions have no suggestion any more");
+        }
+        return suggested.entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey, line -> new CategoryChoice(line.getValue(), null)));
     }
 
     private static List<BankTransaction> chosen(List<BankTransaction> open, List<Long> ids) {
@@ -175,8 +205,8 @@ public class SortOutService {
     }
 
     /** @return their ids */
-    private static List<Long> give(List<BankTransaction> chosen, CategoryChoice choice) {
-        chosen.forEach(transaction -> CategoryRuleService.give(transaction, choice));
+    private static List<Long> give(List<BankTransaction> chosen, Function<BankTransaction, CategoryChoice> choice) {
+        chosen.forEach(transaction -> CategoryRuleService.give(transaction, choice.apply(transaction)));
         return chosen.stream().map(BankTransaction::getId).toList();
     }
 

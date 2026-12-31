@@ -63,6 +63,8 @@ class SortOutServiceTest {
     private CategoryRuleService rules;
     @Mock
     private ExchangeRateService exchangeRates;
+    @Mock
+    private CategorySuggestionService suggestions;
     @Spy
     private BankMapper mapper = Mappers.getMapper(BankMapper.class);
 
@@ -100,7 +102,7 @@ class SortOutServiceTest {
     @Test
     void testCountsWhatIsInNoLineAndLeavesOutATotalWithoutARate() {
         givenWithoutCategory(card(9, "Bean Cafe"), card(8, null), card(7, "Everything Shop"));
-        when(rules.decidedEachTime(user)).thenReturn(Set.of(new CategoryKey(RememberedBy.SHOP, "Everything Shop")));
+        when(rules.rules(user)).thenReturn(Map.of(new CategoryKey(RememberedBy.SHOP, "Everything Shop"), CategoryChoice.NONE));
         when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> Optional.empty());
 
         UncategorisedDto found = service.uncategorised(user, null, null, null);
@@ -119,7 +121,7 @@ class SortOutServiceTest {
         givenWithoutCategory(newest, older, other);
         when(rules.rules(user)).thenReturn(Map.of());
 
-        SortedOutDto before = service.choose(user, new SortOutDto(List.of(9L), 3L, null, null, null));
+        SortedOutDto before = service.choose(user, new SortOutDto(List.of(9L), 3L, null, null, null, null));
 
         verify(rules).save(user, CAFE, new CategoryChoice(eatingOut, null));
         assertSame(eatingOut, older.getCategory());
@@ -131,7 +133,7 @@ class SortOutServiceTest {
     @Test
     void testRefusesALineForATransactionThatNamesNoShop() {
         givenWithoutCategory(card(8, null));
-        SortOutDto choice = new SortOutDto(List.of(8L), 3L, null, null, null);
+        SortOutDto choice = new SortOutDto(List.of(8L), 3L, null, null, null, null);
 
         assertThrows(InvalidStatementException.class, () -> service.choose(user, choice));
         verify(rules, never()).save(any(), any(), any());
