@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.CryptoListItemResponseDto;
 import com.portfolio.dto.CryptoRequestDto;
 import com.portfolio.dto.CryptoResponseDto;
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
@@ -12,17 +13,23 @@ import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.asset.external.CryptoListItem;
 import com.portfolio.exception.ExternalApiException;
 import com.portfolio.exception.UnknownAssetException;
+import com.portfolio.mapper.CryptoMapper;
 import com.portfolio.repository.CryptoListRepository;
 import com.portfolio.repository.CryptoRepository;
 import com.portfolio.repository.GroupRepository;
+import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.ManualSaleRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
+import com.portfolio.repository.UserRepository;
 import com.portfolio.service.ExternalCryptoService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.*;
+import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
@@ -55,10 +62,13 @@ class CryptoServiceTest {
     private ExternalCryptoService externalCryptos;
     @Mock
     private PortfolioPriceService portfolioPrices;
-    @Spy
-    private Clock clock = Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
+    @Mock
+    private UserRepository users;
+    @Mock
+    private ManualSaleRepository sales;
+    @Mock
+    private HoldingSnapshotRepository savedDays;
 
-    @InjectMocks
     private CryptoService service;
 
     private User user;
@@ -66,6 +76,10 @@ class CryptoServiceTest {
 
     @BeforeEach
     void setUp() {
+        HoldingService holdings = new HoldingService(users, portfolioAssets, groups, sales, savedDays,
+                Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC));
+        service = new CryptoService(cryptoRepository, cryptoList, new PortfolioService(portfolios), holdings, externalCryptos,
+                portfolioPrices, Mappers.getMapper(CryptoMapper.class));
         user = User.builder().id(1L).email("test@example.com").build();
         portfolio = new Portfolio();
         portfolio.setId(10L);
@@ -212,7 +226,7 @@ class CryptoServiceTest {
     void knownCryptos_mapsListItems() {
         when(cryptoList.findAll()).thenReturn(List.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
 
-        assertEquals(List.of(Map.of("id", "bitcoin", "name", "Bitcoin", "symbol", "btc")), service.knownCryptos());
+        assertEquals(List.of(new CryptoListItemResponseDto("bitcoin", "btc", "Bitcoin")), service.knownCryptos());
     }
 
     @Test

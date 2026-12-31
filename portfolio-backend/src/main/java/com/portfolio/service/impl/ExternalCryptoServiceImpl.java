@@ -1,8 +1,8 @@
 package com.portfolio.service.impl;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.portfolio.dto.CryptoListItemResponseDto;
 import com.portfolio.entity.asset.external.CryptoListItem;
+import com.portfolio.dto.external.api.crypto.CoinGeckoListItem;
 import com.portfolio.dto.external.api.crypto.CurrentCryptoResponse;
 import com.portfolio.dto.external.api.crypto.HistoricalCryptoResponse;
 import com.portfolio.repository.CryptoListRepository;
@@ -50,9 +50,9 @@ public class ExternalCryptoServiceImpl implements ExternalCryptoService {
             throw new IOException("CoinGecko coin list request failed with HTTP status " + response.statusCode());
         }
 
-        List<CryptoListItemResponseDto> cryptoList = objectMapper.readValue(
+        List<CoinGeckoListItem> cryptoList = objectMapper.readValue(
                 response.body(),
-                objectMapper.getTypeFactory().constructCollectionType(List.class, CryptoListItemResponseDto.class)
+                objectMapper.getTypeFactory().constructCollectionType(List.class, CoinGeckoListItem.class)
         );
 
         // saveAll updates the known coins and adds the new ones, so the stored list is never emptied

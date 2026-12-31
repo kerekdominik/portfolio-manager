@@ -24,7 +24,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Changes and removes holdings entered by hand. A holding has what is left of it: what was held on an earlier day is
+ * Adds, changes and removes holdings entered by hand. A holding has what is left of it: what was held on an earlier day is
  * that plus what was sold later. So a corrected quantity never contradicts the sales recorded before.
  */
 @Service
@@ -37,6 +37,15 @@ public class HoldingService {
     private final ManualSaleRepository sales;
     private final HoldingSnapshotRepository savedDays;
     private final Clock clock;
+
+    /** Without a purchase date it was bought today. A group the user does not have is left out. */
+    public void add(User user, PortfolioAsset holding, Long groupId) {
+        if (holding.getPurchaseDate() == null) {
+            holding.setPurchaseDate(LocalDate.now(clock));
+        }
+        setGroup(holding, groupId, user);
+        holdings.save(holding);
+    }
 
     @Transactional
     public void update(User user, long id, HoldingUpdateDto update) {

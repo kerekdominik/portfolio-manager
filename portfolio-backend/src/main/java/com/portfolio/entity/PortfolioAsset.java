@@ -38,4 +38,16 @@ public class PortfolioAsset {
     private LocalDate purchaseDate;
     private double priceWhenBought;
     private double currentPrice;
+
+    public double getOriginalValue() {
+        return priceWhenBought * quantity;
+    }
+
+    public double getCurrentValue() {
+        return currentPrice * quantity;
+    }
+
+    public double getPnl() {
+        return (currentPrice - priceWhenBought) * quantity;
+    }
 }

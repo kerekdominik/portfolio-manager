@@ -2,8 +2,6 @@ package com.portfolio.service.impl;
 
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
-import com.portfolio.exception.NotFoundException;
-import com.portfolio.repository.PortfolioRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -14,7 +12,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class DashboardService {
 
-    private final PortfolioRepository portfolios;
+    private final PortfolioService portfolios;
     private final PortfolioPriceService portfolioPrices;
     private final PnlCalculationService pnlCalculation;
     private final PortfolioCompositionService portfolioComposition;
@@ -25,7 +23,7 @@ public class DashboardService {
     }
 
     public Map<String, Double> composition(User user) {
-        return portfolioComposition.calculateComposition(portfolioOf(user));
+        return portfolioComposition.calculateComposition(portfolios.portfolioOf(user));
     }
 
     public Map<String, Double> pnlByGroup(User user) {
@@ -41,12 +39,8 @@ public class DashboardService {
     }
 
     private Portfolio portfolioWithFreshPrices(User user) {
-        Portfolio portfolio = portfolioOf(user);
+        Portfolio portfolio = portfolios.portfolioOf(user);
         portfolioPrices.refreshPrices(portfolio);
         return portfolio;
-    }
-
-    private Portfolio portfolioOf(User user) {
-        return portfolios.findByUser(user).orElseThrow(() -> new NotFoundException("Portfolio not found for user"));
     }
 }

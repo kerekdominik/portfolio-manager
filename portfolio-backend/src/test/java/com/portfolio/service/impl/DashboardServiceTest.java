@@ -3,7 +3,6 @@ package com.portfolio.service.impl;
 import com.portfolio.entity.Portfolio;
 import com.portfolio.entity.User;
 import com.portfolio.exception.NotFoundException;
-import com.portfolio.repository.PortfolioRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -12,7 +11,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,7 +24,7 @@ class DashboardServiceTest {
     private static final Map<String, Double> FIGURES = Map.of("Bitcoin", 100.0);
 
     @Mock
-    private PortfolioRepository portfolios;
+    private PortfolioService portfolios;
     @Mock
     private PortfolioPriceService portfolioPrices;
     @Mock
@@ -43,7 +41,7 @@ class DashboardServiceTest {
     private final Portfolio portfolio = new Portfolio();
 
     private void givenPortfolio() {
-        when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
+        when(portfolios.portfolioOf(user)).thenReturn(portfolio);
     }
 
     @Test
@@ -105,7 +103,7 @@ class DashboardServiceTest {
 
     @Test
     void testUserWithoutPortfolioIsNotFound() {
-        when(portfolios.findByUser(user)).thenReturn(Optional.empty());
+        when(portfolios.portfolioOf(user)).thenThrow(new NotFoundException("Portfolio not found for user"));
 
         NotFoundException exception = assertThrows(NotFoundException.class, () -> service.values(user));
         assertEquals("Portfolio not found for user", exception.getMessage());
