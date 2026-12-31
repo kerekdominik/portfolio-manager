@@ -14,7 +14,7 @@ describe('UploadComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', text, amount: -900, fee: 0, status, categorisable: false,
+  const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, text, amount: -900, fee: 0, status, categorisable: false,
     categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null});
   const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
     ({...row(text), number, categorisable: true, rememberedBy: 'SHOP', same, categoryId});

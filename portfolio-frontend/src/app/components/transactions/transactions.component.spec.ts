@@ -15,9 +15,9 @@ describe('TransactionsComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const coffee = {id: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
+  const coffee = {id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, kind: 'CARD', shop: 'Bean Cafe', amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
-  const rent = {id: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
+  const rent = {id: 11, day: '2026-12-01', startedAt: '2026-11-30T21:05:00', balanceAfter: 40, kind: 'TRANSFER', shop: null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
 
   const withdrawal = {...coffee, id: 12, kind: 'TRANSFER', shop: null, amount: 500, move: 'FROM_POCKET'};
@@ -56,6 +56,8 @@ describe('TransactionsComponent', () => {
     expect(rows()[1]).toContain('-€500.00');
     expect(rows()[1]).toContain('Fee €2.50');
     expect(rows()[1]).toContain('Dec 1, 2026 · Ours');
+    expect(rows()[0]).toContain('Card payment · At 8:14 AM');
+    expect(rows()[1]).toContain('Made Nov 30, 2026, 9:05 PM · Fee €2.50 · Balance after €40.00');
   });
 
   it('opens with the part of the list that a link asks for', () => {

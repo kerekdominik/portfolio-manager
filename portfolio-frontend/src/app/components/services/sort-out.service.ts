@@ -21,7 +21,7 @@ export interface Line {
   transactions: LineTransaction[];
 }
 
-export type LineTransaction = Pick<Transaction, 'id' | 'day' | 'amount' | 'currency' | 'accountName'>;
+export type LineTransaction = Pick<Transaction, 'id' | 'day' | 'startedAt' | 'amount' | 'fee' | 'currency' | 'accountName' | 'balanceAfter' | 'pocket'>;
 
 export interface Uncategorised {
   /** the one with the most transactions first */

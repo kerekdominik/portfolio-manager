@@ -48,6 +48,7 @@
             <span class="who">
               <b>{{ label(transaction) }}</b>
               <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+              <small class="details">{{ details(transaction, transaction.currency) }}</small>
               @if (transaction.pair) {
                 <small class="pair">{{ pairLabel(transaction.pair, transaction.amount) }}</small>
               } @else if (!transaction.move) {
@@ -68,9 +69,6 @@
             </span>
             <span class="numbers">
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
-              @if (transaction.fee) {
-                <small>{{ 'transactions.fee' | t:{amount: (transaction.fee | amount:transaction.currency)} }}</small>
-              }
             </span>
             @if (transaction.pair) {
               <button type="button" class="undo-pair" [disabled]="correcting" (click)="undoPair(transaction)"

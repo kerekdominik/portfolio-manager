@@ -366,6 +366,22 @@ class SortOutApiTest extends StatementApiSupport {
     }
 
     @Test
+    void everythingSavedIsShownToRecogniseATransaction() throws Exception {
+        String payment = "Card Payment,Current,2026-12-01 08:14:05,2026-12-03 01:00:00,Bean Cafe,-900.00,5.00,HUF,COMPLETED,95.00\n";
+        for (JsonNode one : List.of(previewed(payment), savedLine(payment), get("/api/transactions", token).path("transactions").get(0))) {
+            assertEquals("2026-12-03", one.path("day").asText());
+            assertEquals("2026-12-01T08:14:05", one.path("startedAt").asText());
+            assertEquals(5, one.path("fee").asInt());
+            assertEquals(95, one.path("balanceAfter").asInt());
+        }
+    }
+
+    private JsonNode savedLine(String row) throws Exception {
+        saved(row);
+        return lines().get(0).path("transactions").get(0);
+    }
+
+    @Test
     void theCashFlowSaysHowMuchHasNoCategory() throws Exception {
         saved(card("2026-12-01", "Bean Cafe", "-900.00"), transfer("2026-12-02", "Transfer from Invented Person", "300.00"));
         saveConfirmed(HEADER + "Transfer,Current,2026-12-03 09:00:00,2026-12-03 09:00:05,To Invented Person,-5000.00,25.00,HUF,COMPLETED,4075.00\n",

@@ -67,6 +67,11 @@
                 <b>{{ sameName(line) }}</b>
                 <small>{{ (line.transactions.length === 1 ? 'accounts.addedOne' : 'accounts.addedMany') | t:{count: line.transactions.length} }} · {{ line.lastDay | day }}</small>
                 <small class="totals">{{ totals(line) }}</small>
+                @if (!line.shop) {
+                  @for (transaction of line.transactions.slice(0, latest); track transaction.id) {
+                    <small class="latest">{{ transaction.day | day }} · {{ transaction.amount | amount:transaction.currency }} · {{ transaction.accountName }}</small>
+                  }
+                }
               </span>
               <span class="choice">
                 <app-category-select [categories]="categories" [value]="chosenFor(line)" [disabled]="busy" [investedIn]="null"
@@ -87,6 +92,10 @@
                       <span class="who">
                         <b>{{ transaction.amount | amount:transaction.currency }}</b>
                         <small>{{ transaction.day | day }} · {{ transaction.accountName }}</small>
+                        <small class="details">{{ details(transaction, transaction.currency) }}</small>
+                        @if (transaction.pocket) {
+                          <small>{{ 'transactions.inPocket' | t:{name: transaction.pocket} }}</small>
+                        }
                       </span>
                       <app-category-select class="choice" [categories]="categories" [value]="chosenFor(transaction)" [disabled]="busy" [investedIn]="null"
                                            [label]="'sortOut.onlyThis' | t:{day: (transaction.day | day)}" (chosen)="choose(transaction, $event)" (invested)="invest(transaction, $event)"></app-category-select>

@@ -6,6 +6,7 @@ import com.portfolio.entity.enums.RememberedBy;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -47,6 +48,8 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
 
     /**
      * @param number        its place in the file, to choose a category for it
+     * @param startedAt     when it was made, in the time of the bank
+     * @param balanceAfter  null for OTP, whose statements have no balances
      * @param categorisable it is new, not a move to or from a pocket and not paired
      * @param categoryId    the category remembered for it. Without one, the user has to choose
      * @param same          rows with the same number are of the same shop, partner or kind. Null if it is not known
@@ -54,7 +57,8 @@ public record StatementPreviewDto(boolean rowsMayBeMissing, List<SectionDto> sec
      * @param pair          the other side of a transfer between the user's accounts, null if none was found
      * @param decideEachTime the user said that its shop or partner gets no category by itself
      */
-    public record RowDto(int number, LocalDate day, String text, BigDecimal amount, BigDecimal fee, RowStatus status,
+    public record RowDto(int number, LocalDate day, LocalDateTime startedAt, String text, BigDecimal amount, BigDecimal fee,
+                         BigDecimal balanceAfter, RowStatus status,
                          boolean categorisable, Long categoryId, RememberedBy rememberedBy, Integer same,
                          InvestmentAccount investedIn, TransferPairDto pair, boolean decideEachTime) {
     }

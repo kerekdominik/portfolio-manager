@@ -13,7 +13,7 @@ describe('SortOutComponent', () => {
   const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
   const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
   const everyday = {id: 1, name: 'Everyday', currency: 'HUF'};
-  const one = (id: number, amount: number) => ({id, day: '2026-12-02', amount, currency: 'HUF', accountName: 'Everyday'});
+  const one = (id: number, amount: number) => ({id, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, fee: 0, pocket: null as string | null, amount, currency: 'HUF', accountName: 'Everyday'});
   const cafe = {
     transactionId: 10, rememberedBy: 'SHOP', shop: 'Bean Cafe', kind: 'CARD', lastDay: '2026-12-02', converted: -1000 as number | null,
     totals: [{currency: 'EUR', amount: -2}, {currency: 'HUF', amount: -200}], transactions: [one(10, -900), one(9, -100)]
@@ -111,6 +111,13 @@ describe('SortOutComponent', () => {
     expect(names()[0]).toBe('Bank fee');
   });
 
+  it('shows the latest transactions of a partner without opening the line', () => {
+    open([cafe, {...person, transactions: [one(8, -5000), one(6, -1), one(5, -2), one(4, -3)]}]);
+
+    expect(page.querySelectorAll('.latest')).toHaveSize(3);
+    expect(text('.latest')).toBe('Dec 2, 2026 · -Ft 5,000.00 · Everyday');
+  });
+
   it('saves a choice at once and can undo it', () => {
     open([cafe, person]);
     choose('.line select', '21');
@@ -178,6 +185,7 @@ describe('SortOutComponent', () => {
     open([cafe]);
     press('.open');
     expect(page.querySelectorAll('.single li')).toHaveSize(2);
+    expect(text('.single .details')).toBe('At 8:14 AM');
 
     choose('.single select', '21');
     saved({transactionIds: [10], categoryId: 21, investedIn: null, onlyThese: true});

@@ -33,6 +33,10 @@ export interface Pocket {
 export interface Transaction {
   id: number;
   day: string;
+  /** when it was made, in the time of the bank */
+  startedAt: string;
+  /** null for OTP, whose statements have no balances */
+  balanceAfter: number | null;
   kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
@@ -93,6 +97,8 @@ export interface StatementRow {
   /** its place in the file */
   number: number;
   day: string;
+  startedAt: string;
+  balanceAfter: number | null;
   text: string;
   amount: number;
   fee: number;

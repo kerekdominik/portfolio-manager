@@ -47,7 +47,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
 
     /** Those without a category that need one, completed from the first time on and before the second one. Newest first. */
-    @EntityGraph(attributePaths = {"account", "category"})
+    @EntityGraph(attributePaths = {"account", "category", "pocket"})
     @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before and "
             + "t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
     List<BankTransaction> findWithoutCategory(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);

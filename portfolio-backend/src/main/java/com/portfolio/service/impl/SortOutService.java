@@ -5,7 +5,6 @@ import com.portfolio.dto.category.SortedOutDto;
 import com.portfolio.dto.category.SortedOutDto.RememberedBeforeDto;
 import com.portfolio.dto.category.UncategorisedDto;
 import com.portfolio.dto.category.UncategorisedDto.LineDto;
-import com.portfolio.dto.category.UncategorisedDto.LineTransactionDto;
 import com.portfolio.dto.category.UncategorisedDto.TotalDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -15,6 +14,7 @@ import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.exception.ConflictException;
 import com.portfolio.exception.InvalidStatementException;
 import com.portfolio.exception.NotFoundException;
+import com.portfolio.mapper.BankMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.UserRepository;
@@ -56,6 +56,7 @@ public class SortOutService {
     private final CategoryService categories;
     private final CategoryRuleService rules;
     private final ExchangeRateService exchangeRates;
+    private final BankMapper mapper;
 
     /**
      * @param from      null for all days before
@@ -104,7 +105,7 @@ public class SortOutService {
                 .map(rate -> transaction.getAmount().multiply(rate));
     }
 
-    private static LineDto toDto(CategoryKey key, List<BankTransaction> same, Function<BankTransaction, Optional<BigDecimal>> converter) {
+    private LineDto toDto(CategoryKey key, List<BankTransaction> same, Function<BankTransaction, Optional<BigDecimal>> converter) {
         BankTransaction newest = same.get(0);
         Map<String, BigDecimal> totals = same.stream().collect(Collectors.groupingBy(SortOutService::currency, TreeMap::new,
                 Collectors.reducing(BigDecimal.ZERO, BankTransaction::getAmount, BigDecimal::add)));
@@ -114,8 +115,7 @@ public class SortOutService {
                 : null;
         return new LineDto(newest.getId(), key.by(), key.by() == RememberedBy.SHOP ? newest.getShop() : null, newest.getKind(), day(newest),
                 totals.entrySet().stream().map(one -> new TotalDto(one.getKey(), one.getValue())).toList(), total,
-                same.stream().map(one -> new LineTransactionDto(one.getId(), day(one), one.getAmount(), currency(one),
-                        one.getAccount().getName())).toList());
+                same.stream().map(mapper::toLineTransaction).toList());
     }
 
     private static LocalDate day(BankTransaction transaction) {

@@ -5,6 +5,7 @@ import com.portfolio.entity.enums.TransactionKind;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -31,7 +32,8 @@ public record UncategorisedDto(List<LineDto> lines, int others) {
     public record TotalDto(String currency, BigDecimal amount) {
     }
 
-    public record LineTransactionDto(Long id, LocalDate day, BigDecimal amount, String currency, String accountName) {
+    public record LineTransactionDto(Long id, LocalDate day, LocalDateTime startedAt, BigDecimal amount, BigDecimal fee, String currency,
+                                     String accountName, BigDecimal balanceAfter, String pocket) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

@@ -11,6 +11,7 @@ import { toIsoDate } from '../../services/dates';
 import { reason } from '../../services/reason';
 import { Before, Choice, Line, LineTransaction, Scope, SortOutService, Uncategorised } from '../../services/sort-out.service';
 import { BankAccount, StatementService } from '../../services/statement.service';
+import { details } from '../details';
 import { choiceName, sameName } from '../categories/category-labels';
 import { CategorySelectComponent } from '../categories/category-select.component';
 
@@ -30,6 +31,9 @@ type Target = Line | LineTransaction | 'ticked';
 })
 export class SortOutComponent implements OnInit {
   readonly sameName = sameName;
+  readonly details = details;
+  /** how many transactions tell partners apart before the line is opened */
+  readonly latest = 3;
   state: 'loading' | 'error' | 'ready' = 'loading';
   scope: Scope = EVERYTHING;
   /** opened with the period of the cash flow */

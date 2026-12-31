@@ -12,6 +12,7 @@ import { reason } from '../services/reason';
 import { categoryName } from '../../shared/category-name/category-name';
 import { choiceName, KIND_NAMES, pairLabel, SAME_LABELS } from './categories/category-labels';
 import { CategorySelectComponent } from './categories/category-select.component';
+import { details } from './details';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
@@ -49,6 +50,7 @@ export class TransactionsComponent implements OnInit {
   all = false;
   investedIn: InvestmentAccount | null = null;
   readonly sameLabels = SAME_LABELS;
+  readonly details = details;
   readonly pairLabel = pairLabel;
   /** the id of the transaction whose pair is being undone, or could not be */
   undoing: number | null = null;

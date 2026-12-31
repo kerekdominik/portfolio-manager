@@ -559,7 +559,7 @@ public class StatementService {
         boolean categorisable = status == RowStatus.NEW && !marked.move() && pair == null;
         CategoryKey key = categorisable ? marked.categoryKey() : null;
         CategoryChoice choice = categorisable ? known.choice(marked) : CategoryChoice.NONE;
-        return new RowDto(marked.number(), day, row.shown(), row.amount(), row.fee(), status, categorisable,
+        return new RowDto(marked.number(), day, row.startedAt(), row.shown(), row.amount(), row.fee(), row.balance(), status, categorisable,
                 choice.category() == null ? null : choice.category().getId(), key == null ? null : key.by(), known.number(key),
                 choice.investedIn(), pair, known.isDecidedEachTime(key));
     }
