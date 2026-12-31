@@ -53,6 +53,9 @@ public class BankTransaction {
     /** Transfers only: a keyed hash, so that transfers of the same partner can be recognised without the name. */
     @Column(length = 64)
     private String partnerHash;
+    /** The short name of that partner, or the full one of a company. Null if the statement had none, or was uploaded before it was saved. */
+    @Column(length = 100)
+    private String partnerName;
 
     /** It changes the balance of the pockets, which is kept apart from the rest of the account. */
     @Column(nullable = false)

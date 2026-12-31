@@ -31,8 +31,8 @@
 
       @if (lines.length) {
         <p class="hint">{{ 'sortOut.hint' | t }}</p>
-        @if (hasPartners) {
-          <p class="hint partners">{{ 'sortOut.partnerHint' | t }}</p>
+        @if (lacksNames) {
+          <p class="hint partners">{{ 'sortOut.partnerHint' | t }} <a routerLink="/transactions/upload">{{ 'transactions.upload' | t }}</a></p>
         }
         <label class="field">{{ 'sortOut.sort' | t }}
           <select #order class="order" (change)="sort(order.value === 'amount')">

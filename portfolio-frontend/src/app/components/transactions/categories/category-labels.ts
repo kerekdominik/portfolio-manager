@@ -18,13 +18,13 @@ export const KIND_NAMES: Record<Transaction['kind'], Key> = {
   FEE: 'transactions.bankFee', INTEREST: 'transactions.interest'
 };
 
-/** The shop, partner or kind that transactions have in common. The name of a partner is not saved. */
-export function sameName({rememberedBy, shop, kind}: { rememberedBy: RememberedBy; shop: string | null; kind: Transaction['kind'] | null }): string {
+/** The shop, partner or kind that transactions have in common. */
+export function sameName({rememberedBy, shop, partner, kind}: { rememberedBy: RememberedBy; shop: string | null; partner: string | null; kind: Transaction['kind'] | null }): string {
   switch (rememberedBy) {
     case 'PARTNER_SENT':
-      return t('sortOut.sentTo');
+      return partner ? t('sortOut.sentToName', {name: partner}) : t('sortOut.sentTo');
     case 'PARTNER_RECEIVED':
-      return t('sortOut.receivedFrom');
+      return partner ? t('sortOut.receivedFromName', {name: partner}) : t('sortOut.receivedFrom');
     default:
       return shop ?? (kind ? t(KIND_NAMES[kind]) : '');
   }

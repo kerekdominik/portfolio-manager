@@ -42,7 +42,7 @@ class ConfirmedBalanceServiceTest {
 
     private static StatementRow unsaved(LocalDate day, String amount, String fee) {
         return new StatementRow(TransactionKind.CARD, StatementRow.CURRENT, day.atStartOfDay(), day.atStartOfDay(), "Shop",
-                new BigDecimal(amount), new BigDecimal(fee), "HUF", true, null, "1", "Shop");
+                new BigDecimal(amount), new BigDecimal(fee), "HUF", true, null, "1", "Shop", null);
     }
 
     @Test

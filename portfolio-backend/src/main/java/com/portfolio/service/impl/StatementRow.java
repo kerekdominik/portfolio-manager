@@ -12,11 +12,12 @@ import java.time.LocalDateTime;
  * @param description can hold the name of a person, so it must not be saved unless this is a card payment
  * @param balance     null if the file has none for the row
  * @param bankId      the bank's own id of the row, null if it gives none
+ * @param partnerName the short name of the partner of a transfer, which may be saved. Null if there is none
  * @param shown       what the user sees in the preview to recognise the row, never saved
  */
 record StatementRow(TransactionKind kind, String product, LocalDateTime startedAt, LocalDateTime completedAt,
                     String description, BigDecimal amount, BigDecimal fee, String currency, boolean completed,
-                    BigDecimal balance, String bankId, String shown) {
+                    BigDecimal balance, String bankId, String shown, String partnerName) {
 
     static final String CURRENT = "Current";
 

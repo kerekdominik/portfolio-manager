@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { map, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 import { InvestmentAccount } from './category.service';
 import { environment } from '../../../environments/environment';
 
@@ -40,6 +40,8 @@ export interface Transaction {
   kind: 'CARD' | 'TRANSFER' | 'EXCHANGE' | 'CASH' | 'FEE' | 'INTEREST';
   /** null for anything but a card payment */
   shop: string | null;
+  /** the short name of the other side of a transfer, or the full one of a company. Null if it is not known */
+  partner: string | null;
   amount: number;
   fee: number;
   currency: string;
@@ -132,9 +134,18 @@ export interface StatementSection {
   parts: StatementPart[];
 }
 
+export interface SavedStatement {
+  /** how many transactions were added */
+  saved: number;
+  /** how many saved earlier got the name of their partner */
+  named: number;
+}
+
 export interface StatementPreview {
   /** the file was filtered by more than its dates */
   rowsMayBeMissing: boolean;
+  /** how many transactions saved earlier would get the name of their partner */
+  withoutName: number;
   sections: StatementSection[];
 }
 
@@ -215,13 +226,11 @@ export class StatementService {
    * @param confirmed save it although its balances do not add up
    * @returns how many transactions were added
    */
-  save(file: File, choices: AccountChoice[], categories: RowCategory[], undonePairs: UndonePair[], confirmed: boolean): Observable<number> {
+  save(file: File, choices: AccountChoice[], categories: RowCategory[], undonePairs: UndonePair[], confirmed: boolean): Observable<SavedStatement> {
     const data = form(file, choices, undonePairs);
     data.append('categories', json(categories));
     const params = confirmed ? {confirmed} : undefined;
-    return this.http.post<{ saved: number }>(`${this.url}/statements`, data, {params}).pipe(
-      map(result => result.saved)
-    );
+    return this.http.post<SavedStatement>(`${this.url}/statements`, data, {params});
   }
 
   /** The imports of all accounts, newest first. */

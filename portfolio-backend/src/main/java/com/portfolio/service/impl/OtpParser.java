@@ -117,7 +117,8 @@ final class OtpParser {
                     .collect(Collectors.joining(" · "));
             return new StatementRow(kind, StatementRow.CURRENT, LocalDateTime.parse(row.cell(MADE_AT).strip(), TIME),
                     LocalDate.parse(row.cell(BOOKED_ON).strip()).atStartOfDay(), description, amount(row.cell(AMOUNT_COLUMN).strip()),
-                    BigDecimal.ZERO, "HUF", true, null, id, shown);
+                    BigDecimal.ZERO, "HUF", true, null, id, shown,
+                    kind == TransactionKind.TRANSFER ? PartnerName.of(name) : null);
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // the cause quotes the file, so it is left out on purpose
             throw new InvalidStatementException("Row " + row.number() + " of the statement cannot be read");

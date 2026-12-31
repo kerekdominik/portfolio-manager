@@ -12,6 +12,8 @@ export interface Line {
   rememberedBy: RememberedBy;
   /** null for anything but a shop */
   shop: string | null;
+  /** null for anything but a partner, and if the name is not known */
+  partner: string | null;
   kind: Transaction['kind'];
   lastDay: string;
   totals: { currency: string; amount: number }[];
@@ -47,6 +49,7 @@ export interface Remembered {
   id: number;
   rememberedBy: RememberedBy;
   shop: string | null;
+  partner: string | null;
   /** null for anything but a kind */
   kind: Transaction['kind'] | null;
   /** null if the user decides each time */

@@ -66,10 +66,13 @@ final class RevolutParser {
             boolean completed = "COMPLETED".equalsIgnoreCase(fields.get(8).strip());
             String completedAt = fields.get(3).strip();
             String balance = fields.get(9).strip();
-            return new StatementRow(kind(fields.get(0)), fields.get(1).strip(), time(fields.get(2).strip()),
-                    completed ? time(completedAt) : null, fields.get(4).strip(), amount(fields.get(5).strip()),
+            TransactionKind kind = kind(fields.get(0));
+            String description = fields.get(4).strip();
+            return new StatementRow(kind, fields.get(1).strip(), time(fields.get(2).strip()),
+                    completed ? time(completedAt) : null, description, amount(fields.get(5).strip()),
                     amount(fields.get(6).strip()), currency(fields.get(7).strip()), completed,
-                    balance.isEmpty() ? null : amount(balance), null, fields.get(4).strip());
+                    balance.isEmpty() ? null : amount(balance), null, description,
+                    kind == TransactionKind.TRANSFER ? PartnerName.ofRevolut(description) : null);
         } catch (IllegalArgumentException | DateTimeParseException e) {
             // the cause quotes the file, so it is left out on purpose
             throw new InvalidStatementException("Row " + number + " of the statement cannot be read");

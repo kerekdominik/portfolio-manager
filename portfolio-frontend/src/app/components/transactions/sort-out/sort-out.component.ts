@@ -114,8 +114,8 @@ export class SortOutComponent implements OnInit {
     return lines.slice(0, this.limit);
   }
 
-  get hasPartners(): boolean {
-    return this.lines.some(({rememberedBy}) => rememberedBy === 'PARTNER_SENT' || rememberedBy === 'PARTNER_RECEIVED');
+  get lacksNames(): boolean {
+    return this.lines.some(({rememberedBy, partner}) => !partner && (rememberedBy === 'PARTNER_SENT' || rememberedBy === 'PARTNER_RECEIVED'));
   }
 
   totals({totals}: Line): string {

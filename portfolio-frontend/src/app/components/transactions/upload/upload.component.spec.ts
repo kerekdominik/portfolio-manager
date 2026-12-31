@@ -128,7 +128,7 @@ describe('UploadComponent', () => {
     save().click();
     const request = http.expectOne('/api/statements');
     expect(await choices(request)).toEqual([{currency: 'HUF', newName: 'Ours', joint: true}]);
-    request.flush({saved: 2});
+    request.flush({saved: 2, named: 0});
     fixture.detectChanges();
 
     expect(text('.done')).toContain('2 transactions were saved');
@@ -173,7 +173,7 @@ describe('UploadComponent', () => {
     expect(page.querySelector('mat-spinner')).not.toBeNull();
     expect(page.querySelector<HTMLSelectElement>('.account-choice')!.disabled).toBeTrue();
     expect(page.querySelector<HTMLInputElement>('input[type=file]')!.disabled).toBeTrue();
-    http.expectOne('/api/statements').flush({saved: 1});
+    http.expectOne('/api/statements').flush({saved: 1, named: 0});
   });
 
   it('forgets a choice the server refuses', () => {
@@ -266,7 +266,7 @@ describe('UploadComponent', () => {
     fixture.detectChanges();
     save().click();
 
-    http.expectOne('/api/statements?confirmed=true').flush({saved: 2});
+    http.expectOne('/api/statements?confirmed=true').flush({saved: 2, named: 0});
   });
 
   it('shows the broken row even when it is far down', () => {
@@ -329,7 +329,7 @@ describe('UploadComponent', () => {
     save().click();
     const request = http.expectOne('/api/statements');
     expect(await choices(request)).toEqual([{currency: 'HUF', newName: 'Salary', joint: false, balance: 12000.5}]);
-    request.flush({saved: 1});
+    request.flush({saved: 1, named: 0});
   });
 
   it('shows the expected OTP balance to confirm or correct', async () => {
@@ -348,7 +348,7 @@ describe('UploadComponent', () => {
     save().click();
     const request = http.expectOne('/api/statements');
     expect(await choices(request)).toEqual([{currency: 'HUF', accountId: 3, balance: 11200}]);
-    request.flush({saved: 1});
+    request.flush({saved: 1, named: 0});
   });
 
   it('asks for the balance at the export when the day was not over', () => {
@@ -369,7 +369,7 @@ describe('UploadComponent', () => {
 
   it('warns when the file was filtered', () => {
     choose();
-    http.expectOne('/api/statements/preview').flush({rowsMayBeMissing: true, sections: [otp(null, null)]});
+    http.expectOne('/api/statements/preview').flush({rowsMayBeMissing: true, withoutName: 0, sections: [otp(null, null)]});
     fixture.detectChanges();
     expect(text('.filtered')).toContain('rows may be missing');
 
@@ -411,7 +411,7 @@ describe('UploadComponent', () => {
 
     const request = http.expectOne('/api/statements');
     expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 21, all: true, investedIn: null}, {row: 5, categoryId: 22, all: false, investedIn: null}]);
-    request.flush({saved: 3});
+    request.flush({saved: 3, named: 0});
   });
 
   it('can give one row a category of its own', async () => {
@@ -426,7 +426,7 @@ describe('UploadComponent', () => {
 
     const request = http.expectOne('/api/statements');
     expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 22, all: false, investedIn: null}]);
-    request.flush({saved: 2});
+    request.flush({saved: 2, named: 0});
   });
 
   it('keeps chosen categories for another account but not for another file', () => {
@@ -493,7 +493,7 @@ describe('UploadComponent', () => {
     page.querySelector<HTMLButtonElement>('.undo-pair')!.click();
     let request = http.expectOne('/api/statements/preview');
     expect(await undone(request)).toEqual([{row: 4, transactionId: 77}]);
-    request.flush({rowsMayBeMissing: false, sections: [current(1, {...shop(4, 'From someone', 0), rememberedBy: 'PARTNER_SENT'})]});
+    request.flush({rowsMayBeMissing: false, withoutName: 0, sections: [current(1, {...shop(4, 'From someone', 0), rememberedBy: 'PARTNER_SENT'})]});
     fixture.detectChanges();
     expect(page.querySelector('.pair')).toBeNull();
     expect(categories()).toEqual(['']);
@@ -501,7 +501,7 @@ describe('UploadComponent', () => {
     save().click();
     request = http.expectOne('/api/statements');
     expect(await undone(request)).toEqual([{row: 4, transactionId: 77}]);
-    request.flush({saved: 1});
+    request.flush({saved: 1, named: 0});
   });
 
   it('keeps a pair that could not be undone', async () => {
@@ -515,7 +515,7 @@ describe('UploadComponent', () => {
     save().click();
     const request = http.expectOne('/api/statements');
     expect(await undone(request)).toEqual([]);
-    request.flush({saved: 1});
+    request.flush({saved: 1, named: 0});
   });
 
   it('asks where an investment went before saving', async () => {
@@ -529,6 +529,20 @@ describe('UploadComponent', () => {
     save().click();
     const request = http.expectOne('/api/statements');
     expect(await chosenCategories(request)).toEqual([{row: 3, categoryId: 23, all: false, investedIn: 'IBKR'}]);
-    request.flush({saved: 1});
+    request.flush({saved: 1, named: 0});
+  });
+
+  it('can be saved just for the names of partners, whatever the balances', () => {
+    choose();
+    const section = {...current(1, row('To someone', 'SAVED')), balanceDay: '2026-12-10'};
+    http.expectOne('/api/statements/preview').flush({rowsMayBeMissing: false, withoutName: 4, sections: [{...section, parts: [{...section.parts[0], brokenRow: 0}]}]});
+    fixture.detectChanges();
+
+    expect(text('.without-name')).toContain('4 transactions you saved earlier');
+    expect(save().disabled).toBeFalse();
+    save().click();
+    http.expectOne('/api/statements?confirmed=true').flush({saved: 0, named: 4});
+    fixture.detectChanges();
+    expect(text('.done')).toContain('4 saved earlier got a name.');
   });
 });

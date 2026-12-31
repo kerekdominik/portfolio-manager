@@ -202,7 +202,7 @@ Uploads stay under 1 MB, the current default of both nginx and Spring. A larger 
 ## Privacy
 
 - Administrators see no transactions, balances or categories; the admin API does not change.
-- **Stored:** dates, amounts, currencies, balances, categories, the shop name of card payments, the names of pockets, the full name of a partner that is clearly a company, and the short name of any other partner (names from #231 on), see [ADR 0002](../../adr/0002-short-names-of-partners.md).
+- **Stored:** dates, amounts, currencies, balances, categories, the shop name of card payments, the names of pockets, the full name of a partner that is clearly a company, and the short name of any other partner, see [ADR 0002](../../adr/0002-short-names-of-partners.md).
 - **Not stored:** full names of people, account numbers, card numbers, and the message of a transfer. A transfer is shown with the name of its partner as far as it is stored, and its category. A keyed hash of the partner lets a corrected category and the recurring payments work without keeping the name. Its key is an environment variable, so it is not in the database or its backups.
 - If a row cannot be told apart as a card payment, it is treated as a transfer and its text is dropped.
 - Whether someone else added money to a pocket is stored, but not who.

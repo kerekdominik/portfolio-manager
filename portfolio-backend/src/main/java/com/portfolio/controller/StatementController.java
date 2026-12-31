@@ -67,7 +67,7 @@ public class StatementController {
                                   @RequestPart(required = false) List<UndonePairDto> undonePairs,
                                   @RequestParam(defaultValue = "false") boolean confirmed,
                                   @AuthenticationPrincipal User user) throws IOException {
-        return new SavedStatementDto(statements.save(user, file.getBytes(), choices, orEmpty(categories), orEmpty(undonePairs), confirmed));
+        return statements.save(user, file.getBytes(), choices, orEmpty(categories), orEmpty(undonePairs), confirmed);
     }
 
     private static <T> List<T> orEmpty(List<T> part) {

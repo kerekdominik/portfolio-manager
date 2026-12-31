@@ -16,7 +16,7 @@ class PocketMovesTest {
 
     private static StatementRow transfer(String product, LocalDateTime startedAt, String amount, String currency) {
         return new StatementRow(TransactionKind.TRANSFER, product, startedAt, startedAt, "Invented", new BigDecimal(amount),
-                BigDecimal.ZERO, currency, true, null, null, "Invented");
+                BigDecimal.ZERO, currency, true, null, null, "Invented", null);
     }
 
     @Test

@@ -252,7 +252,7 @@ export class TransactionsComponent implements OnInit {
     if (transaction.move) {
       return t(MOVES[transaction.move]);
     }
-    return transaction.shop || t(KIND_NAMES[transaction.kind]);
+    return transaction.shop ?? transaction.partner ?? t(KIND_NAMES[transaction.kind]);
   }
 
   /** An answer that is still on its way belongs to the previous choice. */
