@@ -28,7 +28,9 @@ class PartnerNameTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"Minta Kft.", "MINTA ZRT", "Minta és Társa Bt.", "Example Ltd", "Beispiel GmbH", "Esempio S.r.l.",
-            "Minta Korlátolt Felelősségű Társaság", "MINTA NYRT."})
+            "Minta Korlátolt Felelősségű Társaság", "MINTA NYRT.",
+            // accents as signs of their own
+            "Minta Korla\u0301tolt Felelo\u030bsse\u0301gu\u030b Ta\u0301rsasa\u0301g"})
     void testKeepsTheNameOfACompany(String name) {
         assertEquals(name, PartnerName.of(name));
     }

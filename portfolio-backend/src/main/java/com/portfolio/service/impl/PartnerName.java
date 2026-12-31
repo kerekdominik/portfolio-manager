@@ -23,7 +23,7 @@ final class PartnerName {
     private static final Pattern FIRST_LETTER = Pattern.compile("dzs|dz|cs|gy|ly|ny|sz|ty|zs|\\p{L}", Pattern.CASE_INSENSITIVE);
     /** Only forms that cannot be the last part of a person's name. A sole trader (e.v.) is a person. */
     private static final Pattern COMPANY = Pattern.compile(".*\\p{L}.*[\\s,](?:kft|zrt|nyrt|bt|kkt|ltd|limited|llc|llp|inc|plc|gmbh|sarl|srl|s\\.r\\.l|sro|s\\.r\\.o"
-            + "|b\\.v|s\\.a|s\\.p\\.a|(?:korlátolt felelősségű|betéti) társaság|részvénytársaság)\\.?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            + "|b\\.v|s\\.a|s\\.p\\.a|(?:korlátolt felelősségű|betéti) társaság|részvénytársaság)\\.?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.CANON_EQ);
     private static final Pattern ACCOUNT_NUMBER = Pattern.compile("(?:\\p{L}{2})?\\d[\\d\\s-]{6,}\\d");
 
     private PartnerName() {
