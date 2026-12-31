@@ -110,7 +110,6 @@ export const en = {
   'holdings.gainInDollars': 'Gain in US dollars',
   'holdings.lot': '{quantity} at {price}',
   'holdings.noneOfKind': 'Nothing of this kind yet.',
-  'holdings.confirmDelete': 'Delete the purchase of {quantity} {symbol}?',
   'holdings.deleteFailed': 'The {name} purchase could not be deleted.',
 
   'groups.none': 'No group',
@@ -132,6 +131,7 @@ export const en = {
   'form.exchange': 'Exchange',
   'form.price': 'Price in USD',
   'form.quantity': 'Quantity',
+  'form.quantityHint': 'A higher quantity corrects the past too. If you bought more, add a new purchase.',
   'form.purchaseDate': 'Purchase Date',
   'form.group': 'Group',
   'form.selectDate': 'Select a date',

@@ -1,6 +1,6 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DayPipe, MoneyPipe, num, NumPipe, showsDollars, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { DayPipe, MoneyPipe, NumPipe, showsDollars, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, t } from '../../core/i18n/i18n';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
@@ -9,7 +9,7 @@ import { filter } from 'rxjs';
 import { GroupsTableComponent } from './groups-table/groups-table.component';
 import { StockDialogComponent } from './stock-table/stock-dialog/stock-dialog.component';
 import { CryptoDialogComponent } from './crypto-table/crypto-dialog/crypto-dialog.component';
-import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
+import { askSoldOrMistake, QuantityChange } from './sold-or-mistake/quantity-change';
 import { HoldingsService } from '../services/holdings.service';
 import { Stock, StockListItem, StockService } from '../services/stock.service';
 import { Crypto, CryptoListItem, CryptoService } from '../services/crypto.service';
@@ -109,20 +109,16 @@ export class PortfolioComponent implements OnInit {
 
   delete(holding: Holding, lot: Lot): void {
     this.errorMessage = '';
-    const message = t('holdings.confirmDelete', {quantity: num(lot.quantity, '1.0-8'), symbol: holding.symbol});
-    this.dialog.open(ConfirmDialogComponent, {data: {message}})
-      .afterClosed()
-      .pipe(filter(Boolean))
-      .subscribe(() => {
-        const request = lot.kind === 'stock' ? this.stockService.deleteStock(lot.id!) : this.cryptoService.deleteCrypto(lot.id!);
-        request.subscribe({
-          next: () => this.load(true),
-          error: err => {
-            console.error('Failed to delete', err);
-            this.errorMessage = t('holdings.deleteFailed', {name: holding.name});
-          }
-        });
-      });
+    const save = (change: QuantityChange) =>
+      lot.kind === 'stock' ? this.stockService.deleteStock(lot.id!, change) : this.cryptoService.deleteCrypto(lot.id!, change);
+    askSoldOrMistake(this.dialog, {lot, removed: lot.quantity, save}).pipe(filter(Boolean)).subscribe({
+      next: () => this.load(true),
+      // only opening the question can fail here, it shows itself why saving did
+      error: err => {
+        console.error('Failed to ask', err);
+        this.errorMessage = t('holdings.deleteFailed', {name: holding.name});
+      }
+    });
   }
 
   private openForm(kind: Lot['kind'], element?: Stock & Crypto): void {

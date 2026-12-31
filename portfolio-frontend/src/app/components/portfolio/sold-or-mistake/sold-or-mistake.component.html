@@ -1,0 +1,37 @@
+<h1 mat-dialog-title>{{ 'sale.title' | t }}</h1>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <mat-dialog-content>
+    <fieldset>
+      <legend>{{ 'sale.question' | t:{quantity: (data.removed | num:'1.0-8'), symbol: data.lot.symbol.toUpperCase()} }}</legend>
+      <label>
+        <input type="radio" formControlName="reason" value="SOLD">
+        <span>{{ 'sale.sold' | t }}<small>{{ 'sale.soldHint' | t }}</small></span>
+      </label>
+      <label>
+        <input type="radio" formControlName="reason" value="MISTAKE">
+        <span>{{ 'sale.mistake' | t }}<small>{{ 'sale.mistakeHint' | t }}</small></span>
+      </label>
+    </fieldset>
+
+    @if (sold) {
+      <mat-form-field appearance="fill">
+        <mat-label>{{ 'sale.date' | t }}</mat-label>
+        <input matInput [matDatepicker]="picker" [min]="bought" [max]="today" formControlName="date" required>
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+        <mat-error>{{ 'sale.dateInvalid' | t }}</mat-error>
+      </mat-form-field>
+      <mat-form-field appearance="fill">
+        <mat-label>{{ 'sale.price' | t }}</mat-label>
+        <input matInput type="number" min="0" step="any" formControlName="price" required>
+        <mat-error>{{ 'sale.priceInvalid' | t }}</mat-error>
+      </mat-form-field>
+    }
+    <app-form-error [message]="errorMessage"></app-form-error>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button mat-button type="button" mat-dialog-close [disabled]="saving">{{ 'common.cancel' | t }}</button>
+    <button mat-flat-button type="submit" [disabled]="form.invalid || saving">{{ (saving ? 'sale.saving' : 'common.save') | t }}</button>
+  </mat-dialog-actions>
+</form>

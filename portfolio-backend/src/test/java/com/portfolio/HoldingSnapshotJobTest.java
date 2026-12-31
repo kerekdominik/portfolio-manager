@@ -240,6 +240,23 @@ class HoldingSnapshotJobTest {
     }
 
     @Test
+    void whatIsSoldWhileThePricesAreLookedUpIsNotSavedAsHeld() throws Exception {
+        PortfolioAsset lowered = holding(user(), apple(), 10);
+        PortfolioAsset gone = holding(user(), apple(), 10);
+        when(stocks.getCurrentStockPriceInUSD("AAPL")).thenAnswer(lookup -> {
+            lowered.setQuantity(7);
+            holdings.save(lowered);
+            holdings.delete(gone);
+            return new StockQuote(231.07, FRIDAY);
+        });
+
+        job.run();
+
+        assertAmount("7", savedDays(lowered).get(0).getQuantity());
+        assertEquals(0, savedDays(gone).size());
+    }
+
+    @Test
     void theJobIsScheduled() {
         assertTrue(scheduledTasks.getScheduledTasks().stream()
                 .anyMatch(task -> task.toString().contains("HoldingSnapshotJob.run")));

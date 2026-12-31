@@ -1,5 +1,7 @@
 package com.portfolio.controller;
 
+import com.portfolio.dto.HoldingUpdateDto;
+import com.portfolio.dto.QuantityChangeDto;
 import com.portfolio.dto.StockRequestDto;
 import com.portfolio.dto.StockResponseDto;
 import com.portfolio.entity.AssetPrice;
@@ -16,13 +18,13 @@ import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
 import com.portfolio.repository.StockListRepository;
 import com.portfolio.service.impl.AssetPriceService;
+import com.portfolio.service.impl.HoldingService;
 import com.portfolio.service.impl.PortfolioPriceService;
 import com.portfolio.service.impl.StockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -42,7 +44,6 @@ public class StockController {
     private static final String PORTFOLIO_NOT_FOUND = "Portfolio not found for user";
     private static final String ERROR = "error";
     private static final String MESSAGE = "message";
-    private static final String STOCK_NOT_FOUND = "Stock asset not found";
 
     private final PortfolioAssetRepository portfolioAssetRepository;
     private final GroupRepository groupRepository;
@@ -51,6 +52,7 @@ public class StockController {
     private final StockService stockService;
     private final AssetPriceService assetPriceService;
     private final PortfolioPriceService portfolioPriceService;
+    private final HoldingService holdingService;
     private final Clock clock;
 
     @PostMapping
@@ -113,50 +115,22 @@ public class StockController {
     @Operation(summary = "Update stock in portfolio", description = "Updates the details of a stock in the user's portfolio.")
     public ResponseEntity<Map<String, String>> updateStockInPortfolio(
             @PathVariable Long id,
-            @Valid @RequestBody StockRequestDto stockRequest,
+            @Valid @RequestBody HoldingUpdateDto update,
             @AuthenticationPrincipal User user) {
 
-        Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
-
-        Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
-        if (portfolioAssetOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(ERROR, STOCK_NOT_FOUND));
-        }
-
-        PortfolioAsset portfolioAsset = portfolioAssetOpt.get();
-        portfolioAsset.setPriceWhenBought(stockRequest.getPrice());
-        portfolioAsset.setQuantity(stockRequest.getQuantity());
-        portfolioAsset.setPurchaseDate(
-                stockRequest.getPurchaseDate() != null ? stockRequest.getPurchaseDate() : LocalDate.now(clock)
-        );
-
-        if (stockRequest.getGroupId() != null) {
-            groupRepository.findByIdAndUser(stockRequest.getGroupId(), user).ifPresent(portfolioAsset::setGroup);
-        } else {
-            portfolioAsset.setGroup(null);
-        }
-
-        portfolioAssetRepository.save(portfolioAsset);
+        holdingService.update(user, id, update);
         return ResponseEntity.ok(Map.of(MESSAGE, "Stock updated successfully"));
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete stock from portfolio", description = "Removes a stock from the user's portfolio.")
+    @Operation(summary = "Delete stock from portfolio", description = "Removes a stock from the user's portfolio, as sold or as entered by mistake.")
     public ResponseEntity<Map<String, String>> deleteStockFromPortfolio(
             @PathVariable Long id,
+            @Valid @RequestBody(required = false) QuantityChangeDto change,
             @AuthenticationPrincipal User user) {
 
-        Portfolio portfolio = portfolioRepository.findByUser(user)
-                .orElseThrow(() -> new NotFoundException(PORTFOLIO_NOT_FOUND));
-
-        Optional<PortfolioAsset> portfolioAssetOpt = portfolioAssetRepository.findByIdAndPortfolio(id, portfolio);
-        if (portfolioAssetOpt.isPresent()) {
-            portfolioAssetRepository.delete(portfolioAssetOpt.get());
-            return ResponseEntity.ok(Map.of(MESSAGE, "Stock deleted successfully"));
-        }
-
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(ERROR, STOCK_NOT_FOUND));
+        holdingService.remove(user, id, change);
+        return ResponseEntity.ok(Map.of(MESSAGE, "Stock deleted successfully"));
     }
 
     private double fetchCurrentPrice(String symbol) {

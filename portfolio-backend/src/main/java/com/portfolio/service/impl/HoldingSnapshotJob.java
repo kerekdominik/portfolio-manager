@@ -6,10 +6,12 @@ import com.portfolio.entity.PortfolioAsset;
 import com.portfolio.entity.enums.AssetCategory;
 import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
+import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,13 +25,15 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HoldingSnapshotJob {
 
-    /** Both price providers are asked for US dollars. */
-    private static final String PRICE_CURRENCY = "USD";
+    /** Both price providers are asked for US dollars, and prices are entered in them. */
+    static final String PRICE_CURRENCY = "USD";
 
     private final PortfolioAssetRepository holdings;
     private final HoldingSnapshotRepository snapshots;
     private final AssetPriceService assetPriceService;
     private final Clock clock;
+    private final UserRepository users;
+    private final TransactionTemplate transaction;
 
     @Scheduled(cron = "${app.holding-snapshot.cron:0 30 23 * * *}")
     public void run() {
@@ -57,13 +61,20 @@ public class HoldingSnapshotJob {
         int saved = 0;
         for (PortfolioAsset holding : ofCategory) {
             try {
-                save(holding, day, prices.get(PortfolioPriceService.externalId(holding)));
+                AssetPrice price = prices.get(PortfolioPriceService.externalId(holding));
+                transaction.executeWithoutResult(status -> saveIfStillHeld(holding, day, price));
                 saved++;
             } catch (RuntimeException e) {
                 log.error("Could not save holding {} for {}", holding.getId(), day, e);
             }
         }
         return saved;
+    }
+
+    /** The holding is read again, because it can be changed or sold while the prices are looked up. */
+    private void saveIfStillHeld(PortfolioAsset holding, LocalDate day, AssetPrice price) {
+        users.lock(holding.getPortfolio().getUser().getId());
+        holdings.findById(holding.getId()).ifPresent(current -> save(current, day, price));
     }
 
     private void save(PortfolioAsset holding, LocalDate day, AssetPrice price) {

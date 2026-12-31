@@ -193,15 +193,15 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | **Stocks** | `GET /api/stock/list` | All available stocks (Alpha Vantage listing) |
 | | `POST /api/stock` | Add a stock to your portfolio |
 | | `GET /api/stock` | Your stocks |
-| | `PUT /api/stock/{id}` | Update a holding |
-| | `DELETE /api/stock/{id}` | Remove a holding |
+| | `PUT /api/stock/{id}` | Update a holding; another quantity needs a `change`, see below |
+| | `DELETE /api/stock/{id}` | Remove a holding; the body is a `change`, see below |
 | **Crypto** | `GET /api/crypto/list` | All available coins (CoinGecko) |
 | | `GET /api/crypto/current/price?id=` | Current price in USD |
 | | `GET /api/crypto/historical/price?id=&date=` | Price on a given date |
 | | `POST /api/crypto` | Add a coin to your portfolio |
 | | `GET /api/crypto` | Your coins, each with its CoinGecko `coinId` |
-| | `PUT /api/crypto/{id}` | Update a holding |
-| | `DELETE /api/crypto/{id}` | Remove a holding |
+| | `PUT /api/crypto/{id}` | Update a holding, like a stock |
+| | `DELETE /api/crypto/{id}` | Remove a holding, like a stock |
 | **Groups** | `POST /api/groups` | Create a group |
 | | `GET /api/groups` | Your groups |
 | | `PUT /api/groups/{id}` | Rename or update a group |
@@ -231,6 +231,16 @@ All endpoints are under `/api`. Everything except `/api/auth/**` requires the he
 | | `GET /api/dashboard/portfolio-values` | Portfolio values |
 
 When adding or updating a stock or cryptocurrency, `groupId` must be one of your own groups. Any other ID is ignored, the same as an ID that does not exist.
+
+A holding is never lowered, raised or removed without saying why. `change` is
+
+```json
+{"reason": "SOLD", "previousQuantity": 10, "date": "2026-01-05", "price": 120.5}
+```
+
+- `SOLD`: `quantity` is what is left, the difference to `previousQuantity` is saved as a sale, or all of it with `DELETE`. `date` is a day from the purchase until today, `price` is for one piece in US dollars. The saved days from that date on get the lower quantity.
+- `MISTAKE`: the quantity was wrong from the start, too high or too low. All its saved days are corrected; what was sold later still counts in them. `date` and `price` are not used.
+- 409 without a `change`, if `previousQuantity` is not the saved one (it was changed in the meantime), for a sale before the purchase, and for a purchase date after a sale.
 
 Example:
 ```bash
@@ -309,6 +319,8 @@ erDiagram
     USER ||--o{ WATCHLIST_ITEM : follows
     USER ||--o{ HOLDING_SNAPSHOT : "had each day"
     COMMON_ASSET ||--o{ HOLDING_SNAPSHOT : "was held as"
+    USER ||--o{ MANUAL_SALE : sold
+    COMMON_ASSET ||--o{ MANUAL_SALE : "was sold as"
     USER ||--o{ BANK_ACCOUNT : has
     BANK_ACCOUNT ||--o{ STATEMENT_IMPORT : "filled by"
     STATEMENT_IMPORT ||--o{ BANK_TRANSACTION : adds
@@ -338,6 +350,7 @@ erDiagram
 - `Category` is income, spending (fixed or flexible), investing or a transfer. The default ones have no user; they are listed in `StandardCategory`, and `StandardCategories` adds missing ones when the app starts. `CategoryRule` is what a correction is remembered for: a shop, the keyed hash of a partner, or the kind of a transaction that names neither, such as a bank fee. Money moved to or from a pocket has no category.
 - `TransferPair` is the two sides of money moved between accounts of a user, found by `TransferMatcher` after each upload and when the app starts. At Revolut both start in the same second; between banks the amounts are equal and at most three days apart. A pair decides what its transactions are, whatever category they have, so the category counts again once the pair is undone. An undone pair is kept, so that it is not found again. All pairs are worked out again each time, so the order of the uploads does not matter. An own transfer without a pair was moved out of tracking, or its other side is in a statement that is not uploaded yet.
 - `HoldingSnapshot` is a holding as it was on one day: quantity, price, currency and the day the price is from, as exact decimals. `HoldingSnapshotJob` saves every holding of every user each night ([ADR 0001](../docs/adr/0001-snapshot-per-holding.md)); running it again on the same day updates the row. Without a new price the last known one is saved with its own date, and a holding that never had a price is saved without one. The rows stay when the holding is deleted and go when the user is deleted. A night when the app is not running is not saved.
+- `ManualSale` is what was sold of a holding on a day, and the price of one piece, with the purchase price and date it had, because these are gone once all of it is sold. Like the saved days it stays when the holding is gone, and goes when the user is deleted. The holding itself has only what is left: what was held on an earlier day is that plus what was sold later (`HoldingService`), so a sale can be dated in the past, and correcting the quantity never contradicts the sales. What can be sold is never more than what is left now.
 - `ExchangeRate` is an ECB reference rate: how much of a currency one euro was worth on a day. `User.mainCurrency` is `HUF` unless changed. A day without a rate uses the last earlier one.
 - The cash flow is worked out by `CashFlowService` each time and never saved. A pair decides before the category what a transaction is. The fee of a transaction is money out of its own, also on own transfers, exchanges and moves to a pocket, so money in − money out − invested and the own transfers together give the change of the balances. Without a category neither the amount nor the fee counts. `DataCoverage` tells how far the statements of an account go: an OTP statement to the day of its confirmed balance, a Revolut one, which names no period, to its last transaction. A hole of more than 14 days between two statements makes each month it takes more than 3 days of not complete.
 - `StockListItem` and `CryptoListItem` hold the cached lists of available instruments.

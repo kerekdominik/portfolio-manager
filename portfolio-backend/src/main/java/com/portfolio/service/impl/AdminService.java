@@ -17,6 +17,7 @@ import com.portfolio.repository.CategoryRuleRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.GroupRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.ManualSaleRepository;
 import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.PortfolioAssetRepository;
 import com.portfolio.repository.PortfolioRepository;
@@ -48,6 +49,7 @@ public class AdminService {
     private final WatchlistItemRepository watchlistItemRepository;
     private final AssetPriceRepository assetPriceRepository;
     private final HoldingSnapshotRepository holdingSnapshotRepository;
+    private final ManualSaleRepository manualSaleRepository;
     private final BankAccountRepository bankAccountRepository;
     private final BankTransactionRepository bankTransactionRepository;
     private final PocketRepository pocketRepository;
@@ -101,6 +103,7 @@ public class AdminService {
     public void delete(long id) {
         User user = changeable(id);
         holdingSnapshotRepository.deleteByUser(user);
+        manualSaleRepository.deleteByUser(user);
         bankTransactionRepository.deleteByUser(user);
         categoryRuleRepository.deleteByUser(user);
         categoryRepository.deleteByUser(user);

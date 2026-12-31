@@ -6,6 +6,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDate;
 
@@ -15,6 +16,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @NoArgsConstructor
 @Table(name = "portfolio_asset")
+@DynamicUpdate // saving a new price must not put back a quantity that was changed during the price lookup
 public class PortfolioAsset {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
