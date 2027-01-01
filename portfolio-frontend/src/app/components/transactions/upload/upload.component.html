@@ -27,7 +27,7 @@
     @case ('ready') {
       <section class="card">
         <label class="field">{{ 'upload.file' | t }}
-          <input #chosen type="file" accept=".csv,.xlsx" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
+          <input #chosen type="file" [disabled]="saving" (click)="chosen.value = ''" (change)="open(chosen)">
         </label>
         <p class="hint">{{ 'upload.hint' | t }}</p>
         <p class="hint">{{ 'upload.privacy' | t }}</p>
