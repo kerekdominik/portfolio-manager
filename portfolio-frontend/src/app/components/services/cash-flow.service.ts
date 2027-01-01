@@ -81,7 +81,7 @@ export interface NetWorth {
   /** how many months the cash lasts at the average money out of the last full months */
   runway: { months: number; fullMonths: number } | null;
   /** up to six until the end of the period, the oldest first */
-  months: { month: string; cash: number | null; portfolio: number | null; underway: number | null; complete: boolean }[];
+  months: { month: string; cash: number | null; portfolio: number | null; inTransit: number | null; complete: boolean }[];
 }
 
 /** What was paid into joint accounts. It is part of the money in, but no income. */

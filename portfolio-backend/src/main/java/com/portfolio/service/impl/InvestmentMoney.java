@@ -8,23 +8,47 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * The money between the bank and the portfolio, in the main currency. Each amount is converted at the rate of its own day.
+ * The money between the bank and the portfolio. All figures are in the main currency, null if a rate is not known.
  *
- * @param manual          of Manual
- * @param withoutData     sent to investment accounts that have no data in the app, less what came back
- * @param paidFromOutside for purchases that the user said were paid from a bank account that is not in the app
+ * @param manual          of Manual in dollars, because all prices there are in dollars
+ * @param withoutData     sent to investment accounts that have no data in the app, less what came back. In the main currency
+ *                        at the rate of the day it was sent, because nobody knows what it became there
+ * @param paidFromOutside in dollars, for purchases that the user said were paid from a bank account that is not in the app
  */
-record InvestmentMoney(AccountMoney manual, AccountMoney withoutData, List<Dated> paidFromOutside) {
+record InvestmentMoney(AccountMoney manual, AccountMoney withoutData, List<Dated> paidFromOutside, RatesTo main) {
 
-    /** Broker cash and money on the way, less what is not in the bank data yet. */
-    BigDecimal underway(LocalDate day) {
-        return manual.on(day).add(withoutData.on(day)).subtract(manual.notInBank(day));
+    BigDecimal brokerCash(LocalDate day) {
+        return ofDollars(manual.on(day), day);
     }
 
-    /** What paid for purchases, or came to the bank, from where the app does not know. On the days after the first and until the second one. */
-    BigDecimal newlyTracked(LocalDate after, LocalDate until) {
-        return Stream.of(manual.fromElsewhere(), withoutData.fromElsewhere(), paidFromOutside).flatMap(List::stream)
-                .filter(one -> one.day().isAfter(after) && !one.day().isAfter(until))
-                .map(Dated::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal onTheWay(LocalDate day) {
+        return withoutData.on(day);
+    }
+
+    BigDecimal notInBank(LocalDate day) {
+        return ofDollars(manual.notInBank(day), day);
+    }
+
+    /** All three together. */
+    BigDecimal inTransit(LocalDate day) {
+        BigDecimal ofManual = ofDollars(manual.on(day).subtract(manual.notInBank(day)), day);
+        return ofManual == null ? null : ofManual.add(onTheWay(day));
+    }
+
+    /** What paid for purchases or came to the bank without the app knowing from where, each on its own day. */
+    Stream<BigDecimal> newlyTracked(LocalDate after, LocalDate until) {
+        return Stream.concat(
+                within(withoutData.fromElsewhere(), after, until).map(Dated::amount),
+                Stream.concat(within(manual.fromElsewhere(), after, until), within(paidFromOutside, after, until))
+                        .map(one -> ofDollars(one.amount(), one.day())));
+    }
+
+    /** On the days after the first and until the second one. */
+    private static Stream<Dated> within(List<Dated> all, LocalDate after, LocalDate until) {
+        return all.stream().filter(one -> one.day().isAfter(after) && !one.day().isAfter(until));
+    }
+
+    private BigDecimal ofDollars(BigDecimal amount, LocalDate day) {
+        return main.converted(amount, HoldingSnapshotJob.PRICE_CURRENCY, day);
     }
 }

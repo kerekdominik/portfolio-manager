@@ -340,7 +340,7 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals("7500.0 0.0 2500.0 0.0 0.0", List.of("cash", "brokerCash", "onTheWay", "notInBank", "gain").stream()
                 .map(figure -> String.valueOf(worth.path(figure).asDouble())).collect(Collectors.joining(" ")));
         assertEquals(10_000, worth.path("total").asDouble());
-        assertEquals(2_500, worth.at("/months/1/underway").asDouble());
+        assertEquals(2_500, worth.at("/months/1/inTransit").asDouble());
     }
 
     private static String payments(long category, String rest) {

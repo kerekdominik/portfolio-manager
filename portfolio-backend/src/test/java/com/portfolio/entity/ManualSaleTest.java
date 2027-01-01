@@ -7,6 +7,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ManualSaleTest {
@@ -31,5 +33,8 @@ class ManualSaleTest {
         assertEquals("USD", sale.getPriceCurrency());
         assertEquals(new BigDecimal("100.0"), sale.getPurchasePrice());
         assertEquals(day, sale.getPurchaseDate());
+        assertFalse(sale.isPaidFromOutside());
+        holding.setPaidFromOutside(true);
+        assertTrue(new ManualSale(holding, day, BigDecimal.ONE, BigDecimal.TEN, "USD").isPaidFromOutside());
     }
 }

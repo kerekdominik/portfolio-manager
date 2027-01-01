@@ -6,8 +6,8 @@ import java.time.YearMonth;
 import java.util.List;
 
 /**
- * What the user has at the bank, in the portfolio and between the two at the end of a period, and how much of the change is a gain. Joint
- * accounts are not part of it. All amounts are in the main currency, null if a balance or an exchange rate is not known.
+ * What the user has at the bank, in the portfolio and between the two at the end of a period, and how much of the change is
+ * a gain. Joint accounts are not part of it. All amounts are in the main currency, null if a balance or an exchange rate is not known.
  *
  * @param day                the last one of the period, or today if that is earlier
  * @param total              null also before the first saved day, like the portfolio
@@ -46,10 +46,10 @@ public record NetWorthDto(LocalDate day, BigDecimal total, BigDecimal cash, BigD
      * At the end of the month, or of the period if that is earlier.
      *
      * @param portfolio null also before the first saved day
-     * @param underway  broker cash and money on the way, less what is not in the bank data yet. Null like the portfolio
+     * @param inTransit broker cash and money on the way, less what is not in the bank data yet. Null like the portfolio
      * @param complete  whether the statements of all accounts have the whole month
      */
-    public record MonthWorthDto(YearMonth month, BigDecimal cash, BigDecimal portfolio, BigDecimal underway, boolean complete) {
+    public record MonthWorthDto(YearMonth month, BigDecimal cash, BigDecimal portfolio, BigDecimal inTransit, boolean complete) {
     }
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */

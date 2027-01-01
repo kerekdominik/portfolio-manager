@@ -121,7 +121,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
 - [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
-- [ ] A holding is a purchase if it was bought on or after both the first saved day and the first day of bank data. Entered later, it counts from the day it was bought at what it cost. Any other holding added after the first saved day is newly tracked, at its value on its own first saved day.
+- [ ] A purchase counts from the day it was bought at what it cost, until it is saved for the first time, whenever it is entered. This needs bank data or saved days from that day on, or at most three days later. If it was bought before the first saved day, what it was worth more when it was added is newly tracked. Anything bought before anything was tracked is newly tracked at its value on its own first saved day.
 - [ ] What was on an account when its data starts, and money from an own account that is not in the app, are newly tracked too.
 - [ ] A transfer between accounts in the app of which only one side is in the period, or in a statement, is shown on its own and is neither gain nor loss.
 - [ ] What was sold of a holding before it was saved counts like the holding: a purchase at its cost until the sale, anything else as newly tracked at the price it was sold for.
@@ -137,8 +137,8 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Manual has a cash balance: transfers to it and sales add, purchases and transfers back subtract.
 - [ ] A purchase the balance does not cover is treated as paid from a bank account until the bank data covers its date. If no transfer is found by then, the missing part is newly tracked.
 - [ ] A transfer that the bank books up to three days after a purchase pays for it. Until then the purchase is not in the bank statement yet.
-- [ ] The bank data covers a day when any personal account has data up to it, because a Revolut account without transactions has no newer data.
-- [ ] The cash of Manual is worked out in the main currency, each amount at the rate of its own day, from the first day of bank data on. It is never less than zero.
+- [ ] The bank data covers a purchase once it goes three days further on every account that money was invested from, or on all if it never was. An account that is no longer used can hold this up; saying that the purchase was paid from outside ends it.
+- [ ] The cash of Manual is in dollars, like all prices there, and never less than zero. Transfers are converted at the rate of their day. Money on the way stays at what was sent.
 - [ ] More money back from an investment account than it had is newly tracked.
 - [ ] Money sent to an investment account the user has not named is on the way.
 

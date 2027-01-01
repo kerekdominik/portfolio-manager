@@ -62,6 +62,9 @@ Money that has left a bank account for an IBKR account whose data ends before th
 **Not in the bank statement yet**:
 Money that an investment account already shows as received or spent, while the bank data ends before the payment. The opposite of money on the way.
 
+**Money in transit**:
+Broker cash and money on the way together, less what is not in the bank statement yet.
+
 **Tracked net worth**:
 Cash, broker cash, money on the way and portfolio together, less what is not in the bank statement yet. Loans, property, physical cash and accounts not in the app are not part of it.
 _Avoid_: Total net worth, wealth

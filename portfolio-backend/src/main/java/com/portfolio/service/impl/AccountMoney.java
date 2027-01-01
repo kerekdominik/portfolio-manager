@@ -13,7 +13,7 @@ import java.util.List;
 final class AccountMoney {
 
     /** A bank can book a transfer after the purchase it is for. Transfers between banks are paired within as many days. */
-    private static final int DAYS_LATE = 3;
+    static final int DAYS_LATE = 3;
 
     enum Kind { TRANSFER, SALE, PURCHASE }
 
@@ -38,13 +38,16 @@ final class AccountMoney {
     /** What nothing has paid for so far, the oldest first. */
     private List<Dated> unpaid = new ArrayList<>();
 
-    /** @param bankUntil the last day with bank data, null without any */
+    /**
+     * @param payments  all in one currency
+     * @param bankUntil the last day whose transfers the bank data has, null if there is no data to wait for
+     */
     AccountMoney(List<Payment> payments, LocalDate bankUntil) {
         // on the same day money comes before it is spent, and is spent before it is sent back
         payments.stream().sorted(Comparator.comparing(Payment::day).thenComparing(payment -> payment.amount().signum() < 0)
                 .thenComparing(payment -> payment.kind() == Kind.TRANSFER)).forEach(this::add);
         for (Dated one : unpaid) {
-            if (bankUntil == null || one.day().isAfter(bankUntil)) {
+            if (bankUntil != null && one.day().plusDays(DAYS_LATE).isAfter(bankUntil)) {
                 missing.add(new Missing(one.day(), null, one.amount()));
             } else {
                 fromElsewhere.add(one);

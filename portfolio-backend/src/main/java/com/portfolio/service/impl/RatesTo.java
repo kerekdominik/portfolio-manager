@@ -5,8 +5,8 @@ import com.portfolio.service.impl.ExchangeRateService.Rates;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** @param currency the main currency */
-record MainCurrencyRates(Rates rates, String currency) {
+/** Converts to one currency. */
+record RatesTo(String currency, Rates rates) {
 
     /** @return null if the amount or the rate of that day is not known */
     BigDecimal converted(BigDecimal amount, String from, LocalDate day) {

@@ -14,11 +14,14 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Finds what the portfolio of a user was made of on some days. */
 @Component
@@ -47,7 +50,9 @@ class PortfolioHistories {
         }
         Map<LocalDate, List<HoldingSnapshot>> lastSaved = days.stream().distinct()
                 .collect(Collectors.toMap(Function.identity(), day -> savedDays.findLastUntil(user, day)));
-        return new PortfolioHistory(savedDays.findFirstDay().orElse(null), cashSince, savedDays.findFirstWithPrice(user), lastSaved,
+        LocalDate since = savedDays.findFirstDay().orElse(null);
+        LocalDate trackedFrom = Stream.of(since, cashSince).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        return new PortfolioHistory(since, trackedFrom, savedDays.findFirstWithPrice(user), lastSaved,
                 purchases, salesOfHolding);
     }
 

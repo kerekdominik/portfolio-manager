@@ -38,7 +38,7 @@ describe('CashFlowComponent', () => {
   const worth: NetWorth = {
     day: '2026-12-20', total: 4800000.4, cash: 1500000, portfolio: 3300000.4, brokerCash: 0, onTheWay: 0, notInBank: 0, gain: 170000, marketGainsMissing: false, portfolioSince: '2026-11-10',
     newlyTracked: 0, movedOut: 0, betweenAccounts: 0, withoutPrice: 0, oldRateDay: null, runway: {months: 3.4, fullMonths: 6},
-    months: [{month: '2026-10', cash: 1000000, portfolio: null, underway: null, complete: true}, {month: '2026-11', cash: 1450000, portfolio: 3000000, underway: 0, complete: false}]
+    months: [{month: '2026-10', cash: 1000000, portfolio: null, inTransit: null, complete: true}, {month: '2026-11', cash: 1450000, portfolio: 3000000, inTransit: 0, complete: false}]
   };
 
   beforeEach(async () => {
@@ -497,12 +497,12 @@ describe('CashFlowComponent', () => {
   });
 
   it('shows the money between the bank and the investments', () => {
-    respond({netWorth: {...worth, brokerCash: 200, onTheWay: 750, notInBank: 900, months: [{month: '2026-12', cash: 100, portfolio: 50, underway: 7, complete: true}]}});
+    respond({netWorth: {...worth, brokerCash: 200, onTheWay: 750, notInBank: 900, months: [{month: '2026-12', cash: 100, portfolio: 50, inTransit: 7, complete: true}]}});
 
     expect(all('.net-worth dl div').slice(2)).toEqual(['Broker cash Ft 200', 'On the way Ft 750', 'Not in the bank statement yet -Ft 900']);
     expect(text('.sent')).toContain('IBKR');
     expect(text('.unpaid')).toContain('it is taken off');
-    expect(all('.worth-months li')).toEqual(['December 2026 Ft 157 Cash Ft 100 Portfolio Ft 50 Broker cash and on the way Ft 7']);
+    expect(all('.worth-months li')).toEqual(['December 2026 Ft 157 Cash Ft 100 Portfolio Ft 50 Between bank and portfolio Ft 7']);
   });
 
   it('says that market gains are missing before the portfolio was tracked', async () => {
