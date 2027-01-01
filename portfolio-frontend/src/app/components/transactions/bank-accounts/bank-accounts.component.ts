@@ -35,16 +35,21 @@ export class BankAccountsComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.state = 'loading';
+  /** @param quietly keep the accounts on screen while they are loaded again */
+  load(quietly = false): void {
+    if (!quietly) {
+      this.state = 'loading';
+    }
     forkJoin([this.statements.accounts(), this.statements.imports()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([accounts, imports]) => {
         this.accounts = accounts.map(account => ({account, imports: imports.filter(({accountId}) => accountId === account.id)}));
         this.state = accounts.length ? 'ready' : 'empty';
+        this.busy = false;
       },
       error: err => {
         console.error('Failed to load the bank accounts', err);
         this.state = 'error';
+        this.busy = false;
       }
     });
   }
@@ -88,16 +93,14 @@ export class BankAccountsComponent implements OnInit {
     this.dialog.open(ConfirmDialogComponent, {data: {message, action}}).afterClosed().pipe(filter(Boolean)).subscribe(() => {
       this.busy = true;
       request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.busy = false;
-          this.load();
-        },
+        next: () => this.load(true),
         error: (err: HttpErrorResponse) => {
-          this.busy = false;
           this.errorMessage = reason(err, t(failure));
           if (err.status === 404) {
             // already removed, for example in another tab
-            this.load();
+            this.load(true);
+          } else {
+            this.busy = false;
           }
         }
       });

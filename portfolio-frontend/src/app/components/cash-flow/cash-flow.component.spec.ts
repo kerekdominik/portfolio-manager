@@ -209,6 +209,19 @@ describe('CashFlowComponent', () => {
     expect(text('.figures .saved')).toBe('Ft 7');
   });
 
+  it('keeps its height while another period is loaded, so that the page does not jump', async () => {
+    respond();
+    const main = page.querySelector('main')!;
+    const before = main.offsetHeight;
+
+    await press('.previous');
+    expect(page.querySelector('.figures')).toBeNull();
+    expect(main.offsetHeight).toBe(before);
+
+    respond({accounts: []}, '?from=2026-11-01&to=2026-11-30');
+    expect(main.offsetHeight).toBeLessThan(before);
+  });
+
   it('takes days chosen by the user, unless they are in the wrong order', async () => {
     respond();
     await enter('.kind', 'custom');

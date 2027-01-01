@@ -80,6 +80,23 @@ describe('CategoriesComponent', () => {
     expect(page.querySelector('.name')).toBeNull();
   });
 
+  it('keeps the list on the screen while it is loaded again, also what is remembered', () => {
+    respond(salary, pets);
+    const first = page.querySelector('.category');
+    click('.edit');
+    fill('Gifts');
+    click('.save');
+    http.expectOne('/api/categories/22').flush(null);
+    fixture.detectChanges();
+
+    expect(page.querySelector('mat-spinner')).toBeNull();
+    http.expectOne('/api/categories').flush([salary, {...pets, name: 'Gifts'}]);
+    http.expectOne('/api/remembered-categories').flush([]);
+    fixture.detectChanges();
+    expect(page.querySelector('.category')).toBe(first);
+    expect(rows()[1]).toContain('Gifts');
+  });
+
   it('changes a category, and says why it was refused', () => {
     respond(pets);
     click('.edit');
