@@ -26,7 +26,7 @@ describe('CashFlowComponent', () => {
     savingsRate: 0.25 as number | null, invested: 80000, fees: 120,
     spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500}],
     income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000}],
-    withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
+    withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, excluded: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
     incomplete: [] as { accountId: number; months: string[] }[],
     months: [{month: '2026-11', moneyIn: 500000, moneyOut: 1000000, complete: true, leftOut: 0}, {month: '2026-12', moneyIn: 600000, moneyOut: 450000.4, complete: false, leftOut: 2}],
     changes: {
@@ -153,6 +153,21 @@ describe('CashFlowComponent', () => {
     expect(text('.without-category')).toContain('1 transaction has no category');
     expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions/sort-out?from=2026-12-01&to=2026-12-31&account=1');
     expect(all('.data span')).toEqual(['Everyday Dec 14, 2026']);
+  });
+
+  it('says how many are excluded, that the net worth has them, and links to them', async () => {
+    respond({excluded: 2});
+    expect(text('.excluded')).toBe('2 transactions of this period are excluded, so they are not in the other figures. Excluded transactions still count in the tracked net worth, because the money really came or went. Show all excluded ones');
+    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true');
+
+    await enter('.account', '1');
+    respond({excluded: 1}, '?from=2026-12-01&to=2026-12-31&account=1');
+    expect(text('.excluded')).toContain('1 transaction of this period is excluded, so it is not in the other figures.');
+    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true&account=1');
+
+    await open();
+    respond();
+    expect(page.querySelector('.excluded')).toBeNull();
   });
 
   it('moves to the period before and after, but not into the future', async () => {
@@ -673,6 +688,18 @@ describe('CashFlowComponent', () => {
       expect(links('.spending')[0]).toBe(`Groceries /cash-flow/category/21?${DECEMBER}&view=joint`);
       // sorting out is for personal accounts
       expect(page.querySelector('.without-category a')!.getAttribute('href')).toBe('/transactions?withoutCategory=true&account=3');
+    });
+
+    it('says that its balance has the excluded ones, and links to them', async () => {
+      await openJoint(undefined, {...joint, excluded: 2});
+
+      expect(text('.excluded')).toContain('Excluded transactions still count in the balance');
+      expect(text('.excluded')).not.toContain('net worth');
+      expect(links('.excluded')).toEqual(['Show all excluded ones /transactions?excluded=true&account=3']);
+
+      await open(`?${DECEMBER}&view=joint`);
+      respond({...joint, excluded: 2, accounts: [ours, holiday]} as unknown as Partial<typeof december>, `?${DECEMBER}&joint=true`);
+      expect(links('.excluded')).toEqual(['Show all excluded ones: Ours /transactions?excluded=true&account=3', 'Show all excluded ones: Holiday /transactions?excluded=true&account=4']);
     });
 
     it('hides its amounts as well', async () => {

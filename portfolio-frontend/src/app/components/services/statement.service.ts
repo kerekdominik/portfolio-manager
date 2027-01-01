@@ -68,6 +68,8 @@ export interface Transaction {
   missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
   /** Who paid it into a joint account. NONE if its category counts, null if the user cannot say so */
   contribution: 'BY_USER' | 'BY_OTHERS' | 'NONE' | null;
+  /** the user keeps it out of the figures of the cash flow */
+  excluded: boolean;
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -117,11 +119,13 @@ export interface TransactionFilter {
   /** without the sign, in the currency of the account */
   smallest: number | null;
   largest: number | null;
+  /** only those the user has excluded from the figures */
+  excluded: boolean;
   sort: TransactionOrder;
 }
 
 export const ALL_TRANSACTIONS: TransactionFilter = {
-  account: null, withoutCategory: false, from: null, to: null, category: null, direction: null, smallest: null, largest: null, sort: 'NEWEST'
+  account: null, withoutCategory: false, from: null, to: null, category: null, direction: null, smallest: null, largest: null, excluded: false, sort: 'NEWEST'
 };
 
 /** Only what differs from the list of all. The address of the page has the same names as that of the server. */
@@ -293,6 +297,11 @@ export class StatementService {
   /** @param byUser whether the user paid the money into the joint account. If someone else did, it loses its category as well. Answers with the transaction as it is now */
   markContribution(transactionId: number, byUser: boolean): Observable<Transaction> {
     return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/contribution`, {byUser});
+  }
+
+  /** Keeps it out of the figures of the cash flow, or includes it again. Answers with the transaction as it is now */
+  exclude(transactionId: number, excluded: boolean): Observable<Transaction> {
+    return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/excluded`, {excluded});
   }
 
   /** The two sides are not paired again. */

@@ -39,7 +39,7 @@
         @for (transaction of transactions; track transaction.id) {
           <li class="transaction">
             <app-transaction-text class="who" [transaction]="transaction" [categories]="categories"></app-transaction-text>
-            <span class="numbers">
+            <span class="numbers" [class.excluded]="transaction.excluded">
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
             </span>
             @if (transaction.pair) {
@@ -64,6 +64,11 @@
               @if (marking === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
+            }
+            <button type="button" class="exclude" [disabled]="correcting" (click)="exclude(transaction)"
+                    [attr.aria-label]="(transaction.excluded ? 'transactions.includeOf' : 'transactions.excludeOf') | t:{day: (transaction.day | day)}">{{ (transaction.excluded ? 'transactions.include' : 'transactions.exclude') | t }}</button>
+            @if (exclusionError?.id === transaction.id) {
+              <p class="correction failure" role="alert">{{ exclusionError?.reason }}</p>
             }
             @if (categorised === transaction.id) {
               <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"

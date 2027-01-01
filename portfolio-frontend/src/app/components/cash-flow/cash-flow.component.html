@@ -111,6 +111,17 @@
             {{ (flow.withoutRate === 1 ? 'cashFlow.oneWithoutRate' : 'cashFlow.withoutRate') | t:{count: flow.withoutRate} }}
           </p>
         }
+        @if (flow.excluded) {
+          <p class="note excluded">
+            {{ (flow.excluded === 1 ? 'cashFlow.oneExcluded' : 'cashFlow.excluded') | t:{count: flow.excluded} }}
+            {{ (joint ? 'cashFlow.excludedInBalance' : 'cashFlow.excludedInNetWorth') | t }}
+            @if (joint) {
+              <app-transaction-links [accounts]="shownAccounts" [excluded]="true"></app-transaction-links>
+            } @else {
+              <a class="button" routerLink="/transactions" [queryParams]="{excluded: true, account}">{{ 'cashFlow.showExcluded' | t }}</a>
+            }
+          </p>
+        }
         @if (flow.oldRateDay) {
           <p class="warning old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (flow.oldRateDay | day)} }}</p>
         }

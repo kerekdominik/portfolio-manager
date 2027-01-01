@@ -4,6 +4,7 @@ import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.ContributionDto;
+import com.portfolio.dto.statement.ExclusionDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.SearchTextDto;
@@ -17,6 +18,7 @@ import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.BankTransactionService;
 import com.portfolio.service.impl.ContributionService;
+import com.portfolio.service.impl.ExclusionService;
 import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
@@ -65,6 +67,7 @@ public class StatementController {
     private final ContributionService contributions;
     private final TransactionSearchService search;
     private final JsonMapper json;
+    private final ExclusionService exclusions;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -136,6 +139,13 @@ public class StatementController {
             description = "Only for money without a pair. If someone else paid it, it loses its category as well. A pair found later goes first. Answers with the transaction.")
     public TransactionDto contribution(@PathVariable long id, @Valid @RequestBody ContributionDto contribution, @AuthenticationPrincipal User user) {
         return contributions.mark(user, id, contribution.byUser());
+    }
+
+    @PutMapping("/transactions/{id}/excluded")
+    @Operation(summary = "Keep a transaction out of the figures of the cash flow, or include it again",
+            description = "Only this one, whatever its shop or partner. It keeps its category, and balances and net worth stay the same. Answers with the transaction.")
+    public TransactionDto exclude(@PathVariable long id, @Valid @RequestBody ExclusionDto exclusion, @AuthenticationPrincipal User user) {
+        return exclusions.exclude(user, id, exclusion.excluded());
     }
 
     @DeleteMapping("/transactions/{id}/pair")

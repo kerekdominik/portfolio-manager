@@ -87,7 +87,7 @@ class TransactionSearchServiceTest {
     }
 
     private static TransactionFilterDto by(Sort sort) {
-        return new TransactionFilterDto(null, null, null, null, null, null, null, null, sort);
+        return new TransactionFilterDto(null, null, null, null, null, null, null, null, null, sort);
     }
 
     private List<String> shops(Sort sort) {
@@ -144,7 +144,7 @@ class TransactionSearchServiceTest {
     @Test
     void aCategoryOfSomeoneElseIsNotFound() {
         when(categories.findAvailable(7L, user)).thenReturn(Optional.empty());
-        TransactionFilterDto filter = new TransactionFilterDto(null, null, null, null, 7L, null, null, null, null);
+        TransactionFilterDto filter = new TransactionFilterDto(null, null, null, null, 7L, null, null, null, null, null);
 
         assertThrows(NotFoundException.class, () -> service.search(user, filter, SearchTextDto.NONE, 0));
     }

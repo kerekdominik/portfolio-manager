@@ -21,11 +21,6 @@ import { TransactionTextComponent } from './transaction-text.component';
 /** Milliseconds without a key before the search starts. */
 const TYPING_PAUSE = 300;
 
-/** Why nothing is listed, by the only filter that is in use. */
-const EMPTY_TEXTS: Record<string, Key> = {
-  '': 'transactions.empty', account: 'transactions.emptyAccount', withoutCategory: 'transactions.allCategorised'
-};
-
 @Component({
   selector: 'app-transactions',
   standalone: true,
@@ -60,6 +55,9 @@ export class TransactionsComponent implements OnInit {
   undoing: number | null = null;
   /** the id of the transaction the user says they paid in or not, if that is not saved yet */
   marking: number | null = null;
+
+  /** the transaction that could not be excluded or included again, and why */
+  exclusionError: { id: number; reason: string } | null = null;
 
   private page = 0;
   /** what the list is of, null for no text */
@@ -141,11 +139,7 @@ export class TransactionsComponent implements OnInit {
   }
 
   get emptyText(): Key {
-    const inUse = filtersInUse(this.filter);
-    if (this.search || inUse.length > 1) {
-      return 'transactions.nothingFound';
-    }
-    return EMPTY_TEXTS[inUse[0] ?? ''] ?? 'transactions.nothingFound';
+    return this.search || filtersInUse(this.filter).length ? 'transactions.noneFits' : 'transactions.empty';
   }
 
   private reload(): void {
@@ -187,6 +181,7 @@ export class TransactionsComponent implements OnInit {
     this.marking = null;
     this.categorised = transaction.id;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   mark(transaction: Transaction, byUser: boolean): void {
@@ -196,6 +191,7 @@ export class TransactionsComponent implements OnInit {
     this.correcting = true;
     this.correctionError = '';
     this.marking = transaction.id;
+    this.exclusionError = null;
     this.statements.markContribution(transaction.id, byUser).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: marked => {
         this.correcting = false;
@@ -213,6 +209,30 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
+  exclude({id, excluded}: Transaction): void {
+    this.edited = null;
+    this.categorised = null;
+    this.undoing = null;
+    this.marking = null;
+    this.correcting = true;
+    this.exclusionError = null;
+    this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: changed => {
+        this.correcting = false;
+        if (this.filter.withoutCategory || this.filter.excluded) {
+          // it may be no longer in this part of the list
+          this.reload();
+          return;
+        }
+        this.transactions = this.transactions.map(listed => listed.id === id ? changed : listed);
+      },
+      error: err => {
+        this.correcting = false;
+        this.exclusionError = {id, reason: reason(err, t('transactions.correctFailed'))};
+      }
+    });
+  }
+
   /** The two sides can be on different pages and can have found others, so the list is loaded again. */
   undoPair(transaction: Transaction): void {
     this.edited = null;
@@ -221,6 +241,7 @@ export class TransactionsComponent implements OnInit {
     this.correctionError = '';
     this.marking = null;
     this.undoing = transaction.id;
+    this.exclusionError = null;
     this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.correcting = false;
@@ -262,6 +283,7 @@ export class TransactionsComponent implements OnInit {
     this.edited = transaction.id;
     this.madeByOther = transaction.madeByOther;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   correct(transaction: Transaction, typed: string): void {
@@ -309,6 +331,7 @@ export class TransactionsComponent implements OnInit {
     this.categorised = null;
     this.undoing = null;
     this.marking = null;
+    this.exclusionError = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }

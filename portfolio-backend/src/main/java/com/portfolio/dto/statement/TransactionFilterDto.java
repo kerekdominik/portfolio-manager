@@ -18,6 +18,7 @@ import java.util.Objects;
  * @param category        the id of the category the list shows
  * @param smallest        the smallest amount, without its sign and in the currency of the account
  * @param largest         the largest amount, likewise
+ * @param excluded        only those the user has excluded, no if left out
  * @param sort            newest first if left out
  */
 public record TransactionFilterDto(
@@ -29,10 +30,12 @@ public record TransactionFilterDto(
         Direction direction,
         @PositiveOrZero(message = "The amount cannot be negative") @Digits(integer = 15, fraction = 4, message = "The amount is not valid") BigDecimal smallest,
         @PositiveOrZero(message = "The amount cannot be negative") @Digits(integer = 15, fraction = 4, message = "The amount is not valid") BigDecimal largest,
+        Boolean excluded,
         Sort sort) {
 
     public TransactionFilterDto {
         withoutCategory = Objects.requireNonNullElse(withoutCategory, false);
+        excluded = Objects.requireNonNullElse(excluded, false);
         sort = Objects.requireNonNullElse(sort, Sort.NEWEST);
     }
 

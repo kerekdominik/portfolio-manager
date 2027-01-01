@@ -86,7 +86,6 @@ describe('TransactionsComponent', () => {
   }
 
   const address = () => TestBed.inject(Router).url;
-  const textOf = (selector: string) => page.querySelector(selector)!.textContent!.replaceAll(/\s+/g, ' ').trim();
 
   it('opens with the part of the list that a link asks for', async () => {
     respond([coffee, rent]);
@@ -108,7 +107,7 @@ describe('TransactionsComponent', () => {
 
   it('keeps the filters and the order in the address and in the next pages', async () => {
     respond([coffee, rent], false, 1234);
-    expect(textOf('.found')).toBe('Transactions found: 1,234');
+    expect(text('.found')).toBe('Transactions found: 1,234');
 
     await enter('.filters app-category-select select', '21');
     http.expectOne('/api/transactions?page=0&category=21');
@@ -127,12 +126,12 @@ describe('TransactionsComponent', () => {
     answer(`/api/transactions?page=0&${all}`, [coffee], true, 2);
 
     expect(address()).toBe(`/?${all}`);
-    expect(textOf('.toggle')).toBe('Filters (6)');
-    expect(textOf('.found')).toBe('Transactions found: 2');
+    expect(text('.toggle')).toBe('Filters (6)');
+    expect(text('.found')).toBe('Transactions found: 2');
     page.querySelector<HTMLButtonElement>('.more')!.click();
     answer(`/api/transactions?page=1&${all}`, [rent], false, 3);
     expect(rows()).toHaveSize(2);
-    expect(textOf('.found')).toBe('Transactions found: 3');
+    expect(text('.found')).toBe('Transactions found: 3');
   });
 
   it('says so if the days or amounts do not fit, and asks nothing', async () => {
@@ -141,11 +140,11 @@ describe('TransactionsComponent', () => {
     answer('/api/transactions?page=0&from=2026-12-05', [coffee]);
 
     await enter('.to', '2026-12-04');
-    expect(textOf('.filters [role=alert]')).toContain('first one not after the last one');
+    expect(text('.filters [role=alert]')).toContain('first one not after the last one');
     await enter('.to', '');
     expect(page.querySelector('.filters [role=alert]')).toBeNull();
     await enter('.smallest', '-3');
-    expect(textOf('.filters [role=alert]')).toContain('without a minus sign');
+    expect(text('.filters [role=alert]')).toContain('without a minus sign');
   });
 
   it('starts over when the address has something that cannot be shown', async () => {
@@ -164,7 +163,7 @@ describe('TransactionsComponent', () => {
       http.expectOne(`/api/transactions?page=0&${query}`).flush({error: 'refused'}, {status, statusText: 'x'});
       await settle();
       answer('/api/transactions?page=0', [coffee]);
-      expect(textOf('.refused')).toContain('no longer fits');
+      expect(text('.refused')).toContain('no longer fits');
       expect(logged.calls.mostRecent().args[1].status).toBe(status);
     }
 
@@ -224,8 +223,8 @@ describe('TransactionsComponent', () => {
       expect(earlier.cancelled).toBeTrue();
       http.expectOne('/api/transactions/search?page=0').flush({transactions: [], more: false, found: 0});
       fixture.detectChanges();
-      expect(textOf('.empty')).toBe('Nothing was found.');
-      expect(textOf('.found')).toBe('Transactions found: 0');
+      expect(text('.empty')).toBe('No transaction fits your choices.');
+      expect(text('.found')).toBe('Transactions found: 0');
     });
 
     it('adds the next page of what is shown while the user types something else', () => {
@@ -282,8 +281,8 @@ describe('TransactionsComponent', () => {
     respond([coffee]);
     await open('?account=2&sort=OLDEST&from=2026-12-01');
     answer('/api/transactions?page=0&account=2&from=2026-12-01&sort=OLDEST', []);
-    expect(textOf('.empty')).toBe('Nothing was found.');
-    expect(textOf('.toggle')).toBe('Filters (2)');
+    expect(text('.empty')).toBe('No transaction fits your choices.');
+    expect(text('.toggle')).toBe('Filters (2)');
 
     click('.clear');
     await settle();
@@ -292,7 +291,7 @@ describe('TransactionsComponent', () => {
     expect(address()).toBe('/');
     expect(page.querySelector<HTMLInputElement>('.from')!.value).toBe('');
     expect(page.querySelector<HTMLSelectElement>('.sort')!.value).toBe('NEWEST');
-    expect(textOf('.toggle')).toBe('Filters');
+    expect(text('.toggle')).toBe('Filters');
   });
 
   it('builds the next choice on the last one, also before the address has it', async () => {
@@ -337,7 +336,7 @@ describe('TransactionsComponent', () => {
     respond([coffee]);
     await open('?account=2');
     answer('/api/transactions?page=0&account=2', []);
-    expect(textOf('.empty')).toBe('This account has no transactions yet.');
+    expect(text('.empty')).toBe('No transaction fits your choices.');
     await open('?account=1');
     answer('/api/transactions?page=0&account=1', [coffee]);
 
@@ -368,7 +367,7 @@ describe('TransactionsComponent', () => {
       click('.category-form .primary');
       http.expectOne('/api/transactions/10/category').flush({changed: [10]});
       answer('/api/transactions?page=0&category=22', []);
-      expect(textOf('.empty')).toBe('Nothing was found.');
+      expect(text('.empty')).toBe('No transaction fits your choices.');
     });
 
     it('asks again after the user said who paid money in', async () => {
@@ -399,7 +398,7 @@ describe('TransactionsComponent', () => {
     expect(page.querySelector(`#${toggle.getAttribute('aria-controls')}`)!.classList).toContain('open');
 
     const inputs = Array.from(page.querySelectorAll<HTMLInputElement>('.filters input, .filters select'));
-    expect(inputs).toHaveSize(10);
+    expect(inputs).toHaveSize(11);
     expect(inputs.every(({labels, ariaLabel}) => !!ariaLabel || !!labels?.[0]?.textContent?.trim())).toBeTrue();
   });
 
@@ -446,6 +445,8 @@ describe('TransactionsComponent', () => {
 
     expect(rows()).toHaveSize(1);
   });
+
+  const text = (selector: string) => page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
 
   const click = (selector: string) => {
     page.querySelector<HTMLElement>(selector)!.click();
@@ -580,7 +581,7 @@ describe('TransactionsComponent', () => {
     http.expectOne('/api/transactions/10/category').flush({changed: [10]});
     http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false, found: 0});
     fixture.detectChanges();
-    expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
+    expect(page.querySelector('.empty')!.textContent).toContain('No transaction fits your choices.');
   });
 
   it('shows both sides of transfers between own accounts, and lets the user undo one', () => {
@@ -726,5 +727,117 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
 
     expect(rows()[0]).toContain('Groceries');
+  });
+
+  it('excludes a transaction from the figures and includes it again', () => {
+    respond([{...coffee, categoryId: 21}, rent]);
+    expect(text('.exclude')).toBe('Exclude');
+    expect(page.querySelector('.exclude')!.getAttribute('aria-label')).toBe('Exclude the transaction of Dec 2, 2026 from the figures');
+    expect(page.querySelector('.excluded')).toBeNull();
+
+    click('.exclude');
+    const request = http.expectOne('/api/transactions/10/excluded');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({excluded: true});
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeTrue();
+    request.flush({...coffee, categoryId: 21, excluded: true});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Excluded from the figures');
+    expect(rows()[0]).toContain('Groceries');
+    expect(page.querySelectorAll('small.excluded')).toHaveSize(1);
+    expect(page.querySelectorAll('.numbers.excluded')).toHaveSize(1);
+    expect(text('.exclude')).toBe('Include');
+
+    click('.exclude');
+    const back = http.expectOne('/api/transactions/10/excluded');
+    expect(back.request.body).toEqual({excluded: false});
+    back.flush({...coffee, categoryId: 21});
+    fixture.detectChanges();
+    expect(page.querySelector('.excluded')).toBeNull();
+  });
+
+  it('needs no category for an excluded transaction, and offers to exclude own transfers too', () => {
+    respond([{...coffee, excluded: true}, {...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}, withdrawal]);
+
+    expect(page.querySelector('.needs-category')).toBeNull();
+    expect(rows()[0]).toContain('No category');
+    expect(page.querySelectorAll('.exclude')).toHaveSize(3);
+  });
+
+  it('says at the transaction that it could not be excluded', () => {
+    respond([rent, coffee]);
+    page.querySelectorAll<HTMLButtonElement>('.exclude')[1].click();
+    http.expectOne('/api/transactions/10/excluded').flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+
+    expect(page.querySelectorAll('.transaction')[1].querySelector('[role=alert]')!.textContent).toContain('could not be saved');
+    expect(page.querySelectorAll('[role=alert]')).toHaveSize(1);
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeFalse();
+  });
+
+  it('can list only the excluded ones, also from a link, and starts over when one is included again', async () => {
+    respond([coffee, rent]);
+    await open('?excluded=true');
+    http.expectOne('/api/transactions?page=0&excluded=true').flush({transactions: [{...coffee, excluded: true}], more: false, found: 1});
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('.only-excluded')!.checked).toBeTrue();
+
+    click('.exclude');
+    http.expectOne('/api/transactions/10/excluded').flush(coffee);
+    http.expectOne('/api/transactions?page=0&excluded=true').flush({transactions: [], more: false, found: 0});
+    fixture.detectChanges();
+    expect(text('.empty')).toBe('No transaction fits your choices.');
+
+    click('.only-excluded');
+    await settle();
+    http.expectOne('/api/transactions?page=0').flush({transactions: [coffee], more: false, found: 1});
+    fixture.detectChanges();
+    expect(rows()).toHaveSize(1);
+  });
+
+  it('starts over after excluding one of those that need a category', async () => {
+    respond([coffee, rent]);
+    click('.without-category');
+    await settle();
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [coffee], more: false, found: 1});
+    fixture.detectChanges();
+
+    click('.exclude');
+    http.expectOne('/api/transactions/10/excluded').flush({...coffee, excluded: true});
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false, found: 0});
+    fixture.detectChanges();
+
+    expect(text('.empty')).toBe('No transaction fits your choices.');
+  });
+
+  it('closes an open form when a transaction is excluded, and takes an old error away with the next action', () => {
+    respond([{...coffee, contribution: 'BY_OTHERS'}, {...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}, withdrawal]);
+    const failToExclude = () => {
+      click('.exclude');
+      http.expectOne('/api/transactions/10/excluded').flush(null, {status: 500, statusText: 'x'});
+      fixture.detectChanges();
+      expect(page.querySelectorAll('[role=alert]')).toHaveSize(1);
+      expect(page.querySelector('form')).toBeNull();
+    };
+    click('.edit-category');
+    expect(page.querySelector('.category-form')).not.toBeNull();
+    failToExclude();
+    expect(page.querySelector('.category-form')).toBeNull();
+
+    for (const action of ['.edit-category', '.edit', '.mark', '.undo-pair']) {
+      click(action);
+      expect(page.querySelector('[role=alert]')).withContext(action).toBeNull();
+      http.match(request => request.method !== 'GET').forEach(request => request.flush(null, {status: 500, statusText: 'x'}));
+      fixture.detectChanges();
+      failToExclude();
+    }
+  });
+
+  it('fits a phone of 360 px with an excluded transaction', () => {
+    page.style.cssText = 'display: block; width: 360px';
+    respond([{...coffee, shop: 'S'.repeat(100), amount: -12345678.55, excluded: true}]);
+
+    expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
 });

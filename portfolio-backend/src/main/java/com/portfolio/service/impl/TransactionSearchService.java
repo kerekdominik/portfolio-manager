@@ -84,6 +84,7 @@ public class TransactionSearchService {
         return when(filter.from(), (one, from) -> !one.day().isBefore(from))
                 .and(when(filter.to(), (one, to) -> !one.day().isAfter(to)))
                 .and(when(filter.category(), (one, category) -> category.equals(one.categoryId())))
+                .and(one -> !filter.excluded() || one.excluded())
                 .and(when(filter.direction(), (one, direction) -> one.amount().signum() == (direction == Direction.IN ? 1 : -1)))
                 .and(when(filter.smallest(), (one, smallest) -> one.amount().abs().compareTo(smallest) >= 0))
                 .and(when(filter.largest(), (one, largest) -> one.amount().abs().compareTo(largest) <= 0));

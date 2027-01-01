@@ -73,7 +73,8 @@ public class SortOutService {
         List<BankAccount> chosen = accountId == null ? personal : List.of(personal.stream()
                 .filter(account -> account.getId().equals(accountId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("Bank account not found")));
-        List<BankTransaction> found = withoutCategory(chosen, from == null ? FIRST_DAY : from, to == null ? LAST_DAY : to);
+        List<BankTransaction> found = withoutCategory(chosen, from == null ? FIRST_DAY : from, to == null ? LAST_DAY : to)
+                .stream().filter(transaction -> !transaction.isExcluded()).toList();
         if (found.isEmpty()) {
             return new UncategorisedDto(List.of(), 0);
         }
@@ -175,7 +176,7 @@ public class SortOutService {
                 .collect(Collectors.toMap(Map.Entry::getKey, line -> new CategoryChoice(line.getValue(), null))));
     }
 
-    /** Also those of joint accounts, because a choice counts for the shop or partner everywhere. */
+    /** Also those of joint accounts, because a choice counts for the shop or partner everywhere, and those excluded, which can be included again. */
     private List<BankTransaction> withoutCategory(User user) {
         return withoutCategory(accounts.findByUserOrderById(user), FIRST_DAY, LAST_DAY);
     }

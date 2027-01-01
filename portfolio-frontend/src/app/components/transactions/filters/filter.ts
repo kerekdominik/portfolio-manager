@@ -27,6 +27,7 @@ export function filterOf(address: ParamMap, today: string): TransactionFilter | 
     direction: address.get('direction') as TransactionFilter['direction'],
     smallest: numberOf(address.get('smallest')),
     largest: numberOf(address.get('largest')),
+    excluded: address.get('excluded') === 'true',
     sort: (address.get('sort') ?? 'NEWEST') as TransactionOrder
   };
   return fits && daysFit(filter.from, filter.to, today) && inOrder(filter.smallest, filter.largest) ? filter : null;

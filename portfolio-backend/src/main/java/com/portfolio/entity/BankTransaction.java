@@ -73,6 +73,9 @@ public class BankTransaction {
     /** The user said that they paid this money into the joint account. Of no matter if it has a pair. */
     @Column(nullable = false)
     private boolean paidByUser;
+    /** The user keeps it out of the figures of the cash flow. The balance and the net worth still have it. */
+    @Column(nullable = false)
+    private boolean excluded;
 
     /** Null if it has none yet, and for money moved to or from a pocket. */
     @ManyToOne(fetch = FetchType.LAZY)

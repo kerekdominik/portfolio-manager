@@ -57,6 +57,10 @@
       <input #missing class="without-category" type="checkbox" [checked]="chosen.withoutCategory" (change)="choose({withoutCategory: missing.checked})">
       {{ 'transactions.withoutCategory' | t }}
     </label>
+    <label class="check wide">
+      <input #onlyThose class="only-excluded" type="checkbox" [checked]="chosen.excluded" (change)="choose({excluded: onlyThose.checked})">
+      {{ 'transactions.onlyExcluded' | t }}
+    </label>
     @if (wrongDays) {
       <p class="failure wide" role="alert">{{ 'transactions.wrongDays' | t }}</p>
     }
