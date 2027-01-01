@@ -1,6 +1,7 @@
 package com.portfolio.service.impl;
 
 import com.portfolio.dto.statement.TransactionDto.Contribution;
+import com.portfolio.dto.statement.TransactionDto.MissingSide;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.dto.statement.TransferPairDto.PairType;
 import com.portfolio.entity.BankAccount;
@@ -8,11 +9,13 @@ import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
+import com.portfolio.entity.enums.CategoryType;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.service.impl.CashFlowEntries.OtherSide;
 import com.portfolio.service.impl.CashFlowEntries.Period;
 import com.portfolio.service.impl.DataCoverage.Span;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +44,7 @@ public class CashFlowSource {
     private static final int FIRST_YEAR = 2000;
     private static final int MONTHS_SHOWN = 6;
     private static final int MONTHS_COMPARED = 3;
+    private static final int FULL_MONTHS = 6;
 
     private final BankAccountRepository accounts;
     private final BankTransactionRepository transactions;
@@ -79,14 +83,16 @@ public class CashFlowSource {
         List<BankAccount> chosen = accountId == null ? ofView : List.of(ofView.stream()
                 .filter(account -> account.getId().equals(accountId)).findFirst()
                 .orElseThrow(() -> new NotFoundException("Bank account not found")));
-        Map<Long, DataCoverage> coverage = coverage(user, ofView);
+        List<StatementImport> imported = imports.findByUser(user);
+        Map<Long, DataCoverage> coverage = coverage(user, imported, ofView);
         Period period = from == null ? newestMonth(chosen, coverage, today) : new Period(from, to);
 
         List<DataCoverage> data = chosen.stream().map(account -> coverage.get(account.getId())).toList();
         List<YearMonth> shown = monthsShown(period, data);
         List<YearMonth> compared = period.isMonth() ? monthsToCompare(period, data, today) : List.of();
-        return new CashFlowData(today, period, byJoint.get(false), byJoint.get(true), ofJoint, chosen, coverage, shown, compared,
-                entries(user, chosen, period.withAll(shown).withAll(compared)));
+        List<YearMonth> fullMonths = ofJoint || accountId != null ? List.of() : fullMonths(period, data, today);
+        return new CashFlowData(today, period, byJoint.get(false), byJoint.get(true), ofJoint, chosen, coverage, shown, compared, fullMonths,
+                entries(user, chosen, imported, period.withAll(shown).withAll(compared).withAll(fullMonths)));
     }
 
     /** Up to six, the oldest first, as far as there is data. */
@@ -110,6 +116,21 @@ public class CashFlowSource {
         List<DataCoverage> inUse = data.stream().filter(one -> one.touches(month.from(), month.to())).toList();
         return inUse.isEmpty() ? List.of() : lastMonths(YearMonth.from(month.from()).minusMonths(1), MONTHS_COMPARED)
                 .filter(before -> inUse.stream().allMatch(one -> one.covers(before, today))).toList();
+    }
+
+    /** The last ones that are over and complete for every account that has data by then. */
+    private static List<YearMonth> fullMonths(Period period, List<DataCoverage> data, LocalDate today) {
+        LocalDate first = data.stream().map(DataCoverage::from).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(null);
+        if (first == null) {
+            return List.of();
+        }
+        LocalDate end = period.to().isBefore(today) ? period.to() : today;
+        // the month of the day after the end is the first one that is not over
+        YearMonth last = YearMonth.from(end.plusDays(1)).minusMonths(1);
+        List<YearMonth> newestFirst = Stream.iterate(last, month -> !month.isBefore(YearMonth.from(first)), month -> month.minusMonths(1))
+                .filter(month -> DataCoverage.allCover(data, month, today))
+                .limit(FULL_MONTHS).toList();
+        return newestFirst.stream().sorted().toList();
     }
 
     private static Stream<YearMonth> lastMonths(YearMonth last, int count) {
@@ -144,10 +165,10 @@ public class CashFlowSource {
     }
 
     /** An OTP statement says how far it goes. For Revolut only its last transaction is known. */
-    private Map<Long, DataCoverage> coverage(User user, List<BankAccount> ofView) {
+    private Map<Long, DataCoverage> coverage(User user, List<StatementImport> imported, List<BankAccount> ofView) {
         Map<Long, LocalDate> lastDays = new HashMap<>();
         confirmedBalances.findByUser(user).forEach(balance -> lastDays.put(balance.getStatementImport().getId(), balance.getDay()));
-        Map<Long, List<Span>> spans = imports.findByUser(user).stream().collect(Collectors.groupingBy(
+        Map<Long, List<Span>> spans = imported.stream().collect(Collectors.groupingBy(
                 one -> one.getAccount().getId(), Collectors.mapping(one -> span(one, lastDays.get(one.getId())), Collectors.toList())));
         return ofView.stream().map(BankAccount::getId)
                 .collect(Collectors.toMap(id -> id, id -> new DataCoverage(spans.getOrDefault(id, List.of()))));
@@ -158,20 +179,26 @@ public class CashFlowSource {
         return new Span(statementImport.getFirstDay(), lastDay == null || lastDay.isBefore(lastRow) ? lastRow : lastDay);
     }
 
-    private CashFlowEntries entries(User user, List<BankAccount> chosen, Period period) {
+    private CashFlowEntries entries(User user, List<BankAccount> chosen, List<StatementImport> imported, Period period) {
         List<BankTransaction> found = transactions.findCompletedBetween(chosen, period.from().atStartOfDay(),
                 period.to().plusDays(1).atStartOfDay());
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
-        Meanings meanings = meanings(user, found);
-        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), exchangeRates.between(currencies, period.from(), period.to()), main);
+        Meanings meanings = meanings(user, found, imported);
+        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), meanings.otherSides(),
+                exchangeRates.between(currencies, period.from(), period.to()), main);
     }
 
-    /** What transactions count as, by their ids. One without a category is in neither. */
-    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions) {
+    /**
+     * What transactions count as, by their ids. One without a category is in none.
+     *
+     * @param otherSides of the own transfers
+     */
+    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions, Map<Long, OtherSide> otherSides) {
     }
 
-    private Meanings meanings(User user, List<BankTransaction> found) {
+    private Meanings meanings(User user, List<BankTransaction> found, List<StatementImport> imported) {
+        Map<Long, OtherSide> otherSides = new HashMap<>();
         Map<Long, Category> categories = new HashMap<>();
         Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
@@ -189,9 +216,15 @@ public class CashFlowSource {
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
+                if (pair != null && type == PairType.OWN_TRANSFER) {
+                    otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
+                } else if (type == null && category.getType() == CategoryType.TRANSFER) {
+                    otherSides.put(transaction.getId(),
+                            new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
+                }
             }
         }
-        return new Meanings(categories, contributions);
+        return new Meanings(categories, contributions, otherSides);
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

@@ -43,6 +43,12 @@ record DataCoverage(List<Span> spans) {
         return first != null && last != null && !first.isAfter(to) && !last.isBefore(from);
     }
 
+    /** Whether all of them have the whole month. One that starts later does not matter, because it may not have existed. */
+    static boolean allCover(List<DataCoverage> all, YearMonth month, LocalDate today) {
+        return all.stream().filter(one -> one.from() != null && !one.from().isAfter(month.atEndOfMonth()))
+                .allMatch(one -> one.covers(month, today));
+    }
+
     /** Whether the data has the whole month. It can start a few days late, because a statement starts with a transaction. */
     boolean covers(YearMonth month, LocalDate today) {
         LocalDate first = from();

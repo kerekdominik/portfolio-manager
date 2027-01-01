@@ -1,0 +1,26 @@
+:host {
+  display: block;
+}
+
+h3 {
+  color: var(--app-muted);
+  font: 400 14px Inter, sans-serif;
+}
+
+p {
+  margin: 0;
+}
+
+.amount {
+  font: 700 36px var(--app-heading-font);
+}
+
+.unknown {
+  margin: 8px 0;
+}
+
+.note {
+  margin-top: 8px;
+  color: var(--app-muted);
+  font-size: 13px;
+}

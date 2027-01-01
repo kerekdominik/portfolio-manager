@@ -70,6 +70,8 @@ class CashFlowServiceTest {
     private OwnTransferService ownTransfers;
     @Mock
     private ExchangeRateService exchangeRates;
+    @Mock
+    private NetWorthService netWorth;
 
     private final User user = User.builder().id(1).build();
     private final BankAccount everyday = account(1, "HUF", false);
@@ -97,6 +99,7 @@ class CashFlowServiceTest {
     private BankTransaction transaction(BankAccount account, String day, String amount, String fee, Category category) {
         BankTransaction transaction = new BankTransaction(statement(account, day, day), "fingerprint");
         transaction.setId(++lastId);
+        transaction.setStartedAt(LocalDate.parse(day).atTime(12, 0));
         transaction.setCompletedAt(LocalDate.parse(day).atTime(12, 0));
         transaction.setAmount(new BigDecimal(amount));
         transaction.setFee(new BigDecimal(fee));
@@ -115,7 +118,7 @@ class CashFlowServiceTest {
         user.setMainCurrency(MainCurrency.HUF);
         service = new CashFlowService(new CashFlowSource(accounts, transactions, imports, confirmedBalances, ownTransfers, exchangeRates,
                 Clock.fixed(TODAY.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)),
-                Mappers.getMapper(CategoryMapper.class), Mappers.getMapper(BankMapper.class));
+                netWorth, Mappers.getMapper(CategoryMapper.class), Mappers.getMapper(BankMapper.class));
         lenient().when(accounts.findByUserOrderById(user)).thenReturn(List.of(everyday, euros));
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) ->
                 Optional.of(new DayRate(from.equals(to) ? BigDecimal.ONE : new BigDecimal("400.123"), day)));

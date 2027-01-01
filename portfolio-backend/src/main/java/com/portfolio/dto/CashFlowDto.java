@@ -34,13 +34,15 @@ import java.util.List;
  * @param hasJointAccount whether the user has one, so there is a view of it
  * @param contributions   what was paid into the joint accounts, null for personal ones
  * @param balance         what is on the joint accounts, null for personal ones
+ * @param netWorth        null for joint accounts, and if one account was chosen
  */
 public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, int transactions, BigDecimal moneyIn,
                           BigDecimal moneyOut, BigDecimal saved, BigDecimal savingsRate, BigDecimal invested, BigDecimal fees,
                           List<CategoryAmountDto> spending, List<CategoryAmountDto> income, int withoutCategory, BigDecimal uncategorisedIn,
                           BigDecimal uncategorisedOut, int withoutRate, LocalDate oldRateDay,
                           List<AccountDataDto> accounts, List<IncompleteDto> incomplete, List<MonthDto> months,
-                          ChangesDto changes, boolean hasJointAccount, ContributionsDto contributions, BalanceDto balance) {
+                          ChangesDto changes, boolean hasJointAccount, ContributionsDto contributions, BalanceDto balance,
+                          NetWorthDto netWorth) {
 
     /**
      * @param name     null for a default category

@@ -48,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -160,7 +161,7 @@ class CategoryPaymentsServiceTest {
         CategoryPaymentsDto payments = november(groceries);
 
         assertEquals(new UsualDto(months("2026-09", "2026-10"), new BigDecimal("125.50")), payments.usual());
-        CategoryChangeDto change = new CashFlowService(source, CATEGORY_MAPPER, BANK_MAPPER).cashFlow(user, FIRST, LAST, null)
+        CategoryChangeDto change = new CashFlowService(source, mock(NetWorthService.class), CATEGORY_MAPPER, BANK_MAPPER).cashFlow(user, FIRST, LAST, null)
                 .changes().categories().get(0);
         assertEquals(groceries.getId(), change.id());
         assertEquals(change.usual(), payments.usual().amount());

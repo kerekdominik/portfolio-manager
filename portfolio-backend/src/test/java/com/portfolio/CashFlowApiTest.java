@@ -1,8 +1,14 @@
 package com.portfolio;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.ExchangeRate;
+import com.portfolio.entity.HoldingSnapshot;
+import com.portfolio.entity.User;
+import com.portfolio.entity.asset.Stock;
 import com.portfolio.repository.ExchangeRateRepository;
+import com.portfolio.repository.HoldingSnapshotRepository;
+import com.portfolio.repository.StockRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +18,7 @@ import java.math.BigDecimal;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
@@ -27,10 +34,15 @@ class CashFlowApiTest extends StatementApiSupport {
 
     @Autowired
     private ExchangeRateRepository rates;
+    @Autowired
+    private HoldingSnapshotRepository savedDays;
+    @Autowired
+    private StockRepository stocks;
 
     @BeforeEach
     void setUp() {
         rates.deleteAll();
+        savedDays.deleteAll();
     }
 
     /** @param time also tells the pair of a transfer at Revolut */
@@ -237,6 +249,72 @@ class CashFlowApiTest extends StatementApiSupport {
 
         assertEquals("2026-12-31", flow.path("accounts").get(0).path("dataUntil").asText());
         assertEquals(0, flow.path("incomplete").size());
+    }
+
+    private void saveDay(User user, long holding, String day, String quantity, String price) {
+        HoldingSnapshot snapshot = new HoldingSnapshot(holding, LocalDate.parse(day));
+        snapshot.setUser(user);
+        snapshot.setAsset(stocks.save(new Stock("AAPL", "Apple", "NASDAQ")));
+        snapshot.setQuantity(new BigDecimal(quantity));
+        if (price != null) {
+            snapshot.setPrice(new BigDecimal(price));
+            snapshot.setPriceCurrency("USD");
+        }
+        savedDays.save(snapshot);
+    }
+
+    private static String withBalance(String type, String time, String description, String amount, String balance) {
+        return "%s,Current,%s,%s,%s,%s,0.00,HUF,COMPLETED,%s%n".formatted(type, time, time, description, amount, balance);
+    }
+
+    @Test
+    void theNetWorthIsOfTheUserOnlyAndWithoutJointAccounts(CapturedOutput output) throws Exception {
+        rate("2026-01-02", "HUF", "400");
+        rate("2026-01-02", "USD", "1");
+        String token = signUp();
+        saveWith(account("Everyday", "HUF", false), token, List.of(
+                withBalance("Transfer", "2026-01-01 08:00:00", "Payment from Invented Firm", "10000.00", "15000.00"),
+                withBalance("Card Payment", "2026-01-20 08:00:00", "Corner Market", "-1000.00", "14000.00"),
+                withBalance("Transfer", "2026-02-10 08:00:00", "To Invented Person", "-3000.00", "11000.00"),
+                withBalance("Card Payment", "2026-02-28 08:00:00", "Corner Market", "-1000.00", "10000.00")),
+                "SALARY", "GROCERIES", "OWN_TRANSFER", "GROCERIES");
+        saveWith(account("Ours", "HUF", true), token, List.of(
+                withBalance("Card Payment", "2026-02-05 08:00:00", "Corner Market", "-800.00", "99200.00"),
+                // so the transfer cannot have gone here
+                withBalance("Card Payment", "2026-02-12 08:00:00", "Corner Market", "-200.00", "99000.00")), "GROCERIES", "GROCERIES");
+        User user = accounts.findAll().stream().map(BankAccount::getUser).max(Comparator.comparing(User::getId)).orElseThrow();
+        String other = signUp();
+        saveWith(account("Theirs", "HUF", false), other, List.of(
+                withBalance("Card Payment", "2026-02-05 08:00:00", "Corner Market", "-1.00", "500.00")), "GROCERIES");
+        saveDay(user, 901, "2026-01-10", "2", "10");
+        saveDay(user, 901, "2026-02-27", "2", "11");
+        saveDay(user, 902, "2026-02-11", "1", null);
+        saveDay(user, 903, "2026-02-11", "1", null);
+        saveDay(user, 903, "2026-02-12", "1", "5");
+        saveDay(user, 901, "2026-03-01", "2", "90");
+
+        JsonNode worth = get("/api/cashflow?from=2026-02-01&to=2026-02-28", token).path("netWorth");
+
+        assertEquals("2026-02-28 2026-01-10", worth.path("day").asText() + " " + worth.path("portfolioSince").asText());
+        assertEquals(10_000, worth.path("cash").asDouble());
+        assertEquals(27 * 400, worth.path("portfolio").asDouble());
+        assertEquals(20_800, worth.path("total").asDouble());
+        assertEquals(3_000, worth.path("movedOut").asDouble());
+        assertEquals(5 * 400, worth.path("newlyTracked").asDouble());
+        assertEquals(2 * 400 - 1_000, worth.path("gain").asDouble());
+        assertFalse(worth.path("marketGainsMissing").asBoolean());
+        assertEquals(1, worth.path("withoutPrice").asInt());
+        assertEquals("2026-01-02", worth.path("oldRateDay").asText());
+        assertEquals(10, worth.at("/runway/months").asDouble());
+        assertEquals(2, worth.at("/runway/fullMonths").asInt());
+        assertEquals(List.of("2026-01 14000.0 8000.0", "2026-02 10000.0 10800.0"), StreamSupport.stream(worth.path("months").spliterator(), false)
+                .map(one -> one.path("month").asText() + " " + one.path("cash").asDouble() + " " + one.path("portfolio").asDouble()).toList());
+
+        JsonNode theirs = get("/api/cashflow?from=2026-02-01&to=2026-02-28", other).path("netWorth");
+        assertEquals("500.0 0.0", theirs.path("cash").asDouble() + " " + theirs.path("portfolio").asDouble());
+        assertTrue(get("/api/cashflow?joint=true", token).path("netWorth").isNull());
+        assertTrue(get("/api/cashflow?account=" + get("/api/bank-accounts", token).get(0).path("id").asLong(), token).path("netWorth").isNull());
+        assertFalse(output.getAll().contains("cash=1"));
     }
 
     private static String payments(long category, String rest) {

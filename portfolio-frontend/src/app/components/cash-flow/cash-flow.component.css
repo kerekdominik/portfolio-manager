@@ -123,6 +123,13 @@ dd {
   white-space: nowrap;
 }
 
+.basis {
+  color: var(--app-muted);
+  font-weight: 400;
+  font-size: 13px;
+  white-space: normal;
+}
+
 .spent {
   color: var(--app-spending);
 }
@@ -153,6 +160,12 @@ li app-category-link {
 
 li b {
   white-space: nowrap;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  column-gap: 16px;
 }
 
 /* the labels of the Sankey do not fit on a phone */
