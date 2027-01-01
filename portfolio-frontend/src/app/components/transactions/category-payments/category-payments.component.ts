@@ -19,6 +19,7 @@ import { Category, CategoryService } from '../../services/category.service';
 import { reason } from '../../services/reason';
 import { StatementService, Transaction } from '../../services/statement.service';
 import { CategoryChoice, CategoryFormComponent } from '../categories/category-form.component';
+import { PaidBackComponent } from '../paid-back/paid-back.component';
 import { TransactionTextComponent } from '../transaction-text.component';
 
 /** What makes up the figure of a category in the cash flow of a period. */
@@ -26,7 +27,7 @@ import { TransactionTextComponent } from '../transaction-text.component';
   selector: 'app-category-payments',
   standalone: true,
   imports: [
-    CategoryFormComponent, CategoryLabelComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, RouterLink, TransactionTextComponent, TranslatePipe
+    CategoryFormComponent, CategoryLabelComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, PaidBackComponent, RouterLink, TransactionTextComponent, TranslatePipe
   ],
   templateUrl: './category-payments.component.html',
   styleUrls: ['../transactions.component.css', './category-payments.component.css']
@@ -136,6 +137,14 @@ export class CategoryPaymentsComponent implements OnInit {
         this.exclusionError = {id, reason: reason(err, t('transactions.correctFailed'))};
       }
     });
+  }
+
+  /** Money paid back was linked to its payment or is no longer, so it can have got into the category or out of it. */
+  linked(): void {
+    this.corrected = null;
+    this.exclusionError = null;
+    this.correcting = true;
+    this.loadAgain();
   }
 
   /** As many pages as are shown, which stay until the new ones are there. */

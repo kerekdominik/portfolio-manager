@@ -50,6 +50,9 @@ public class CategoryRuleService {
         if (!pairs.findPairsOf(List.of(transaction)).isEmpty()) {
             throw new InvalidStatementException("This is a transfer between your accounts. Undo that before choosing a category");
         }
+        if (transaction.getPaidBackFor() != null) {
+            throw new InvalidStatementException("This was paid back for a payment and has its category. Undo that before choosing another one");
+        }
         CategoryChoice choice = CategoryChoice.of(categories.available(user, categoryId), investedIn);
         CategoryKey key = CategoryKey.of(transaction);
         if (all && key != null) {
@@ -59,12 +62,12 @@ public class CategoryRuleService {
         return List.of(transactionId);
     }
 
-    /** @return the ids of the saved transactions that have the category now */
+    /** @return the ids of the saved transactions that have the category now. Money paid back for a payment gets it, but has that of the payment */
     List<Long> remember(User user, CategoryKey key, CategoryChoice choice) {
         save(user, key, choice);
         List<BankTransaction> same = same(user, key);
         same.forEach(transaction -> give(transaction, choice));
-        return same.stream().map(BankTransaction::getId).toList();
+        return same.stream().filter(transaction -> transaction.getPaidBackFor() == null).map(BankTransaction::getId).toList();
     }
 
     /** Remembers a suggestion the user left as it was. What already has a category keeps it. */

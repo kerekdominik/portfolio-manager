@@ -6,6 +6,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -76,6 +78,11 @@ public class BankTransaction {
     /** The user keeps it out of the figures of the cash flow. The balance and the net worth still have it. */
     @Column(nullable = false)
     private boolean excluded;
+    /** The user said that this money was paid back for that payment, so it counts as the payment does, whatever category it has itself. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "paid_back_for_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private BankTransaction paidBackFor;
 
     /** Null if it has none yet, and for money moved to or from a pocket. */
     @ManyToOne(fetch = FetchType.LAZY)

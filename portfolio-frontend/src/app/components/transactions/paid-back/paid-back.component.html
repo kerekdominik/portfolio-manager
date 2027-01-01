@@ -1,0 +1,58 @@
+@let likely = suggestion;
+@if (transaction.paidBackFor) {
+  <button type="button" class="unlink" [disabled]="disabled || saving" (click)="undo()"
+          [attr.aria-label]="'paidBack.undoOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.undo' | t }}</button>
+} @else if (choosing) {
+  <form class="correction bill-form" (submit)="$event.preventDefault(); link(chosen)">
+    @switch (state) {
+      @case ('loading') {
+        <p class="hint" role="status">{{ 'paidBack.loading' | t }}</p>
+      }
+      @case ('error') {
+        <p class="failure" role="alert">{{ 'paidBack.loadFailed' | t }}</p>
+        <button type="button" class="again" (click)="choose()">{{ 'common.tryAgain' | t }}</button>
+      }
+      @case ('empty') {
+        <p class="hint" role="status">{{ 'paidBack.none' | t }}</p>
+      }
+      @case ('ready') {
+        <label class="field">{{ 'paidBack.payment' | t }}
+          <select #payment [disabled]="saving" (change)="chosen = +payment.value || null">
+            <option value="">{{ 'paidBack.pick' | t }}</option>
+            @for (bill of payments; track bill.transactionId) {
+              <option [value]="bill.transactionId">{{ textOf(bill) }}</option>
+            }
+          </select>
+        </label>
+        <p class="hint">{{ 'paidBack.hint' | t }}</p>
+      }
+    }
+    <ng-container [ngTemplateOutlet]="failure"></ng-container>
+    <span class="links">
+      @if (state === 'ready') {
+        <button type="submit" class="primary" [disabled]="saving || !chosen">{{ 'common.save' | t }}</button>
+      }
+      <button type="button" class="cancel" [disabled]="saving" (click)="stop()">{{ 'common.cancel' | t }}</button>
+    </span>
+  </form>
+} @else if (likely) {
+  <div class="suggestion">
+    <p>{{ 'paidBack.probably' | t:{payment: textOf(likely)} }}</p>
+    <button type="button" class="confirm" [disabled]="disabled || saving" (click)="link(likely.transactionId)"
+            [attr.aria-label]="'paidBack.confirmOf' | t:{day: (transaction.day | day), payment: textOf(likely)}">{{ 'paidBack.confirm' | t }}</button>
+    <button type="button" class="choose" [disabled]="disabled || saving" (click)="choose()"
+            [attr.aria-label]="'paidBack.anotherOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.another' | t }}</button>
+  </div>
+} @else if (canBeLinked) {
+  <button type="button" class="choose" [disabled]="disabled" (click)="choose()"
+          [attr.aria-label]="'paidBack.chooseOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.choose' | t }}</button>
+}
+@if (!choosing) {
+  <ng-container [ngTemplateOutlet]="failure"></ng-container>
+}
+
+<ng-template #failure>
+  @if (error) {
+    <p class="correction failure" role="alert">{{ error }}</p>
+  }
+</ng-template>

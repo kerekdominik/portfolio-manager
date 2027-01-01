@@ -90,7 +90,12 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Currency exchanges are own transfers. So are two opposite rows on own accounts: at Revolut with the same start time, also when the currencies and so the amounts differ; between banks with equal amounts within three days. The preview shows the pair and lets the user undo it.
 - [ ] OTP shows a Revolut top-up as a card payment to Revolut. It is an own transfer, also when no matching row is found, unless it pairs with a row on a joint account.
 - [ ] An own transfer to an account that is not in the app is not spending. It is listed as moved out of tracking.
-- [ ] Incoming money can be given a spending category, for example when a friend pays back half of a dinner, and then reduces it.
+- [ ] Incoming money can be given a spending category, and then reduces it.
+- [ ] Money paid back for a split bill is linked to its payment. It has the category of the payment, also when that changes, needs none of its own, and is no income and no contribution. More cannot be paid back than the payment cost.
+  - The app suggests it for money from a person that is a half, a third or a quarter of a card payment made at most seven days before on the same account. What is further apart fits about as often by chance. Rounding up or down to whole forints, or to cents, still fits. Nothing is linked until the user confirms it; choosing a category instead is how the user says no.
+  - By hand, any money received by transfer can be linked to an earlier card payment or transfer, in the same currency, on any personal account or on the same joint account.
+  - Nothing is remembered for the person. A link can be undone, which brings back the category the money had, and it is gone with its payment.
+  - The payment shows what was paid back and the own part, the money its payment. Money paid back in a later month reduces the category in that month.
 - [ ] For an investing transfer the user says which investment account it went to.
 
 **Cash flow screen**
@@ -103,7 +108,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
 - [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
-- [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. An investment still needs the place it went to, because the net worth has it. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is.
+- [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. An investment still needs the place it went to, because the net worth has it. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is, but a split bill is excluded as a whole.
 - [ ] The screen says how many transactions of the period are excluded and leads to exactly those: with one link, or with one for each account if there is a joint account, because the other view has its own. Balances, net worth and its gain do not change, because the money really came or went, and the screen says so.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
@@ -196,7 +201,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, OTP's own id or a fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, the payment it was paid back for, OTP's own id or a fingerprint |
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
@@ -218,6 +223,8 @@ All limited to the signed-in user.
 | `POST /api/transactions/search` | the same list with a text to search for |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
+| `GET /api/transactions/{id}/payments` | what money received can have been paid back for |
+| `PUT`, `DELETE /api/transactions/{id}/paid-back-for` | link it to one of them, undo the link |
 | `PUT /api/transactions/{id}/excluded` | keep it out of the figures, or include it again |
 | `GET /api/cashflow?from=&to=&account=&joint=` | all figures of the screen, converted on the server |
 | `GET /api/cashflow/categories/{id}?from=&to=&account=&joint=&page=` | the payments of a category, with its total, average and last six months |

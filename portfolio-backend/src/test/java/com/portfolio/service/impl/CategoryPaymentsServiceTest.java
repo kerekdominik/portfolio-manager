@@ -126,7 +126,7 @@ class CategoryPaymentsServiceTest {
                 ? Optional.of(new DayRate(BigDecimal.ONE, day))
                 : Optional.of(new DayRate(new BigDecimal("0.401"), day)).filter(rate -> day.getDayOfMonth() != 9));
         lenient().when(bankTransactions.listed(any(), any())).thenAnswer(call -> call.<List<BankTransaction>>getArgument(1).stream()
-                .map(transaction -> new ListedTransaction(transaction, BANK_MAPPER.toDto(transaction, null, null, null, null))).toList());
+                .map(transaction -> new ListedTransaction(transaction, BANK_MAPPER.toDto(transaction, null, null, null, null, null))).toList());
     }
 
     private void found(BankTransaction... all) {

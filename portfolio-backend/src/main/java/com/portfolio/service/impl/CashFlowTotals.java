@@ -51,7 +51,8 @@ class CashFlowTotals {
      */
     void add(BankTransaction transaction, Category category, DayRate rate) {
         if (category == null) {
-            withoutCategory++;
+            // of a split bill only the payment needs one
+            withoutCategory += transaction.getPaidBackFor() == null ? 1 : 0;
             leftOut++;
             addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
@@ -91,15 +92,16 @@ class CashFlowTotals {
         return true;
     }
 
-    /** Its fee is money out, as it will be once it has a category. */
+    /** Its fee is money out, as it will be once it has a category. Money paid back makes money out less, not money in more. */
     private void addWithoutCategory(BankTransaction transaction, DayRate rate) {
         if (rate == null) {
             withoutRate++;
             return;
         }
         BigDecimal amount = transaction.getAmount().multiply(rate.rate());
-        uncategorisedIn = uncategorisedIn.add(amount.max(BigDecimal.ZERO));
-        uncategorisedOut = uncategorisedOut.subtract(amount.min(BigDecimal.ZERO)).add(transaction.getFee().multiply(rate.rate()));
+        boolean out = amount.signum() < 0 || transaction.getPaidBackFor() != null;
+        uncategorisedIn = uncategorisedIn.add(out ? BigDecimal.ZERO : amount);
+        uncategorisedOut = uncategorisedOut.subtract(out ? amount : BigDecimal.ZERO).add(transaction.getFee().multiply(rate.rate()));
         noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
     }
 

@@ -8,7 +8,7 @@ import { catchError, forkJoin, of, Subscription, switchMap, timer } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, locale, t } from '../../core/i18n/i18n';
 import {
-  ALL_TRANSACTIONS, BankAccount, paramsOf, SearchText, StatementService, Transaction, TransactionFilter, TransactionPage
+  ALL_TRANSACTIONS, BankAccount, Bill, paramsOf, SearchText, StatementService, Transaction, TransactionFilter, TransactionPage
 } from '../services/statement.service';
 import { Category, CategoryService } from '../services/category.service';
 import { toIsoDate } from '../services/dates';
@@ -16,6 +16,7 @@ import { reason } from '../services/reason';
 import { CategoryChoice, CategoryFormComponent } from './categories/category-form.component';
 import { filtersInUse, filterOf, searchOf } from './filters/filter';
 import { TransactionFiltersComponent } from './filters/transaction-filters.component';
+import { PaidBackComponent } from './paid-back/paid-back.component';
 import { TransactionTextComponent } from './transaction-text.component';
 
 /** Milliseconds without a key before the search starts. */
@@ -24,7 +25,7 @@ const TYPING_PAUSE = 300;
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink, TransactionFiltersComponent, TransactionTextComponent],
+  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, PaidBackComponent, RouterLink, TransactionFiltersComponent, TransactionTextComponent],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
@@ -38,6 +39,8 @@ export class TransactionsComponent implements OnInit {
   /** the address has something that could not be shown */
   linkRefused = false;
   transactions: Transaction[] = [];
+  /** the payments that money received was probably paid back for, by its id */
+  suggestedPayments: Record<number, Bill[]> = {};
   found = 0;
   more = false;
   loadingMore = false;
@@ -142,7 +145,7 @@ export class TransactionsComponent implements OnInit {
     return this.search || filtersInUse(this.filter).length ? 'transactions.noneFits' : 'transactions.empty';
   }
 
-  private reload(): void {
+  reload(): void {
     this.start();
     this.request = this.statements.transactions(0, this.filter, this.search).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.show(page),
@@ -157,6 +160,7 @@ export class TransactionsComponent implements OnInit {
       next: page => {
         this.page++;
         this.transactions = [...this.transactions, ...page.transactions];
+        this.suggestedPayments = {...this.suggestedPayments, ...page.suggestedPayments};
         this.more = page.more;
         this.found = page.found;
         this.loadingMore = false;
@@ -209,7 +213,7 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
-  exclude({id, excluded}: Transaction): void {
+  exclude({id, excluded, paidBack, paidBackFor}: Transaction): void {
     this.edited = null;
     this.categorised = null;
     this.undoing = null;
@@ -219,8 +223,8 @@ export class TransactionsComponent implements OnInit {
     this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: changed => {
         this.correcting = false;
-        if (this.filter.withoutCategory || this.filter.excluded) {
-          // it may be no longer in this part of the list
+        if (this.filter.withoutCategory || this.filter.excluded || paidBack || paidBackFor) {
+          // it may be no longer in this part of the list, and the rest of a split bill changes with it
           this.reload();
           return;
         }
@@ -263,8 +267,9 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.categorised = null;
         const ids = new Set(changed);
-        if (this.correctedMayNotFit || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
-          // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in
+        if (this.correctedMayNotFit || category.type === 'TRANSFER'
+          || this.transactions.some(({id, contribution, paidBackFor}) => contribution && ids.has(id) || paidBackFor && ids.has(paidBackFor.transactionId))) {
+          // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in, or the money paid back follows its payment
           this.reload();
           return;
         }
@@ -339,6 +344,7 @@ export class TransactionsComponent implements OnInit {
   private show(page: TransactionPage): void {
     this.page = 0;
     this.transactions = page.transactions;
+    this.suggestedPayments = {...page.suggestedPayments};
     this.more = page.more;
     this.found = page.found;
     this.state = page.transactions.length ? 'ready' : 'empty';

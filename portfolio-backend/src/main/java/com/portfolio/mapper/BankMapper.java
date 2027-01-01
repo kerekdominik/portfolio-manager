@@ -3,6 +3,7 @@ package com.portfolio.mapper;
 import com.portfolio.dto.category.UncategorisedDto.LineTransactionDto;
 import com.portfolio.dto.CashFlowDto.AccountDataDto;
 import com.portfolio.dto.statement.BankAccountDto;
+import com.portfolio.dto.statement.BillDto;
 import com.portfolio.dto.statement.PocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
@@ -45,8 +46,22 @@ public interface BankMapper {
     @Mapping(target = "decideEachTime", source = "category.decideEachTime")
     @Mapping(target = "contribution", source = "category.contribution")
     @Mapping(target = "pair", source = "pair")
+    @Mapping(target = "paidBackFor", source = "bill.paidBackFor")
+    @Mapping(target = "paidBack", source = "bill.paidBack")
     TransactionDto toDto(BankTransaction transaction, TransactionDto.Move move, CategoryOfTransaction category, TransferPairDto pair,
-                         TransactionDto.MissingSide missingSide);
+                         TransactionDto.MissingSide missingSide, PartOfBill bill);
+
+    /**
+     * @param paidBackFor the payment that the transaction was paid back for, or null
+     * @param paidBack    what was paid back for the transaction, or null
+     */
+    record PartOfBill(BankTransaction paidBackFor, BigDecimal paidBack) {
+    }
+
+    @Mapping(target = "transactionId", source = "id")
+    @Mapping(target = "day", expression = "java(payment.getCompletedAt().toLocalDate())")
+    @Mapping(target = "partner", source = "partnerName")
+    BillDto toBill(BankTransaction payment);
 
     /**
      * What a transaction counts as, and what a category would be remembered for.
@@ -57,9 +72,11 @@ public interface BankMapper {
                                  Contribution contribution) {
     }
 
-    /** Nobody is told who else paid into a joint account. */
+    /** Nobody is told who else paid into a joint account, also not who paid something back there. */
     default String partner(BankTransaction transaction, CategoryOfTransaction category) {
-        return category != null && category.contribution() == Contribution.BY_OTHERS ? null : transaction.getPartnerName();
+        boolean byOthers = category != null && category.contribution() == Contribution.BY_OTHERS
+                || transaction.getPaidBackFor() != null && transaction.getAccount().isJoint();
+        return byOthers ? null : transaction.getPartnerName();
     }
 
     @Mapping(target = "day", expression = "java(transaction.getCompletedAt().toLocalDate())")

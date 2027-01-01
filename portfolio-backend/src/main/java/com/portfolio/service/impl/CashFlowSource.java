@@ -209,16 +209,18 @@ public class CashFlowSource {
         Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
         Set<Long> moves = moves(found);
+        SplitBills bills = SplitBills.of(transactions.findPaidBack(user));
         Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
         for (BankTransaction transaction : found) {
             TransferPairDto pair = pairs.get(transaction.getId());
             PairType type = moves.contains(transaction.getId()) ? PairType.OWN_TRANSFER : typeOf(pair);
-            Contribution contribution = JointContributions.of(transaction, type);
+            BankTransaction counted = bills.countsAs(transaction);
+            Contribution contribution = JointContributions.of(counted, type);
             if (contribution != Contribution.NONE) {
                 contributions.put(transaction.getId(), contribution);
                 continue;
             }
-            Category category = type == null ? transaction.getCategory()
+            Category category = type == null ? counted.getCategory()
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
@@ -226,7 +228,7 @@ public class CashFlowSource {
                     otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
                 } else if (type == null && category.getType() == CategoryType.TRANSFER) {
                     otherSides.put(transaction.getId(),
-                            new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
+                            new OtherSide(null, OwnTransferService.missingSide(counted, imported) == MissingSide.OUTSIDE));
                 }
             }
         }

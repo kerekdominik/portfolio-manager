@@ -3,8 +3,10 @@ package com.portfolio.controller;
 import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
+import com.portfolio.dto.statement.BillDto;
 import com.portfolio.dto.statement.ContributionDto;
 import com.portfolio.dto.statement.ExclusionDto;
+import com.portfolio.dto.statement.PaidBackForDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.SearchTextDto;
@@ -20,6 +22,7 @@ import com.portfolio.service.impl.BankTransactionService;
 import com.portfolio.service.impl.ContributionService;
 import com.portfolio.service.impl.ExclusionService;
 import com.portfolio.service.impl.OwnTransferService;
+import com.portfolio.service.impl.PaidBackService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
 import com.portfolio.service.impl.TransactionSearchService;
@@ -68,6 +71,7 @@ public class StatementController {
     private final TransactionSearchService search;
     private final JsonMapper json;
     private final ExclusionService exclusions;
+    private final PaidBackService paidBack;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -154,6 +158,28 @@ public class StatementController {
             description = "The two are not paired again. Each of them can be paired with another one.")
     public void undoPair(@PathVariable long id, @AuthenticationPrincipal User user) {
         ownTransfers.undo(user, id);
+    }
+
+    @GetMapping("/transactions/{id}/payments")
+    @Operation(summary = "Get the payments that this money can be paid back for",
+            description = "Those of the 60 days before. The ones it is an equal share of come first, then the newest.")
+    public List<BillDto> payments(@PathVariable long id, @AuthenticationPrincipal User user) {
+        return paidBack.payments(user, id);
+    }
+
+    @PutMapping("/transactions/{id}/paid-back-for")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say which payment this money was paid back for",
+            description = "It then counts as the payment does and is excluded with it. Nothing is remembered for the partner.")
+    public void linkPayment(@PathVariable long id, @Valid @RequestBody PaidBackForDto payment, @AuthenticationPrincipal User user) {
+        paidBack.link(user, id, payment.paymentId());
+    }
+
+    @DeleteMapping("/transactions/{id}/paid-back-for")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say that this money was not paid back for the payment", description = "It gets back the category it had before.")
+    public void unlinkPayment(@PathVariable long id, @AuthenticationPrincipal User user) {
+        paidBack.undo(user, id);
     }
 
     @GetMapping("/transactions")

@@ -26,14 +26,16 @@ import java.time.LocalDateTime;
  * @param pair         the other side of a transfer between the user's accounts, null if there is none
  * @param missingSide  why an own transfer has no pair, null for anything else
  * @param decideEachTime the user said that its shop or partner gets no category by itself
- * @param contribution whose money was paid into a joint account. Null for anything else and with a pair, so the user cannot change it
+ * @param contribution whose money was paid into a joint account. Null for anything else, with a pair and if it was paid back for a payment, so the user cannot change it
  * @param excluded    whether the user keeps it out of the figures of the cash flow
+ * @param paidBackFor the payment this money was paid back for, which gives it its category. Null if there is none
+ * @param paidBack    how much was paid back for this payment, null if nothing was
  */
 public record TransactionDto(Long id, LocalDate day, LocalDateTime startedAt, TransactionKind kind, String shop, String partner, BigDecimal amount, BigDecimal fee,
                              BigDecimal balanceAfter, String currency, String accountName, boolean inPockets, Move move, String pocket,
                              boolean madeByOther, boolean confirmed, Long categoryId, RememberedBy rememberedBy,
                              InvestmentAccount investedIn, TransferPairDto pair, MissingSide missingSide, boolean decideEachTime,
-                             Contribution contribution, boolean excluded) {
+                             Contribution contribution, boolean excluded, BillDto paidBackFor, BigDecimal paidBack) {
 
     public enum MissingSide {
         /** Moved out of tracking, or back. */

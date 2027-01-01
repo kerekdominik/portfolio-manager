@@ -70,6 +70,22 @@ export interface Transaction {
   contribution: 'BY_USER' | 'BY_OTHERS' | 'NONE' | null;
   /** the user keeps it out of the figures of the cash flow */
   excluded: boolean;
+  /** the payment this money was paid back for, which gives it its category. Null if there is none */
+  paidBackFor: Bill | null;
+  /** how much was paid back for this payment, null if nothing was */
+  paidBack: number | null;
+}
+
+/** A payment that money was paid back for, or can be. */
+export interface Bill {
+  transactionId: number;
+  day: string;
+  kind: Transaction['kind'];
+  shop: string | null;
+  /** the short name of who received a transfer */
+  partner: string | null;
+  /** less than zero, in the currency of the money paid back */
+  amount: number;
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -99,6 +115,8 @@ export interface TransactionPage {
   more: boolean;
   /** how many there are on all pages */
   found: number;
+  /** what money received was probably paid back for, by its id and the nearest first */
+  suggestedPayments: Record<number, Bill[]>;
 }
 
 export const TRANSACTION_ORDERS = ['NEWEST', 'OLDEST', 'LARGEST', 'SMALLEST'] as const;
@@ -302,6 +320,20 @@ export class StatementService {
   /** Keeps it out of the figures of the cash flow, or includes it again. Answers with the transaction as it is now */
   exclude(transactionId: number, excluded: boolean): Observable<Transaction> {
     return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/excluded`, {excluded});
+  }
+
+  /** The payments that money received can be paid back for, the likely ones first. */
+  paymentsFor(transactionId: number): Observable<Bill[]> {
+    return this.http.get<Bill[]>(`${this.url}/transactions/${transactionId}/payments`);
+  }
+
+  /** Says which payment the money was paid back for. */
+  linkPayment(transactionId: number, paymentId: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/transactions/${transactionId}/paid-back-for`, {paymentId});
+  }
+
+  unlinkPayment(transactionId: number): Observable<void> {
+    return this.http.delete<void>(`${this.url}/transactions/${transactionId}/paid-back-for`);
   }
 
   /** The two sides are not paired again. */

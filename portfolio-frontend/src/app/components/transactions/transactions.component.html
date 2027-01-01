@@ -48,7 +48,7 @@
               @if (undoing === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
-            } @else if (!transaction.move && categorised !== transaction.id && transaction.contribution !== 'BY_USER') {
+            } @else if (!transaction.move && !transaction.paidBackFor && categorised !== transaction.id && transaction.contribution !== 'BY_USER') {
               <button type="button" class="edit-category" [disabled]="correcting" (click)="editCategory(transaction)"
                       [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
             }
@@ -70,6 +70,7 @@
             @if (exclusionError?.id === transaction.id) {
               <p class="correction failure" role="alert">{{ exclusionError?.reason }}</p>
             }
+            <app-paid-back [transaction]="transaction" [suggested]="suggestedPayments[transaction.id]" [disabled]="correcting" (changed)="reload()"></app-paid-back>
             @if (categorised === transaction.id) {
               <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"
                                  (chosen)="correctCategory(transaction, $event)" (cancelled)="categorised = null"></app-category-form>
