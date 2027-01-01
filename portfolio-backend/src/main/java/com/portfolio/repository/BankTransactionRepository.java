@@ -53,14 +53,19 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
     List<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory);
 
-    /** Those without a category that need one, the excluded ones too, completed from the first time on and before the second one. Newest first. */
+    /**
+     * Those without a category that need one, the excluded ones too, completed from the first time on and before the second one,
+     * or with money that was paid back for them then, because that waits for the same category. Newest first.
+     */
     @EntityGraph(attributePaths = {"account", "category", "pocket"})
-    @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before and "
-            + "t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
+    @Query("select t from BankTransaction t where (t.account in :accounts and t.completedAt >= :from and t.completedAt < :before "
+            + "or exists (select b from BankTransaction b where b.paidBackFor = t and b.account in :accounts and b.completedAt >= :from and b.completedAt < :before)) "
+            + "and t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
     List<BankTransaction> findWithoutCategory(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
-    /** As many as are listed, completed from the first time on and before the second one. */
-    @Query("select count(t) from BankTransaction t where t.excluded = true and t.account in :accounts and t.completedAt >= :from "
+    /** As many as are listed, completed from the first time on and before the second one. Like {@link BankTransaction#isExcluded()}. */
+    @Query("select count(t) from BankTransaction t where (t.paidBackFor is null and t.excluded = true "
+            + "or exists (select p from BankTransaction p where p = t.paidBackFor and p.excluded = true)) and t.account in :accounts and t.completedAt >= :from "
             + "and t.completedAt < :before and not " + LISTED_BY_OTHER_SIDE)
     int countExcluded(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
@@ -68,8 +73,6 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @EntityGraph(attributePaths = {"paidBackFor.account", "paidBackFor.category"})
     @Query("select t from BankTransaction t where t.paidBackFor is not null and t.account.user = :user order by t.id")
     List<BankTransaction> findPaidBack(User user);
-
-    List<BankTransaction> findByPaidBackFor(BankTransaction payment);
 
     /**
      * What money could have been paid back for: paid by card or sent, neither to an own account nor to a pocket. Made from the
@@ -175,6 +178,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "and exists (select o from BankTransaction o where " + OTHER_SIDE + ")")
     void clearCategoriesOfMoves(BankAccount account);
 
+    /** The same for a payment, which then is none that money can be paid back for. */
+    @Modifying
+    @Query("update BankTransaction m set m.paidBackFor = null where m.paidBackFor is not null and exists (select t from BankTransaction t "
+            + "where t = m.paidBackFor and t.account = :account and exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
+    void endLinksToMoves(BankAccount account);
+
     /**
      * The other side of an excluded move to or from a pocket can arrive in a later statement. Of identical moves, as many
      * are excluded on one side as on the other, so the first ones are chosen until there are.
@@ -192,7 +201,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t from BankTransaction t where t.id = :id and t.account.user = :user")
     Optional<BankTransaction> findByIdAndUser(Long id, User user);
 
-    @EntityGraph(attributePaths = "account")
+    @EntityGraph(attributePaths = {"account", "category"})
     @Query("select t from BankTransaction t where t.id in :ids and t.account.user = :user")
     List<BankTransaction> findByIdsAndUser(Collection<Long> ids, User user);
 

@@ -92,9 +92,11 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] An own transfer to an account that is not in the app is not spending. It is listed as moved out of tracking.
 - [ ] Incoming money can be given a spending category, and then reduces it.
 - [ ] Money paid back for a split bill is linked to its payment. It has the category of the payment, also when that changes, needs none of its own, and is no income and no contribution. More cannot be paid back than the payment cost.
-  - The app suggests it for money from a person that is a half, a third or a quarter of a card payment made at most seven days before on the same account. What is further apart fits about as often by chance. Rounding up or down to whole forints, or to cents, still fits. Nothing is linked until the user confirms it; choosing a category instead is how the user says no.
-  - By hand, any money received by transfer can be linked to an earlier card payment or transfer, in the same currency, on any personal account or on the same joint account.
-  - Nothing is remembered for the person. A link can be undone, which brings back the category the money had, and it is gone with its payment.
+  - The app suggests it for money from a person that is a half, a third or a quarter of a card payment made at most seven days before on the same account. What is further apart fits about as often by chance. Rounding up or down to whole forints, or to cents, still fits. Nothing is linked until the user confirms it. If several payments fit, the user chooses one. Saying that it is no split bill ends the suggestion, and so does a category the user chooses, unless it is the one remembered for the person.
+  - By hand, any money received by transfer can be linked to an earlier card payment or transfer, in the same currency, on any personal account or on the same joint account. The payments of the last 60 days before the money came are offered, the likely ones first and marked as such.
+  - Nothing is remembered for the person. A link can be undone, and it ends with its payment. What the money was before counts again: its category, whether it was excluded, and its pair if it was an own transfer.
+  - A payment without a category is counted and can be sorted out also in a later month in which money was paid back for it.
+  - The net worth and its gain do not depend on links. The runway does, because less was spent.
   - The payment shows what was paid back and the own part, the money its payment. Money paid back in a later month reduces the category in that month.
 - [ ] For an investing transfer the user says which investment account it went to.
 
@@ -201,7 +203,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, the payment it was paid back for, OTP's own id or a fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, the payment it was paid back for, whether they said that it is no split bill, OTP's own id or a fingerprint |
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
@@ -225,6 +227,7 @@ All limited to the signed-in user.
 | `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
 | `GET /api/transactions/{id}/payments` | what money received can have been paid back for |
 | `PUT`, `DELETE /api/transactions/{id}/paid-back-for` | link it to one of them, undo the link |
+| `PUT /api/transactions/{id}/split-declined` | suggest no payment for it any more |
 | `PUT /api/transactions/{id}/excluded` | keep it out of the figures, or include it again |
 | `GET /api/cashflow?from=&to=&account=&joint=` | all figures of the screen, converted on the server |
 | `GET /api/cashflow/categories/{id}?from=&to=&account=&joint=&page=` | the payments of a category, with its total, average and last six months |

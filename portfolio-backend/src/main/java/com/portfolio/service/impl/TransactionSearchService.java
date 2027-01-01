@@ -1,6 +1,6 @@
 package com.portfolio.service.impl;
 
-import com.portfolio.dto.statement.BillDto;
+import com.portfolio.dto.statement.BillPaymentDto;
 import com.portfolio.dto.statement.SearchTextDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionFilterDto;
@@ -105,11 +105,13 @@ public class TransactionSearchService {
         }
         String text = simplified(search.text());
         return one -> one.categoryId() != null && search.categories().contains(one.categoryId())
-                || Stream.concat(Stream.of(one.shop(), one.partner(), one.pocket()), namesOf(one.paidBackFor())).filter(Objects::nonNull).anyMatch(name -> simplified(name).contains(text));
+                || namesOf(one).filter(Objects::nonNull).anyMatch(name -> simplified(name).contains(text));
     }
 
-    private static Stream<String> namesOf(BillDto payment) {
-        return payment == null ? Stream.empty() : Stream.of(payment.shop(), payment.partner());
+    private static Stream<String> namesOf(TransactionDto one) {
+        BillPaymentDto payment = one.paidBackFor();
+        Stream<String> own = Stream.of(one.shop(), one.partner(), one.pocket());
+        return payment == null ? own : Stream.concat(own, Stream.of(payment.shop(), payment.partner()));
     }
 
     /** Without accents and capital letters. filter.ts does the same with the names of categories. */

@@ -61,14 +61,14 @@ class ExclusionServiceTest {
     @Test
     void testASplitBillIsExcludedFromEitherOfItsTransactions() {
         BankTransaction payment = new BankTransaction();
-        BankTransaction other = new BankTransaction();
         transaction.setPaidBackFor(payment);
         found();
-        when(transactions.findByPaidBackFor(payment)).thenReturn(List.of(transaction, other));
 
         service.exclude(user, 7L, true);
 
-        assertEquals(List.of(true, true, true), List.of(payment.isExcluded(), transaction.isExcluded(), other.isExcluded()));
+        assertEquals(List.of(true, true), List.of(payment.isExcluded(), transaction.isExcluded()));
+        transaction.setPaidBackFor(null);
+        assertFalse(transaction.isExcluded());
     }
 
     @Test

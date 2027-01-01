@@ -124,7 +124,7 @@ class SplitBillApiTest extends StatementApiSupport {
 
     @Test
     void noMoreCanBePaidBackThanThePaymentCost() throws Exception {
-        String token = with(GROCERY, HALF, received("2026-12-10", "6001.00"), received("2026-12-11", "6000.00").replace("12:00", "13:00"));
+        String token = with(GROCERY, HALF, row("Transfer", "2026-12-10", "Transfer from Another Person", "6001.00"), row("Transfer", "2026-12-11", "Transfer from Another Person", "6000.00"));
         link("6000", "-12000", token);
 
         assertEquals("More would be paid back than the payment cost", refused("6001", "-12000", token));
@@ -326,7 +326,7 @@ class SplitBillApiTest extends StatementApiSupport {
 
         assertEquals(List.of("Night Market", "Corner Grocery"), suggested("6000", token));
         get("/api/transactions/" + id("6000", token) + "/payments", token);
-        assertTrue(output.getAll().contains("BillDto"));
+        assertTrue(output.getAll().contains("PaymentsToChooseDto"));
         assertFalse(output.getAll().contains("Corner Grocery"));
         // nothing is linked by itself
         assertTrue(amount("6000", token).path("paidBackFor").isNull());
@@ -362,8 +362,11 @@ class SplitBillApiTest extends StatementApiSupport {
 
         JsonNode payments = get("/api/transactions/" + id("6000", token) + "/payments", token);
 
-        assertEquals(List.of("Corner Grocery", "Night Market", "I*** P***", "Long Ago"), shops(payments));
-        assertEquals("2026-12-05 -12000.0 CARD", payments.at("/0/day").asText() + " " + payments.at("/0/amount").asDouble() + " " + payments.at("/0/kind").asText());
+        assertEquals(List.of("Corner Grocery"), shops(payments.path("likely")));
+        assertEquals(List.of("Night Market", "I*** P***", "Long Ago"), shops(payments.path("others")));
+        assertEquals(60, payments.path("days").asInt());
+        assertEquals("2026-12-05 -12000.0 CARD", payments.at("/likely/0/day").asText() + " " + payments.at("/likely/0/amount").asDouble()
+                + " " + payments.at("/likely/0/kind").asText());
         assertEquals(400, send(to("/api/transactions/" + id("-12000", token) + "/payments").GET(), token).statusCode());
     }
 
@@ -411,5 +414,179 @@ class SplitBillApiTest extends StatementApiSupport {
 
         assertEquals("FROM_POCKET", amount("500", token).path("move").asText());
         assertTrue(amount("-12000", token).path("paidBack").isNull());
+    }
+
+    private void exclude(String amount, boolean excluded, String token) throws Exception {
+        assertEquals(200, put("/api/transactions/" + id(amount, token) + "/excluded", "{\"excluded\":%b}".formatted(excluded), token).statusCode());
+    }
+
+    private void undoImportUntil(String lastDay, String token) throws Exception {
+        for (JsonNode one : get("/api/statements", token)) {
+            if (one.path("lastDay").asText().equals(lastDay)) {
+                assertEquals(204, send(to("/api/statements/" + one.path("id").asLong()).DELETE(), token).statusCode());
+            }
+        }
+    }
+
+    /** As the link of the Cash flow screen asks for them. */
+    private String excludedCountedAndListed(String token) throws Exception {
+        return get(DECEMBER, token).path("excluded") + " " + get("/api/transactions?excluded=true", token).path("found");
+    }
+
+    @Test
+    void whetherTheMoneyItselfIsExcludedComesBackWhenTheLinkEnds() throws Exception {
+        String token = with(HALF);
+        saveConfirmed(HEADER + GROCERY, into(onlyAccount(token)), token);
+        exclude("-12000", true, token);
+        link("6000", "-12000", token);
+        assertEquals("2 2", excludedCountedAndListed(token));
+
+        undo("6000", token);
+        assertFalse(amount("6000", token).path("excluded").asBoolean());
+        assertEquals("1 1", excludedCountedAndListed(token));
+
+        link("6000", "-12000", token);
+        undoImportUntil("2026-12-05", token);
+        assertFalse(amount("6000", token).path("excluded").asBoolean());
+
+        // and the other way round
+        exclude("6000", true, token);
+        saveConfirmed(HEADER + GROCERY, into(onlyAccount(token)), token);
+        link("6000", "-12000", token);
+        assertEquals("0 0", excludedCountedAndListed(token));
+        undo("6000", token);
+        assertTrue(amount("6000", token).path("excluded").asBoolean());
+        assertEquals("1 1", excludedCountedAndListed(token));
+    }
+
+    private static final String OTHER_SIDE = row("Transfer", "2026-12-09", "To Invented Pair", "-6000.00");
+
+    @Test
+    void moneyLinkedByMistakeIsPairedWithItsOtherSideAtOnce() throws Exception {
+        String token = with(HALF);
+        saveConfirmed(HEADER + GROCERY, into(onlyAccount(token)), token);
+        link("6000", "-12000", token);
+        saveConfirmed(HEADER + OTHER_SIDE, account("Second", false), token);
+        assertTrue(amount("6000", token).path("pair").isNull());
+
+        undo("6000", token);
+
+        assertEquals("OWN_TRANSFER", amount("6000", token).at("/pair/type").asText());
+    }
+
+    @Test
+    void moneyIsPairedWhenItsPaymentIsDeleted() throws Exception {
+        String token = with(HALF);
+        saveConfirmed(HEADER + GROCERY, into(onlyAccount(token)), token);
+        link("6000", "-12000", token);
+        saveConfirmed(HEADER + OTHER_SIDE, account("Second", false), token);
+
+        undoImportUntil("2026-12-05", token);
+
+        assertEquals("OWN_TRANSFER", amount("6000", token).at("/pair/type").asText());
+    }
+
+    /** Whether money came from outside is not decided by a link. */
+    @Test
+    void theNetWorthTakesMoneyFromOutsideAsSuchAlsoWhenItIsLinked() throws Exception {
+        for (String transfer : List.of("6000", "-12000")) {
+            String token = with(row("Transfer", "2026-12-04", "To Invented Person", "-12000.00"), HALF);
+            categorise("-12000", "GROCERIES", token);
+            categorise(transfer, "OWN_TRANSFER", token);
+            JsonNode before = get(DECEMBER, token).path("netWorth");
+
+            link("6000", "-12000", token);
+
+            assertEquals(before, get(DECEMBER, token).path("netWorth"), transfer);
+        }
+    }
+
+    @Test
+    void aPaymentThatTurnsOutToBeAMoveToAPocketHasNothingPaidBack() throws Exception {
+        String token = with(TO_HOLIDAY, received("2026-12-09", "1000.00"));
+        link("1000", "-2000", token);
+
+        saveConfirmed(HEADER + SAVED_UP, into(onlyAccount(token)), token);
+
+        assertTrue(amount("1000", token).path("paidBackFor").isNull());
+        assertEquals("1 1000.0", get(DECEMBER, token).path("withoutCategory") + " " + get(DECEMBER, token).path("uncategorisedIn").asDouble());
+    }
+
+    @Test
+    void aMonthWithMoneyForAPaymentWithoutACategoryLeadsToThatPayment() throws Exception {
+        String token = with(GROCERY, received("2027-01-02", "4000.00"), received("2027-01-03", "3000.00"));
+        link("4000", "-12000", token);
+        link("3000", "-12000", token);
+
+        for (String period : List.of("from=2026-12-01&to=2027-01-31", "from=2027-01-01&to=2027-01-31")) {
+            JsonNode open = get("/api/uncategorised?" + period, token);
+            assertEquals(1, get("/api/cashflow?" + period, token).path("withoutCategory").asInt(), period);
+            assertEquals("1 " + id("-12000", token), open.path("lines").size() + " " + open.at("/lines/0/transactionId"), period);
+        }
+        assertEquals(-7000, get("/api/cashflow?from=2027-01-01&to=2027-01-31", token).path("uncategorisedOut").asDouble());
+        assertEquals(0, get("/api/uncategorised?from=2027-02-01&to=2027-02-28", token).path("lines").size());
+    }
+
+    private void declineSplit(String money, String token) throws Exception {
+        HttpResponse<String> response = put("/api/transactions/" + id(money, token) + "/split-declined", "", token);
+        assertEquals(204, response.statusCode(), response.body());
+    }
+
+    @Test
+    void moneyIsNoLongerSuggestedOnceTheUserSaysThatItIsNoSplitBill() throws Exception {
+        String token = with(GROCERY, HALF);
+
+        declineSplit("6000", token);
+
+        assertEquals(List.of(), suggested("6000", token));
+        saveConfirmed(HEADER + GROCERY + HALF + COFFEE, into(onlyAccount(token)), token);
+        assertEquals(List.of(), suggested("6000", token));
+        // linking by hand takes it back
+        link("6000", "-12000", token);
+        assertEquals(409, put("/api/transactions/" + id("6000", token) + "/split-declined", "", token).statusCode());
+        undo("6000", token);
+        assertEquals(List.of("Corner Grocery"), suggested("6000", token));
+
+        assertEquals(400, put("/api/transactions/" + id("-12000", token) + "/split-declined", "", token).statusCode());
+        assertEquals(404, put("/api/transactions/" + id("6000", token) + "/split-declined", "", signUp()).statusCode());
+    }
+
+    @Test
+    void moneyWithTheCategoryRememberedForItsPartnerIsStillSuggested() throws Exception {
+        String token = with(GROCERY, HALF, received("2026-12-20", "50.00"));
+        HttpResponse<String> all = put("/api/transactions/" + id("50", token) + "/category",
+                "{\"categoryId\":%d,\"all\":true}".formatted(standard("OTHER_INCOME", token)), token);
+        assertEquals(200, all.statusCode());
+        assertEquals(List.of("Corner Grocery"), suggested("6000", token));
+
+        categorise("6000", "GROCERIES", token);
+        assertEquals(List.of(), suggested("6000", token));
+    }
+
+    @Test
+    void moneyOnAJointAccountIsPaidBackForAPaymentThereOnly() throws Exception {
+        String token = with(GROCERY);
+        saveConfirmed(HEADER + HALF, account("Ours", true), token);
+        saveConfirmed(HEADER + GROCERY.replace("-12000", "-13000"), account("Theirs", true), token);
+
+        for (String payment : List.of("-12000", "-13000")) {
+            assertEquals("The payment has to be on one of your own accounts or on the same joint account, in the same currency", refused("6000", payment, token));
+        }
+        assertEquals("[] []", likely("6000", token) + " " + others("6000", token));
+    }
+
+    @Test
+    void moneyTakenOutOfAPocketIsNotPaidBack() throws Exception {
+        String token = with(GROCERY, TAKEN_OUT, BACK);
+
+        assertEquals("Only money received by transfer can be paid back for a payment", refused("500", "-12000", token));
+    }
+
+    private List<String> likely(String money, String token) throws Exception {
+        return shops(get("/api/transactions/" + id(money, token) + "/payments", token).path("likely"));
+    }
+
+    private List<String> others(String money, String token) throws Exception {
+        return shops(get("/api/transactions/" + id(money, token) + "/payments", token).path("others"));
     }
 }

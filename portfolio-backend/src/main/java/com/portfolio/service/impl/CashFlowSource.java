@@ -224,15 +224,20 @@ public class CashFlowSource {
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
-                if (pair != null && type == PairType.OWN_TRANSFER) {
-                    otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
-                } else if (type == null && category.getType() == CategoryType.TRANSFER) {
-                    otherSides.put(transaction.getId(),
-                            new OtherSide(null, OwnTransferService.missingSide(counted, imported) == MissingSide.OUTSIDE));
-                }
+            }
+            if (pair != null && type == PairType.OWN_TRANSFER) {
+                otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
+            } else if (type == null && isOwnTransfer(transaction)) {
+                otherSides.put(transaction.getId(),
+                        new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
             }
         }
         return new Meanings(categories, contributions, otherSides);
+    }
+
+    /** By its own category also when it is linked to a payment, because the net worth does not depend on links. */
+    private static boolean isOwnTransfer(BankTransaction transaction) {
+        return transaction.getCategory() != null && transaction.getCategory().getType() == CategoryType.TRANSFER;
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

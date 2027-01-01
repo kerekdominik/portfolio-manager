@@ -11,7 +11,7 @@
     }
   </small>
 } @else if (transaction.paidBackFor) {
-  <small class="paid-back-for">{{ 'paidBack.for' | t:{payment: billText(transaction.paidBackFor, transaction.currency, hidden)} }}</small>
+  <small class="paid-back-for">{{ 'paidBack.for' | t:{payment: paymentText(transaction.paidBackFor, transaction.currency, hidden)} }}</small>
   @if (current) {
     <small class="category"><app-category-label [category]="current">{{ categoryText(current) }}</app-category-label></small>
   }

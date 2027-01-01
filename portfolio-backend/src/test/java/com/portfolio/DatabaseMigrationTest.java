@@ -175,7 +175,7 @@ class DatabaseMigrationTest {
 
         migrate("19");
 
-        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from older.bank_transaction where paid_back_for_id is null", Integer.class));
+        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from older.bank_transaction where paid_back_for_id is null and not split_declined", Integer.class));
         jdbcTemplate.update("update older.bank_transaction set paid_back_for_id = 4000 where id = 4001");
         jdbcTemplate.update("delete from older.bank_transaction where id = 4000");
         assertEquals(List.of(4001L), jdbcTemplate.queryForList("select id from older.bank_transaction where paid_back_for_id is null", Long.class));

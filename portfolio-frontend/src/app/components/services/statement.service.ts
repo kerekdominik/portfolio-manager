@@ -71,13 +71,13 @@ export interface Transaction {
   /** the user keeps it out of the figures of the cash flow */
   excluded: boolean;
   /** the payment this money was paid back for, which gives it its category. Null if there is none */
-  paidBackFor: Bill | null;
+  paidBackFor: BillPayment | null;
   /** how much was paid back for this payment, null if nothing was */
   paidBack: number | null;
 }
 
 /** A payment that money was paid back for, or can be. */
-export interface Bill {
+export interface BillPayment {
   transactionId: number;
   day: string;
   kind: Transaction['kind'];
@@ -86,6 +86,15 @@ export interface Bill {
   partner: string | null;
   /** less than zero, in the currency of the money paid back */
   amount: number;
+}
+
+export interface PaymentsToChoose {
+  /** how many before the money was received are searched */
+  days: number;
+  /** those it is an equal share of, the nearest first */
+  likely: BillPayment[];
+  /** the newest first */
+  others: BillPayment[];
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -116,7 +125,7 @@ export interface TransactionPage {
   /** how many there are on all pages */
   found: number;
   /** what money received was probably paid back for, by its id and the nearest first */
-  suggestedPayments: Record<number, Bill[]>;
+  suggestedPayments: Record<number, BillPayment[]>;
 }
 
 export const TRANSACTION_ORDERS = ['NEWEST', 'OLDEST', 'LARGEST', 'SMALLEST'] as const;
@@ -322,9 +331,9 @@ export class StatementService {
     return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/excluded`, {excluded});
   }
 
-  /** The payments that money received can be paid back for, the likely ones first. */
-  paymentsFor(transactionId: number): Observable<Bill[]> {
-    return this.http.get<Bill[]>(`${this.url}/transactions/${transactionId}/payments`);
+  /** The payments that money received can be paid back for. */
+  paymentsFor(transactionId: number): Observable<PaymentsToChoose> {
+    return this.http.get<PaymentsToChoose>(`${this.url}/transactions/${transactionId}/payments`);
   }
 
   /** Says which payment the money was paid back for. */
@@ -334,6 +343,11 @@ export class StatementService {
 
   unlinkPayment(transactionId: number): Observable<void> {
     return this.http.delete<void>(`${this.url}/transactions/${transactionId}/paid-back-for`);
+  }
+
+  /** No payment is suggested for the money any more. */
+  declineSplit(transactionId: number): Observable<void> {
+    return this.http.put<void>(`${this.url}/transactions/${transactionId}/split-declined`, null);
   }
 
   /** The two sides are not paired again. */

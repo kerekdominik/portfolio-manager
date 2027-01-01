@@ -3,7 +3,7 @@ package com.portfolio.mapper;
 import com.portfolio.dto.category.UncategorisedDto.LineTransactionDto;
 import com.portfolio.dto.CashFlowDto.AccountDataDto;
 import com.portfolio.dto.statement.BankAccountDto;
-import com.portfolio.dto.statement.BillDto;
+import com.portfolio.dto.statement.BillPaymentDto;
 import com.portfolio.dto.statement.PocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
@@ -61,7 +61,7 @@ public interface BankMapper {
     @Mapping(target = "transactionId", source = "id")
     @Mapping(target = "day", expression = "java(payment.getCompletedAt().toLocalDate())")
     @Mapping(target = "partner", source = "partnerName")
-    BillDto toBill(BankTransaction payment);
+    BillPaymentDto toBillPayment(BankTransaction payment);
 
     /**
      * What a transaction counts as, and what a category would be remembered for.

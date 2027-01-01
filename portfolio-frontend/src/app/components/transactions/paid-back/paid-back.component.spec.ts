@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { setLanguage } from '../../../core/i18n/i18n';
-import { Bill, Transaction } from '../../services/statement.service';
+import { BillPayment, Transaction } from '../../services/statement.service';
 import { PaidBackComponent } from './paid-back.component';
 
 describe('PaidBackComponent', () => {
@@ -10,6 +10,7 @@ describe('PaidBackComponent', () => {
   let http: HttpTestingController;
   let element: HTMLElement;
   let changes: number;
+  let declines: number;
 
   const money = {
     id: 30, day: '2026-12-05', startedAt: '2026-12-05T08:00:00', balanceAfter: null, kind: 'TRANSFER', shop: null, partner: 'I*** F***', amount: 450, fee: 0,
@@ -17,8 +18,8 @@ describe('PaidBackComponent', () => {
     rememberedBy: 'PARTNER_RECEIVED', decideEachTime: false, investedIn: null, pair: null, missingSide: null, contribution: null, excluded: false,
     paidBackFor: null, paidBack: null
   } as Transaction;
-  const cafe: Bill = {transactionId: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', partner: null, amount: -900};
-  const sent: Bill = {transactionId: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, partner: null, amount: -1000};
+  const cafe: BillPayment = {transactionId: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', partner: null, amount: -900};
+  const sent: BillPayment = {transactionId: 11, day: '2026-12-01', kind: 'TRANSFER', shop: null, partner: null, amount: -1000};
 
   beforeEach(() => {
     TestBed.configureTestingModule({imports: [PaidBackComponent], providers: [provideHttpClient(), provideHttpClientTesting()]});
@@ -27,6 +28,8 @@ describe('PaidBackComponent', () => {
     element = fixture.nativeElement;
     changes = 0;
     fixture.componentInstance.changed.subscribe(() => changes++);
+    declines = 0;
+    fixture.componentInstance.declined.subscribe(() => declines++);
   });
 
   afterEach(() => {
@@ -35,7 +38,7 @@ describe('PaidBackComponent', () => {
     http.verify();
   });
 
-  function show(transaction: Partial<Transaction> = {}, suggested?: Bill[]) {
+  function show(transaction: Partial<Transaction> = {}, suggested?: BillPayment[]) {
     fixture.componentRef.setInput('transaction', {...money, ...transaction});
     fixture.componentRef.setInput('suggested', suggested);
     fixture.componentRef.setInput('disabled', false);
@@ -57,8 +60,8 @@ describe('PaidBackComponent', () => {
     fixture.detectChanges();
   }
 
-  function answer(payments: Bill[]) {
-    http.expectOne('/api/transactions/30/payments').flush(payments);
+  function answer(likely: BillPayment[], others: BillPayment[] = []) {
+    http.expectOne('/api/transactions/30/payments').flush({days: 60, likely, others});
     fixture.detectChanges();
   }
 
@@ -72,26 +75,29 @@ describe('PaidBackComponent', () => {
     }
   });
 
-  it('suggests nothing for what has a category or is excluded', () => {
+  it('suggests nothing for what is excluded', () => {
     show({}, [cafe]);
-    expect(buttons()).toEqual(['Confirm', 'Choose another']);
-    for (const known of [{categoryId: 21}, {excluded: true}]) {
-      show(known, [cafe]);
-      expect(buttons()).toEqual(['Paid back for…']);
-    }
+    expect(buttons()).toEqual(['Confirm', 'Choose another', 'Not a split bill']);
+    // the category can be the one remembered for the person
+    show({categoryId: 21}, [cafe]);
+    expect(buttons()).toHaveSize(3);
+    show({excluded: true}, [cafe]);
+    expect(buttons()).toEqual(['Paid back for…']);
   });
 
   it('lets the user choose another payment', () => {
     show({}, [cafe]);
     click('.choose');
     expect(text('[role=status]')).toBe('Loading the payments');
-    answer([cafe, sent]);
+    answer([cafe], [sent]);
 
     const select = element.querySelector('select')!;
     expect(select.labels![0].textContent).toContain('Payment it was paid back for');
     expect(Array.from(select.options, option => option.textContent)).toEqual([
       'Choose a payment', 'Bean Cafe · Dec 2, 2026 · Ft\u00a0900.00', 'Transfer · Dec 1, 2026 · Ft\u00a01,000.00'
     ]);
+    expect(Array.from(select.querySelectorAll('optgroup'), ({label}) => label)).toEqual(['Likely', 'Others']);
+    expect(text('.payment-form .hint')).toContain('60 days before');
     expect(element.querySelector<HTMLButtonElement>('.primary')!.disabled).toBeTrue();
     pick('11');
     click('.primary');
@@ -112,7 +118,7 @@ describe('PaidBackComponent', () => {
     http.expectOne('/api/transactions/30/paid-back-for').flush({error: 'More would be paid back than the payment cost'}, {status: 400, statusText: 'x'});
     fixture.detectChanges();
 
-    expect(text('.bill-form [role=alert]')).toBe('Többet fizetnének vissza, mint amennyibe a fizetés került');
+    expect(text('.payment-form [role=alert]')).toBe('Többet fizetnének vissza, mint amennyibe a fizetés került');
     expect(element.querySelector<HTMLButtonElement>('.primary')!.disabled).toBeFalse();
     expect(changes).toBe(0);
     click('.cancel');
@@ -130,8 +136,34 @@ describe('PaidBackComponent', () => {
 
     click('.again');
     answer([]);
-    expect(text('[role=status]')).toContain('no payment that cost as much');
+    expect(text('[role=status]')).toBe('In the 60 days before there is no payment that cost at least this much and of which this much is not paid back yet.');
     expect(element.querySelector('.primary')).toBeNull();
+  });
+
+  it('lets the user choose when several payments fit', () => {
+    show({}, [cafe, {...cafe, transactionId: 12}]);
+    expect(text('.suggestion p')).toBe('Probably paid back for one of 2 payments');
+    expect(buttons()).toEqual(['Choose the payment', 'Not a split bill']);
+    click('.choose');
+    answer([cafe, {...cafe, transactionId: 12}]);
+    expect(Array.from(element.querySelectorAll('optgroup'), ({label}) => label)).toEqual(['Likely']);
+  });
+
+  it('lets the user say that it is no split bill', () => {
+    show({}, [cafe]);
+    click('.decline');
+    const request = http.expectOne('/api/transactions/30/split-declined');
+    expect(request.request.method).toBe('PUT');
+    request.flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+    expect(text('[role=alert]')).toContain('could not be saved');
+    expect(declines).toBe(0);
+
+    click('.decline');
+    http.expectOne('/api/transactions/30/split-declined').flush(null);
+    fixture.detectChanges();
+    expect(declines).toBe(1);
+    expect(element.querySelector('[role=alert]')).toBeNull();
   });
 
   it('drops the payments when the user does not wait for them', () => {

@@ -13,11 +13,11 @@ import java.time.LocalDate;
  * @param partner the short name of who received a transfer, or the full one of a company. Null if it is not known
  * @param amount  less than zero, in the currency of the money paid back
  */
-public record BillDto(Long transactionId, LocalDate day, TransactionKind kind, String shop, String partner, BigDecimal amount) {
+public record BillPaymentDto(Long transactionId, LocalDate day, TransactionKind kind, String shop, String partner, BigDecimal amount) {
 
     /** Spring logs answers at debug level, and nothing from a statement may be logged. */
     @Override
     public String toString() {
-        return "BillDto";
+        return "BillPaymentDto";
     }
 }

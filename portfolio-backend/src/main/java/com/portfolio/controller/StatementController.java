@@ -3,10 +3,10 @@ package com.portfolio.controller;
 import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
-import com.portfolio.dto.statement.BillDto;
 import com.portfolio.dto.statement.ContributionDto;
 import com.portfolio.dto.statement.ExclusionDto;
 import com.portfolio.dto.statement.PaidBackForDto;
+import com.portfolio.dto.statement.PaymentsToChooseDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.SearchTextDto;
@@ -162,8 +162,8 @@ public class StatementController {
 
     @GetMapping("/transactions/{id}/payments")
     @Operation(summary = "Get the payments that this money can be paid back for",
-            description = "Those of the 60 days before. The ones it is an equal share of come first, then the newest.")
-    public List<BillDto> payments(@PathVariable long id, @AuthenticationPrincipal User user) {
+            description = "The likely ones are those it is an equal share of.")
+    public PaymentsToChooseDto payments(@PathVariable long id, @AuthenticationPrincipal User user) {
         return paidBack.payments(user, id);
     }
 
@@ -180,6 +180,13 @@ public class StatementController {
     @Operation(summary = "Say that this money was not paid back for the payment", description = "It gets back the category it had before.")
     public void unlinkPayment(@PathVariable long id, @AuthenticationPrincipal User user) {
         paidBack.undo(user, id);
+    }
+
+    @PutMapping("/transactions/{id}/split-declined")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Say that this money was not paid back for a split bill", description = "No payment is suggested for it any more. It can still be linked to one, which takes this back.")
+    public void declineSplit(@PathVariable long id, @AuthenticationPrincipal User user) {
+        paidBack.decline(user, id);
     }
 
     @GetMapping("/transactions")

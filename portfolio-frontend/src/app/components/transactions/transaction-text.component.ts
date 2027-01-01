@@ -8,7 +8,7 @@ import { Category } from '../services/category.service';
 import { Transaction } from '../services/statement.service';
 import { choiceName, KIND_NAMES, pairLabel } from './categories/category-labels';
 import { details } from './details';
-import { billText } from './paid-back/bill';
+import { paymentText } from './paid-back/payment-text';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
@@ -28,7 +28,7 @@ export class TransactionTextComponent {
   /** leaves the fee and the balance out */
   @Input() hidden = false;
   readonly pairLabel = pairLabel;
-  readonly billText = billText;
+  readonly paymentText = paymentText;
 
   get label(): string {
     const {move, shop, partner, kind} = this.transaction;
@@ -46,7 +46,7 @@ export class TransactionTextComponent {
     if (!paidBack) {
       return null;
     }
-    return this.hidden ? t('paidBack.partly') : t('paidBack.share', {amount: amount(paidBack, currency), own: amount(-paid - paidBack, currency)});
+    return this.hidden ? t('paidBack.partly') : t('paidBack.ownPart', {amount: amount(paidBack, currency), own: amount(-paid - paidBack, currency)});
   }
 
   get category(): Category | undefined {

@@ -1,6 +1,6 @@
 package com.portfolio.service.impl;
 
-import com.portfolio.dto.statement.BillDto;
+import com.portfolio.dto.statement.BillPaymentDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -35,6 +35,7 @@ import java.util.Optional;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,6 +60,8 @@ class PaidBackServiceTest {
     private BankTransactionRepository transactions;
     @Mock
     private OwnTransferService ownTransfers;
+    @Mock
+    private CategoryRuleService categoryRules;
     @Spy
     private BankMapper mapper = Mappers.getMapper(BankMapper.class);
     @InjectMocks
@@ -98,11 +101,11 @@ class PaidBackServiceTest {
         return payment;
     }
 
-    private Map<Long, List<BillDto>> suggestions(BankTransaction money, BankTransaction... payments) {
+    private Map<Long, List<BillPaymentDto>> suggestions(BankTransaction money, BankTransaction... payments) {
         return suggestions(List.of(money), List.of(payments));
     }
 
-    private Map<Long, List<BillDto>> suggestions(List<BankTransaction> received, List<BankTransaction> payments) {
+    private Map<Long, List<BillPaymentDto>> suggestions(List<BankTransaction> received, List<BankTransaction> payments) {
         lenient().when(transactions.findByIdsAndUser(anyCollection(), any())).thenReturn(received);
         lenient().when(transactions.findPayments(any(), any(), any())).thenReturn(payments);
         return service.suggestions(user, received.stream().map(this::dto).toList());
@@ -151,7 +154,7 @@ class PaidBackServiceTest {
         BankTransaction money = received(everyday, "6000");
 
         assertEquals(List.of(near.getId(), far.getId()),
-                suggestions(money, far, near, paidBack).get(money.getId()).stream().map(BillDto::transactionId).toList());
+                suggestions(money, far, near, paidBack).get(money.getId()).stream().map(BillPaymentDto::transactionId).toList());
     }
 
     @Test
@@ -176,6 +179,26 @@ class PaidBackServiceTest {
 
         assertEquals(Map.of(), service.suggestions(user, List.of(dto(known), dto(paid(everyday, "-12000", RECEIVED)))));
         verifyNoInteractions(transactions);
+    }
+
+    /** People who split bills send money for other things too, but an own transfer stays one. */
+    @ParameterizedTest
+    @CsvSource({"OTHER_INCOME, OTHER_INCOME, true", "OTHER_INCOME, GROCERIES, false", "OTHER_INCOME, , false", "OWN_TRANSFER, OWN_TRANSFER, false"})
+    void testTheCategoryRememberedForThePartnerDoesNotEndASuggestion(StandardCategory own, StandardCategory remembered, boolean suggested) {
+        BankTransaction money = received(everyday, "6000");
+        money.setPartnerHash("hash");
+        money.setCategory(category(own));
+        if (remembered != null) {
+            when(categoryRules.rules(user)).thenReturn(Map.of(CategoryKey.of(money), new CategoryChoice(category(remembered), null)));
+        }
+
+        assertEquals(suggested, !suggestions(money, paid(everyday, "-12000", RECEIVED)).isEmpty());
+    }
+
+    private static Category category(StandardCategory standard) {
+        Category category = new Category(standard);
+        category.setId(100L + standard.ordinal());
+        return category;
     }
 
     @Test
@@ -204,5 +227,7 @@ class PaidBackServiceTest {
 
         service.undo(user, money.getId());
         assertNull(money.getPaidBackFor());
+        assertFalse(money.isExcluded());
+        verify(ownTransfers).recognise(user);
     }
 }

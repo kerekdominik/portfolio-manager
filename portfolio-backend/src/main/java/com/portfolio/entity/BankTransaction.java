@@ -83,6 +83,9 @@ public class BankTransaction {
     @JoinColumn(name = "paid_back_for_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
     private BankTransaction paidBackFor;
+    /** The user said that this money was not paid back for a payment, so none is suggested. */
+    @Column(nullable = false)
+    private boolean splitDeclined;
 
     /** Null if it has none yet, and for money moved to or from a pocket. */
     @ManyToOne(fetch = FetchType.LAZY)
@@ -102,5 +105,10 @@ public class BankTransaction {
         this.account = statementImport.getAccount();
         this.statementImport = statementImport;
         this.fingerprint = fingerprint;
+    }
+
+    /** A split bill is excluded as a whole, so its payment decides. What the user said of the money itself counts again without the link. */
+    public boolean isExcluded() {
+        return paidBackFor == null ? excluded : paidBackFor.isExcluded();
     }
 }

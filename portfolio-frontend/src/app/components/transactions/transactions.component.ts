@@ -8,7 +8,7 @@ import { catchError, forkJoin, of, Subscription, switchMap, timer } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { Key, locale, t } from '../../core/i18n/i18n';
 import {
-  ALL_TRANSACTIONS, BankAccount, Bill, paramsOf, SearchText, StatementService, Transaction, TransactionFilter, TransactionPage
+  ALL_TRANSACTIONS, BankAccount, BillPayment, paramsOf, SearchText, StatementService, Transaction, TransactionFilter, TransactionPage
 } from '../services/statement.service';
 import { Category, CategoryService } from '../services/category.service';
 import { toIsoDate } from '../services/dates';
@@ -40,7 +40,7 @@ export class TransactionsComponent implements OnInit {
   linkRefused = false;
   transactions: Transaction[] = [];
   /** the payments that money received was probably paid back for, by its id */
-  suggestedPayments: Record<number, Bill[]> = {};
+  suggestedPayments: Record<number, BillPayment[]> = {};
   found = 0;
   more = false;
   loadingMore = false;
@@ -267,6 +267,10 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.categorised = null;
         const ids = new Set(changed);
+        if (!all || category.type === 'INVESTING') {
+          // a category remembered for a person does not say what this money is, any other does
+          this.dropSuggestions(changed);
+        }
         if (this.correctedMayNotFit || category.type === 'TRANSFER'
           || this.transactions.some(({id, contribution, paidBackFor}) => contribution && ids.has(id) || paidBackFor && ids.has(paidBackFor.transactionId))) {
           // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in, or the money paid back follows its payment
@@ -280,6 +284,11 @@ export class TransactionsComponent implements OnInit {
         this.correctionError = reason(err, t('transactions.correctFailed'));
       }
     });
+  }
+
+  /** The user has said what this money is. */
+  dropSuggestions(ids: number[]): void {
+    this.suggestedPayments = Object.fromEntries(Object.entries(this.suggestedPayments).filter(([id]) => !ids.includes(Number(id))));
   }
 
   edit(transaction: Transaction): void {

@@ -18,3 +18,10 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
+
+.suggestion .decline {
+  padding: 0 8px;
+  border-color: transparent;
+  font-size: 14px;
+  font-weight: 400;
+}

@@ -35,7 +35,7 @@ public record TransactionDto(Long id, LocalDate day, LocalDateTime startedAt, Tr
                              BigDecimal balanceAfter, String currency, String accountName, boolean inPockets, Move move, String pocket,
                              boolean madeByOther, boolean confirmed, Long categoryId, RememberedBy rememberedBy,
                              InvestmentAccount investedIn, TransferPairDto pair, MissingSide missingSide, boolean decideEachTime,
-                             Contribution contribution, boolean excluded, BillDto paidBackFor, BigDecimal paidBack) {
+                             Contribution contribution, boolean excluded, BillPaymentDto paidBackFor, BigDecimal paidBack) {
 
     public enum MissingSide {
         /** Moved out of tracking, or back. */
