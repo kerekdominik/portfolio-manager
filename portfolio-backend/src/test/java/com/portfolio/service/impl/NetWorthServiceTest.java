@@ -839,6 +839,38 @@ class NetWorthServiceTest {
         assertNull(netWorth(FEBRUARY, YearMonth.of(2027, 2)).runway());
     }
 
+    /** The money really came or went, only the runway is about what is usual. */
+    @Test
+    void testExcludedTransactionsLeaveEverythingButTheRunwayAsItWas() {
+        row(everyday, "2026-12-01", 0, 3_000, salary);
+        row(everyday, "2026-12-10", -400, 2_600, groceries);
+        row(everyday, "2027-01-10", -600, 2_000, groceries);
+        row(everyday, "2027-02-10", -300, 1_700, investing);
+        otherSides.put(row(everyday, "2027-02-11", -100, 1_600, ownTransfer).getId(), new OtherSide(null, true));
+        otherSides.put(row(everyday, "2027-02-12", -50, 1_550, ownTransfer).getId(), new OtherSide(null, false));
+        YearMonth[] fullMonths = {YearMonth.of(2026, 12), YearMonth.of(2027, 1)};
+        NetWorthDto before = netWorth(FEBRUARY, fullMonths);
+        assertTrue(before.marketGainsMissing());
+        assertAmount(0, before.gain());
+
+        rows.get(everyday).stream().skip(2).forEach(row -> row.setExcluded(true));
+        NetWorthDto after = netWorth(FEBRUARY, fullMonths);
+
+        assertEquals(before.gain(), after.gain());
+        assertEquals(before.cash(), after.cash());
+        assertEquals(before.movedOut(), after.movedOut());
+        assertEquals(before.betweenAccounts(), after.betweenAccounts());
+        assertEquals(before.months(), after.months());
+        // 1,550 at 200 a month instead of 500
+        assertEquals(new BigDecimal("7.8"), after.runway().months());
+
+        saved(1, "2027-01-01", 1, 500);
+        NetWorthDto tracked = netWorth(FEBRUARY);
+        rows.get(everyday).forEach(row -> row.setExcluded(false));
+        assertEquals(netWorth(FEBRUARY), tracked);
+        assertAmount(300, tracked.brokerCash());
+    }
+
     @Test
     void testPocketsAreCash() {
         row(everyday, "2026-12-01", 0, 1_000, salary);

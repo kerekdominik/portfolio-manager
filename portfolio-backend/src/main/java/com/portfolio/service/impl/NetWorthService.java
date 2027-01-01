@@ -66,7 +66,7 @@ public class NetWorthService {
         BigDecimal ownedAlready = worth.ownedAlready(start, end);
         BigDecimal inTransit = worth.inTransit(end);
         boolean marketGainsMissing = !portfolio.isKnownOn(start);
-        BigDecimal fromInvestments = marketGainsMissing ? data.entries().totals(data.period()).invested()
+        BigDecimal fromInvestments = marketGainsMissing ? data.entries().allInvested(data.period())
                 : minus(minus(plus(holdings, inTransit), plus(worth.portfolio(start), worth.inTransit(start))), ownedAlready);
         BigDecimal changeOfCash = minus(cash, worth.trackedCash(start));
         BigDecimal movedAway = minus(plus(movedOut, betweenAccounts), plus(openings, movedIn));

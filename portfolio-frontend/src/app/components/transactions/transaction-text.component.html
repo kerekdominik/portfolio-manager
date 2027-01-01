@@ -13,7 +13,7 @@
 } @else if (contribution) {
   <small class="contribution">{{ contribution | t }}</small>
 } @else if (!transaction.move) {
-  <small class="category" [class.needs-category]="!current || lacksPlace">
+  <small class="category" [class.needs-category]="needsCategory">
     @if (current) {
       <app-category-label [category]="current">{{ categoryText(current) }}</app-category-label>
     } @else {
@@ -23,6 +23,9 @@
   @if (missingSide; as text) {
     <small class="outside">{{ text | t }}</small>
   }
+}
+@if (transaction.excluded) {
+  <small class="excluded">{{ 'transactions.excluded' | t }}</small>
 }
 @if (transaction.inPockets || transaction.move) {
   <small class="pocket">

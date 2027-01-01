@@ -68,6 +68,8 @@ export interface Transaction {
   missingSide: 'OUTSIDE' | 'NOT_UPLOADED' | null;
   /** Who paid it into a joint account. NONE if its category counts, null if the user cannot say so */
   contribution: 'BY_USER' | 'BY_OTHERS' | 'NONE' | null;
+  /** the user keeps it out of the figures of the cash flow */
+  excluded: boolean;
 }
 
 /** The other side of money moved between two accounts of the user. */
@@ -213,14 +215,18 @@ export class StatementService {
   /**
    * @param account null for all accounts
    * @param withoutCategory only those that need a category
+   * @param excluded only those the user has excluded
    */
-  transactions(page: number, account: number | null, withoutCategory = false): Observable<TransactionPage> {
+  transactions(page: number, account: number | null, withoutCategory = false, excluded = false): Observable<TransactionPage> {
     let params = new HttpParams().set('page', page);
     if (account !== null) {
       params = params.set('account', account);
     }
     if (withoutCategory) {
       params = params.set('withoutCategory', true);
+    }
+    if (excluded) {
+      params = params.set('excluded', true);
     }
     return this.http.get<TransactionPage>(`${this.url}/transactions`, {params});
   }
@@ -262,6 +268,11 @@ export class StatementService {
   /** @param byUser whether the user paid the money into the joint account. If someone else did, it loses its category as well. Answers with the transaction as it is now */
   markContribution(transactionId: number, byUser: boolean): Observable<Transaction> {
     return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/contribution`, {byUser});
+  }
+
+  /** Keeps it out of the figures of the cash flow, or includes it again. Answers with the transaction as it is now */
+  exclude(transactionId: number, excluded: boolean): Observable<Transaction> {
+    return this.http.put<Transaction>(`${this.url}/transactions/${transactionId}/excluded`, {excluded});
   }
 
   /** The two sides are not paired again. */

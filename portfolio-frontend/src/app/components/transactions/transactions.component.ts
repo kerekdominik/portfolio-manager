@@ -5,7 +5,7 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { t } from '../../core/i18n/i18n';
+import { Key, t } from '../../core/i18n/i18n';
 import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
 import { Category, CategoryService } from '../services/category.service';
 import { reason } from '../services/reason';
@@ -27,6 +27,8 @@ export class TransactionsComponent implements OnInit {
   account: number | null = null;
   /** only those that need a category */
   withoutCategory = false;
+  /** only those the user has excluded from the figures */
+  onlyExcluded = false;
   transactions: Transaction[] = [];
   more = false;
   loadingMore = false;
@@ -45,6 +47,9 @@ export class TransactionsComponent implements OnInit {
   /** the id of the transaction the user says they paid in or not, if that is not saved yet */
   marking: number | null = null;
 
+  /** the transaction that could not be excluded or included again, and why */
+  exclusionError: { id: number; reason: string } | null = null;
+
   private page = 0;
   private request?: Subscription;
   private readonly statements = inject(StatementService);
@@ -56,13 +61,14 @@ export class TransactionsComponent implements OnInit {
     // another screen can link to a part of the list
     const {queryParamMap} = this.route.snapshot;
     this.withoutCategory = queryParamMap.get('withoutCategory') === 'true';
+    this.onlyExcluded = queryParamMap.get('excluded') === 'true';
     this.account = Number(queryParamMap.get('account')) || null;
     this.load();
   }
 
   load(): void {
     this.start();
-    this.request = forkJoin([this.statements.accounts(), this.categoryService.list(), this.statements.transactions(0, this.account, this.withoutCategory)])
+    this.request = forkJoin([this.statements.accounts(), this.categoryService.list(), this.statements.transactions(0, this.account, this.withoutCategory, this.onlyExcluded)])
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: ([accounts, categories, page]) => {
           this.accounts = accounts;
@@ -83,9 +89,14 @@ export class TransactionsComponent implements OnInit {
     this.reload();
   }
 
+  filterExcluded(onlyExcluded: boolean): void {
+    this.onlyExcluded = onlyExcluded;
+    this.reload();
+  }
+
   private reload(): void {
     this.start();
-    this.request = this.statements.transactions(0, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(0, this.account, this.withoutCategory, this.onlyExcluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.show(page),
       error: err => this.fail(err)
     });
@@ -94,7 +105,7 @@ export class TransactionsComponent implements OnInit {
   loadMore(): void {
     this.loadingMore = true;
     this.moreFailed = false;
-    this.request = this.statements.transactions(this.page + 1, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(this.page + 1, this.account, this.withoutCategory, this.onlyExcluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page++;
         this.transactions = [...this.transactions, ...page.transactions];
@@ -121,6 +132,7 @@ export class TransactionsComponent implements OnInit {
     this.marking = null;
     this.categorised = transaction.id;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   mark(transaction: Transaction, byUser: boolean): void {
@@ -130,6 +142,7 @@ export class TransactionsComponent implements OnInit {
     this.correcting = true;
     this.correctionError = '';
     this.marking = transaction.id;
+    this.exclusionError = null;
     this.statements.markContribution(transaction.id, byUser).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: marked => {
         this.correcting = false;
@@ -143,6 +156,30 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
+  exclude({id, excluded}: Transaction): void {
+    this.edited = null;
+    this.categorised = null;
+    this.undoing = null;
+    this.marking = null;
+    this.correcting = true;
+    this.exclusionError = null;
+    this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: changed => {
+        this.correcting = false;
+        if (this.withoutCategory || this.onlyExcluded) {
+          // it may be no longer in this part of the list
+          this.reload();
+          return;
+        }
+        this.transactions = this.transactions.map(listed => listed.id === id ? changed : listed);
+      },
+      error: err => {
+        this.correcting = false;
+        this.exclusionError = {id, reason: reason(err, t('transactions.correctFailed'))};
+      }
+    });
+  }
+
   /** The two sides can be on different pages and can have found others, so the list is loaded again. */
   undoPair(transaction: Transaction): void {
     this.edited = null;
@@ -151,6 +188,7 @@ export class TransactionsComponent implements OnInit {
     this.correctionError = '';
     this.marking = null;
     this.undoing = transaction.id;
+    this.exclusionError = null;
     this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.correcting = false;
@@ -192,6 +230,7 @@ export class TransactionsComponent implements OnInit {
     this.edited = transaction.id;
     this.madeByOther = transaction.madeByOther;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   correct(transaction: Transaction, typed: string): void {
@@ -229,6 +268,7 @@ export class TransactionsComponent implements OnInit {
     this.categorised = null;
     this.undoing = null;
     this.marking = null;
+    this.exclusionError = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }
@@ -238,6 +278,13 @@ export class TransactionsComponent implements OnInit {
     this.transactions = page.transactions;
     this.more = page.more;
     this.state = page.transactions.length ? 'ready' : 'empty';
+  }
+
+  get emptyText(): Key {
+    if (this.onlyExcluded || this.withoutCategory) {
+      return 'transactions.noneFits';
+    }
+    return this.account === null ? 'transactions.empty' : 'transactions.emptyAccount';
   }
 
   private fail(err: unknown): void {

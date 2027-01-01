@@ -135,6 +135,11 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* the text of the transaction says it too */
+.numbers.excluded b {
+  text-decoration: line-through;
+}
+
 small {
   display: block;
   color: var(--app-muted);

@@ -26,6 +26,7 @@ import java.util.List;
  * @param uncategorisedIn  the money in without a category, which is in no other figure
  * @param uncategorisedOut the money out without a category, fees included
  * @param withoutRate     how many are in no figure because no exchange rate is known for their day
+ * @param excluded        how many the user has excluded, so that they are only in the net worth, or in the balance of joint accounts
  * @param oldRateDay      the day of the last known rate if some later amounts had to be converted at it, otherwise null
  * @param accounts        all accounts of the view, also if one was chosen
  * @param incomplete      the months of the period for which the data of an account is missing or ends early
@@ -39,7 +40,7 @@ import java.util.List;
 public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, int transactions, BigDecimal moneyIn,
                           BigDecimal moneyOut, BigDecimal saved, BigDecimal savingsRate, BigDecimal invested, BigDecimal fees,
                           List<CategoryAmountDto> spending, List<CategoryAmountDto> income, int withoutCategory, BigDecimal uncategorisedIn,
-                          BigDecimal uncategorisedOut, int withoutRate, LocalDate oldRateDay,
+                          BigDecimal uncategorisedOut, int withoutRate, int excluded, LocalDate oldRateDay,
                           List<AccountDataDto> accounts, List<IncompleteDto> incomplete, List<MonthDto> months,
                           ChangesDto changes, boolean hasJointAccount, ContributionsDto contributions, BalanceDto balance,
                           NetWorthDto netWorth) {

@@ -72,7 +72,8 @@ button,
   margin-top: 12px;
 }
 
-.warning {
+.warning,
+.note {
   display: block;
   margin: 8px 0;
   font-size: 14px;
@@ -84,7 +85,8 @@ button,
 }
 
 /* a line of its own on a narrow screen */
-.warning .button {
+.warning .button,
+.note .button {
   margin-top: 8px;
 }
 

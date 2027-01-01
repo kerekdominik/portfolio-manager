@@ -139,6 +139,25 @@ class DatabaseMigrationTest {
                 select paid_from_outside from older.portfolio_asset union all select paid_from_outside from older.manual_sale""", Boolean.class));
     }
 
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void transactionsFromBeforeAreNotExcluded() {
+        migrate("17");
+        jdbcTemplate.update("""
+                insert into older.users (id, username, email, password, first_name, last_name) values (3, 'c', 'c@example.com', 'x', 'C', 'B')""");
+        jdbcTemplate.update("insert into older.bank_account (id, user_id, bank, currency, name, joint) values (3000, 3, 'REVOLUT', 'HUF', 'Mine', false)");
+        jdbcTemplate.update("""
+                insert into older.statement_import (id, account_id, imported_at, first_day, last_day, row_count)
+                values (3000, 3000, now(), '2026-12-01', '2026-12-01', 1)""");
+        jdbcTemplate.update("""
+                insert into older.bank_transaction (account_id, import_id, kind, started_at, completed_at, amount, fee, fingerprint)
+                values (3000, 3000, 'CARD', '2026-12-01', '2026-12-01', -100, 0, 'x')""");
+
+        migrate("18");
+
+        assertEquals(List.of(false), jdbcTemplate.queryForList("select excluded from older.bank_transaction", Boolean.class));
+    }
+
     /** In a schema of its own, next to the one that is up to date. */
     private void migrate(String version) {
         Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())

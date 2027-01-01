@@ -130,6 +130,8 @@ describe('TransactionsComponent', () => {
     expect(rows()).toHaveSize(1);
   });
 
+  const text = (selector: string) => page.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+
   const click = (selector: string) => {
     page.querySelector<HTMLElement>(selector)!.click();
     fixture.detectChanges();
@@ -262,7 +264,7 @@ describe('TransactionsComponent', () => {
     http.expectOne('/api/transactions/10/category').flush({changed: [10]});
     http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false});
     fixture.detectChanges();
-    expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
+    expect(page.querySelector('.empty')!.textContent).toContain('No transaction fits your choices.');
   });
 
   it('shows both sides of transfers between own accounts, and lets the user undo one', () => {
@@ -408,5 +410,118 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
 
     expect(rows()[0]).toContain('Groceries');
+  });
+
+  it('excludes a transaction from the figures and includes it again', () => {
+    respond([{...coffee, categoryId: 21}, rent]);
+    expect(text('.exclude')).toBe('Exclude');
+    expect(page.querySelector('.exclude')!.getAttribute('aria-label')).toBe('Exclude the transaction of Dec 2, 2026 from the figures');
+    expect(page.querySelector('.excluded')).toBeNull();
+
+    click('.exclude');
+    const request = http.expectOne('/api/transactions/10/excluded');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({excluded: true});
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeTrue();
+    request.flush({...coffee, categoryId: 21, excluded: true});
+    fixture.detectChanges();
+
+    expect(rows()[0]).toContain('Excluded from the figures');
+    expect(rows()[0]).toContain('Groceries');
+    expect(page.querySelectorAll('small.excluded')).toHaveSize(1);
+    expect(page.querySelectorAll('.numbers.excluded')).toHaveSize(1);
+    expect(text('.exclude')).toBe('Include');
+
+    click('.exclude');
+    const back = http.expectOne('/api/transactions/10/excluded');
+    expect(back.request.body).toEqual({excluded: false});
+    back.flush({...coffee, categoryId: 21});
+    fixture.detectChanges();
+    expect(page.querySelector('.excluded')).toBeNull();
+  });
+
+  it('needs no category for an excluded transaction, and offers to exclude own transfers too', () => {
+    respond([{...coffee, excluded: true}, {...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}, withdrawal]);
+
+    expect(page.querySelector('.needs-category')).toBeNull();
+    expect(rows()[0]).toContain('No category');
+    expect(page.querySelectorAll('.exclude')).toHaveSize(3);
+  });
+
+  it('says at the transaction that it could not be excluded', () => {
+    respond([rent, coffee]);
+    page.querySelectorAll<HTMLButtonElement>('.exclude')[1].click();
+    http.expectOne('/api/transactions/10/excluded').flush(null, {status: 500, statusText: 'x'});
+    fixture.detectChanges();
+
+    expect(page.querySelectorAll('.transaction')[1].querySelector('[role=alert]')!.textContent).toContain('could not be saved');
+    expect(page.querySelectorAll('[role=alert]')).toHaveSize(1);
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeFalse();
+  });
+
+  it('can list only the excluded ones, also from a link, and starts over when one is included again', () => {
+    respond([coffee, rent]);
+    TestBed.inject(ActivatedRoute).snapshot = {queryParamMap: convertToParamMap({excluded: 'true'})} as ActivatedRouteSnapshot;
+    fixture.componentInstance.ngOnInit();
+    http.expectOne('/api/bank-accounts').flush([everyday, ours]);
+    http.expectOne('/api/categories').flush([groceries]);
+    http.expectOne('/api/transactions?page=0&excluded=true').flush({transactions: [{...coffee, excluded: true}], more: false});
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('.only-excluded')!.checked).toBeTrue();
+
+    click('.exclude');
+    http.expectOne('/api/transactions/10/excluded').flush(coffee);
+    http.expectOne('/api/transactions?page=0&excluded=true').flush({transactions: [], more: false});
+    fixture.detectChanges();
+    expect(text('.empty')).toBe('No transaction fits your choices.');
+
+    click('.only-excluded');
+    http.expectOne('/api/transactions?page=0').flush({transactions: [coffee], more: false});
+    fixture.detectChanges();
+    expect(rows()).toHaveSize(1);
+  });
+
+  it('starts over after excluding one of those that need a category', () => {
+    respond([coffee, rent]);
+    click('.without-category');
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [coffee], more: false});
+    fixture.detectChanges();
+
+    click('.exclude');
+    http.expectOne('/api/transactions/10/excluded').flush({...coffee, excluded: true});
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false});
+    fixture.detectChanges();
+
+    expect(text('.empty')).toBe('No transaction fits your choices.');
+  });
+
+  it('closes an open form when a transaction is excluded, and takes an old error away with the next action', () => {
+    respond([{...coffee, contribution: 'BY_OTHERS'}, {...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}, withdrawal]);
+    const failToExclude = () => {
+      click('.exclude');
+      http.expectOne('/api/transactions/10/excluded').flush(null, {status: 500, statusText: 'x'});
+      fixture.detectChanges();
+      expect(page.querySelectorAll('[role=alert]')).toHaveSize(1);
+      expect(page.querySelector('form')).toBeNull();
+    };
+    click('.edit-category');
+    expect(page.querySelector('.category-form')).not.toBeNull();
+    failToExclude();
+    expect(page.querySelector('.category-form')).toBeNull();
+
+    for (const action of ['.edit-category', '.edit', '.mark', '.undo-pair']) {
+      click(action);
+      expect(page.querySelector('[role=alert]')).withContext(action).toBeNull();
+      http.match(request => request.method !== 'GET').forEach(request => request.flush(null, {status: 500, statusText: 'x'}));
+      fixture.detectChanges();
+      failToExclude();
+    }
+  });
+
+  it('fits a phone of 360 px with an excluded transaction', () => {
+    page.style.cssText = 'display: block; width: 360px';
+    respond([{...coffee, shop: 'S'.repeat(100), amount: -12345678.55, excluded: true}]);
+
+    expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
 });

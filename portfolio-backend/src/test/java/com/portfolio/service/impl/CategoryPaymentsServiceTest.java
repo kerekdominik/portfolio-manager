@@ -169,6 +169,25 @@ class CategoryPaymentsServiceTest {
     }
 
     @Test
+    void testAnExcludedPaymentIsNeitherInWhatChangedNorInTheAverage() {
+        BankTransaction before = transaction(everyday, "2026-10-06", "-5000", groceries);
+        BankTransaction now = transaction(everyday, "2026-11-06", "-7000", groceries);
+        before.setExcluded(true);
+        now.setExcluded(true);
+        found(transaction(everyday, "2026-09-05", "-100", groceries), transaction(everyday, "2026-10-05", "-200", groceries), before,
+                transaction(everyday, "2026-11-05", "-300", groceries), now);
+
+        CategoryPaymentsDto payments = november(groceries);
+
+        assertEquals(new UsualDto(months("2026-09", "2026-10"), new BigDecimal("150.00")), payments.usual());
+        assertEquals(new BigDecimal("300.00"), payments.category().amount());
+        CategoryChangeDto change = new CashFlowService(source, mock(NetWorthService.class), CATEGORY_MAPPER, BANK_MAPPER).cashFlow(user, FIRST, LAST, null)
+                .changes().categories().get(0);
+        assertEquals(new BigDecimal("300.00"), change.amount());
+        assertEquals(new BigDecimal("150.00"), change.usual());
+    }
+
+    @Test
     void testComparesOnlyOneMonthAndOnlyWithCompleteOnes() {
         found(transaction(everyday, "2026-11-05", "-300", groceries));
 

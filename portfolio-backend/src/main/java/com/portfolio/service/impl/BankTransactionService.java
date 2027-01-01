@@ -82,11 +82,12 @@ public class BankTransactionService {
     /**
      * @param accountId       null for all accounts
      * @param withoutCategory only those that need a category
+     * @param excluded        only those the user has excluded
      */
-    public TransactionPageDto transactions(User user, Long accountId, boolean withoutCategory, int page) {
+    public TransactionPageDto transactions(User user, Long accountId, boolean withoutCategory, boolean excluded, int page) {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
-        Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
+        Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, excluded, PageRequest.of(page, PAGE_SIZE));
         return new TransactionPageDto(listed(user, found.getContent()).stream().map(ListedTransaction::dto).toList(), found.hasNext());
     }
 
