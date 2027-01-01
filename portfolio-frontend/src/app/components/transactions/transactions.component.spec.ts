@@ -865,4 +865,105 @@ describe('TransactionsComponent', () => {
 
     expect(page.scrollWidth).toBeLessThanOrEqual(360);
   });
+
+  describe('with a split bill', () => {
+    const bill = {transactionId: 10, day: '2026-12-02', kind: 'CARD', shop: 'Bean Cafe', partner: null, amount: -900};
+    const payment = {...coffee, categoryId: 21};
+    const money = {...coffee, id: 30, day: '2026-12-05', kind: 'TRANSFER', shop: null, partner: 'I*** F***', amount: 450, rememberedBy: 'PARTNER_RECEIVED'};
+
+    function respondWith(transactions: object[], suggestedPayments: object) {
+      http.expectOne('/api/bank-accounts').flush([everyday, ours]);
+      http.expectOne('/api/categories').flush([groceries, pets, investing]);
+      http.expectOne('/api/transactions?page=0').flush({transactions, more: false, found: transactions.length, suggestedPayments});
+      fixture.detectChanges();
+    }
+
+    it('suggests the payment and links the two once the user confirms it', () => {
+      respondWith([money, payment], {30: [bill]});
+      expect(text('.suggestion p')).toBe('Probably paid back for Bean Cafe · Dec 2, 2026 · Ft 900.00');
+      expect(rows()[1]).not.toContain('aid back');
+
+      click('.confirm');
+      const request = http.expectOne('/api/transactions/30/paid-back-for');
+      expect(request.request.method).toBe('PUT');
+      expect(request.request.body).toEqual({paymentId: 10});
+      request.flush(null);
+      answer('/api/transactions?page=0', [{...money, categoryId: 21, rememberedBy: null, paidBackFor: bill}, {...payment, paidBack: 450}]);
+
+      expect(rows()[0]).toContain('Paid back for Bean Cafe · Dec 2, 2026 · Ft 900.00');
+      expect(rows()[0]).toContain('Groceries');
+      expect(rows()[1]).toContain('Paid back: Ft 450.00 · Your own part: Ft 450.00');
+      expect(page.querySelector('.suggestion')).toBeNull();
+      // it has the category of the payment
+      expect(page.querySelectorAll('.edit-category')).toHaveSize(1);
+    });
+
+    it('says nothing of a missing category if the payment has none', () => {
+      respondWith([{...money, paidBackFor: bill}, coffee], {});
+      expect(rows()[0]).not.toContain('No category');
+      expect(rows()[1]).toContain('No category');
+    });
+
+    it('asks again when the rest of the bill changes too', () => {
+      const linked = {...money, categoryId: 21, paidBackFor: bill};
+      const paid = {...payment, paidBack: 450};
+      respondWith([linked, paid], {});
+
+      for (const [row, id] of [[0, 30], [1, 10]]) {
+        page.querySelectorAll<HTMLElement>('.exclude')[row].click();
+        http.expectOne(`/api/transactions/${id}/excluded`).flush({...linked, excluded: true});
+        answer('/api/transactions?page=0', [linked, paid]);
+      }
+
+      correctFirst('22');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/10/category').flush({changed: [10]});
+      answer('/api/transactions?page=0', [{...linked, categoryId: 22}, {...paid, categoryId: 22}]);
+      expect(rows()[0]).toContain('Pets');
+    });
+
+    it('asks again when the category changes of a payment on another page', () => {
+      const another = {...coffee, id: 40};
+      respondWith([{...money, categoryId: 21, paidBackFor: bill}, another], {});
+      correctFirst('22');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/40/category').flush({changed: [40, 10]});
+      answer('/api/transactions?page=0', [{...money, categoryId: 22, paidBackFor: bill}, {...another, categoryId: 22}]);
+      expect(rows()[0]).toContain('Pets');
+    });
+
+    it('takes the suggestions of the next page too', () => {
+      respond([money], true);
+      click('.more');
+      http.expectOne('/api/transactions?page=1').flush({transactions: [{...money, id: 31}], more: false, found: 2, suggestedPayments: {31: [bill]}});
+      fixture.detectChanges();
+      expect(page.querySelectorAll('.transaction')[1].querySelector('.suggestion')).not.toBeNull();
+    });
+
+    it('suggests nothing any more once the user gives the money a category or says that it is no split bill', () => {
+      respondWith([money, {...money, id: 31}], {30: [bill], 31: [bill]});
+      correctFirst('21');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/30/category').flush({changed: [30]});
+      fixture.detectChanges();
+      expect(page.querySelectorAll('.suggestion')).toHaveSize(1);
+
+      click('.decline');
+      http.expectOne('/api/transactions/31/split-declined').flush(null);
+      fixture.detectChanges();
+      expect(page.querySelector('.suggestion')).toBeNull();
+      expect(page.querySelectorAll<HTMLButtonElement>('.choose')[1].disabled).toBeFalse();
+    });
+
+    it('still suggests the payment when the category is remembered for the person', () => {
+      respondWith([money], {30: [bill]});
+      correctFirst('21');
+      click('.all-same');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/30/category').flush({changed: [30]});
+      fixture.detectChanges();
+      expect(rows()[0]).toContain('Groceries');
+      expect(page.querySelector('.suggestion')).not.toBeNull();
+    });
+  });
 });

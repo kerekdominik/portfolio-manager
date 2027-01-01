@@ -1,0 +1,71 @@
+@let fitting = suggestions;
+@if (transaction.paidBackFor) {
+  <button type="button" class="unlink" [disabled]="disabled || saving" (click)="undo()"
+          [attr.aria-label]="'paidBack.undoOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.undo' | t }}</button>
+} @else if (choosing) {
+  <form class="correction payment-form" (submit)="$event.preventDefault(); link(chosen)">
+    @switch (state) {
+      @case ('loading') {
+        <output class="hint">{{ 'paidBack.loading' | t }}</output>
+      }
+      @case ('error') {
+        <p class="failure" role="alert">{{ 'paidBack.loadFailed' | t }}</p>
+        <button type="button" class="again" (click)="choose()">{{ 'common.tryAgain' | t }}</button>
+      }
+      @case ('empty') {
+        <output class="hint">{{ 'paidBack.none' | t:{days: payments.days} }}</output>
+      }
+      @case ('ready') {
+        <label class="field">{{ 'paidBack.payment' | t }}
+          <select #payment [disabled]="saving" (change)="chosen = +payment.value || null">
+            <option value="">{{ 'paidBack.pick' | t }}</option>
+            @for (group of [{label: 'paidBack.likely' | t, payments: payments.likely}, {label: 'paidBack.others' | t, payments: payments.others}]; track $index) {
+              @if (group.payments.length) {
+                <optgroup [label]="group.label">
+                  @for (one of group.payments; track one.transactionId) {
+                    <option [value]="one.transactionId">{{ textOf(one) }}</option>
+                  }
+                </optgroup>
+              }
+            }
+          </select>
+        </label>
+        <p class="hint">{{ 'paidBack.hint' | t:{days: payments.days} }}</p>
+      }
+    }
+    <ng-container [ngTemplateOutlet]="failure"></ng-container>
+    <span class="links">
+      @if (state === 'ready') {
+        <button type="submit" class="primary" [disabled]="saving || !chosen">{{ 'common.save' | t }}</button>
+      }
+      <button type="button" class="cancel" [disabled]="saving" (click)="stop()">{{ 'common.cancel' | t }}</button>
+    </span>
+  </form>
+} @else if (fitting.length) {
+  @let only = fitting.length === 1 ? textOf(fitting[0]) : null;
+  <div class="suggestion">
+    @if (only) {
+      <p>{{ 'paidBack.probably' | t:{payment: only} }}</p>
+      <button type="button" class="confirm" [disabled]="disabled || saving" (click)="link(fitting[0].transactionId)"
+              [attr.aria-label]="'paidBack.confirmOf' | t:{day: (transaction.day | day), payment: only}">{{ 'paidBack.confirm' | t }}</button>
+    } @else {
+      <p>{{ 'paidBack.severalFit' | t:{count: fitting.length} }}</p>
+    }
+    <button type="button" class="choose" [disabled]="disabled || saving" (click)="choose()"
+            [attr.aria-label]="(only ? 'paidBack.anotherOf' : 'paidBack.chooseOneOf') | t:{day: (transaction.day | day)}">{{ (only ? 'paidBack.another' : 'paidBack.chooseOne') | t }}</button>
+    <button type="button" class="decline" [disabled]="disabled || saving" (click)="decline()"
+            [attr.aria-label]="'paidBack.declineOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.decline' | t }}</button>
+  </div>
+} @else if (canBeLinked) {
+  <button type="button" class="choose" [disabled]="disabled" (click)="choose()"
+          [attr.aria-label]="'paidBack.chooseOf' | t:{day: (transaction.day | day)}">{{ 'paidBack.choose' | t }}</button>
+}
+@if (!choosing) {
+  <ng-container [ngTemplateOutlet]="failure"></ng-container>
+}
+
+<ng-template #failure>
+  @if (error) {
+    <p class="correction failure" role="alert">{{ error }}</p>
+  }
+</ng-template>

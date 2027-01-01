@@ -27,8 +27,10 @@ public class ExclusionService {
         users.lock(user.getId());
         BankTransaction transaction = transactions.findByIdAndUser(transactionId, user)
                 .orElseThrow(() -> new NotFoundException("Transaction not found"));
-        if (transaction.isExcluded() != excluded) {
-            change(transaction, excluded);
+        // of a split bill the payment decides
+        BankTransaction deciding = transaction.getPaidBackFor() == null ? transaction : transaction.getPaidBackFor();
+        if (deciding.isExcluded() != excluded) {
+            change(deciding, excluded);
         }
         return listing.listed(user, List.of(transaction)).get(0).dto();
     }

@@ -5,8 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.StatementImportRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.logging.LogLevel;
+import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -27,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** Uploads invented statements over real HTTP. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=jdbc:h2:mem:statements",
-        "logging.level.org.springframework.web=DEBUG",
         "jwt.secret.key=dGVzdC1vbmx5LXNpZ25pbmcta2V5LXRlc3Qtb25seS1zaWduaW5nLWtleS10ZXN0LW9ubHktc2lnbmluZy1rZXktdGVzdC1vbmx5LXNpZ25pbmcta2V5LQ==",
         "spring.security.oauth2.client.registration.google.client-id=test",
         "spring.security.oauth2.client.registration.google.client-secret=test"
@@ -71,6 +73,12 @@ abstract class StatementApiSupport {
     protected StatementImportRepository imports;
     @Autowired
     protected JdbcTemplate jdbc;
+
+    /** Before each test, because the level is one for the whole process: a context that starts in between sets it back. */
+    @BeforeEach
+    void logWhatSpringAnswers() {
+        LoggingSystem.get(getClass().getClassLoader()).setLogLevel("org.springframework.web", LogLevel.DEBUG);
+    }
 
     protected final HttpClient client = HttpClient.newHttpClient();
     protected final ObjectMapper json = new ObjectMapper();

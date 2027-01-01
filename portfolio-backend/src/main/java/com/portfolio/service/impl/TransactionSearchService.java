@@ -1,5 +1,6 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.statement.BillPaymentDto;
 import com.portfolio.dto.statement.SearchTextDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionFilterDto;
@@ -51,6 +52,7 @@ public class TransactionSearchService {
     private final BankTransactionService transactions;
     private final CategoryRepository categories;
     private final ExchangeRateService exchangeRates;
+    private final PaidBackService paidBack;
 
     public TransactionPageDto search(User user, TransactionFilterDto filter, SearchTextDto search, int page) {
         check(user, filter);
@@ -61,7 +63,8 @@ public class TransactionSearchService {
         List<TransactionDto> found = sorted(user, filter.sort(),
                 transactions.listed(user, filter.account(), filter.withoutCategory()).stream().filter(fits(filter).and(has(search))).toList());
         long before = (long) page * PAGE_SIZE;
-        return new TransactionPageDto(found.stream().skip(before).limit(PAGE_SIZE).toList(), found.size() > before + PAGE_SIZE, found.size());
+        List<TransactionDto> shown = found.stream().skip(before).limit(PAGE_SIZE).toList();
+        return new TransactionPageDto(shown, found.size() > before + PAGE_SIZE, found.size(), paidBack.suggestions(user, shown));
     }
 
     private void check(User user, TransactionFilterDto filter) {
@@ -95,14 +98,20 @@ public class TransactionSearchService {
         return one -> choice == null || fits.test(one, choice);
     }
 
-    /** What the list shows of it: who received it or sent it, the pocket or the category. */
+    /** What the list shows of it: who received it or sent it, the pocket, the category or the payment it was paid back for. */
     private static Predicate<TransactionDto> has(SearchTextDto search) {
         if (search.text().isEmpty()) {
             return one -> true;
         }
         String text = simplified(search.text());
         return one -> one.categoryId() != null && search.categories().contains(one.categoryId())
-                || Stream.of(one.shop(), one.partner(), one.pocket()).filter(Objects::nonNull).anyMatch(name -> simplified(name).contains(text));
+                || namesOf(one).filter(Objects::nonNull).anyMatch(name -> simplified(name).contains(text));
+    }
+
+    private static Stream<String> namesOf(TransactionDto one) {
+        BillPaymentDto payment = one.paidBackFor();
+        Stream<String> own = Stream.of(one.shop(), one.partner(), one.pocket());
+        return payment == null ? own : Stream.concat(own, Stream.of(payment.shop(), payment.partner()));
     }
 
     /** Without accents and capital letters. filter.ts does the same with the names of categories. */

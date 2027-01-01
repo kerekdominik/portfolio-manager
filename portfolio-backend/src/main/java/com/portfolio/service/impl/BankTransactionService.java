@@ -19,6 +19,7 @@ import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.mapper.BankMapper.CategoryOfTransaction;
+import com.portfolio.mapper.BankMapper.PartOfBill;
 import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
@@ -98,36 +99,53 @@ public class BankTransactionService {
     private List<ListedTransaction> listed(User user, List<BankTransaction> found, Set<Long> moves, Map<Long, TransferPairDto> pairs) {
         List<StatementImport> imported = imports.findByUser(user);
         Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
+        SplitBills bills = SplitBills.of(transactions.findPaidBack(user));
         Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
         return found.stream().map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
                 return new ListedTransaction(transaction, paired(transaction, pair, ofPairs.computeIfAbsent(pair.type(), ownTransfers::categoryOf)));
             }
-            return new ListedTransaction(transaction, moves.contains(transaction.getId())
-                    ? mapper.toDto(transaction, move(transaction), null, null, null)
-                    : unpaired(transaction, imported, decidedEachTime));
+            if (moves.contains(transaction.getId())) {
+                return new ListedTransaction(transaction, mapper.toDto(transaction, move(transaction), null, null, null, null));
+            }
+            BankTransaction payment = bills.paymentOf(transaction);
+            return new ListedTransaction(transaction, payment == null
+                    ? unpaired(transaction, imported, decidedEachTime, new PartOfBill(null, bills.paidBack(transaction)))
+                    : paidBack(transaction, payment));
         }).toList();
     }
 
     /** @param category null if a pair of its type has none */
     private TransactionDto paired(BankTransaction transaction, TransferPairDto pair, Category category) {
         return mapper.toDto(transaction, null,
-                category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false, null), pair, null);
+                category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false, null), pair, null, null);
     }
 
-    private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime) {
+    /** It has the category of the payment, and nobody can choose another one for it. */
+    private TransactionDto paidBack(BankTransaction transaction, BankTransaction payment) {
+        Category category = payment.getCategory();
+        return mapper.toDto(transaction, null,
+                category == null ? null : new CategoryOfTransaction(category.getId(), placeOf(payment, category), null, false, null), null, null,
+                new PartOfBill(payment, null));
+    }
+
+    private TransactionDto unpaired(BankTransaction transaction, List<StatementImport> imported, Set<CategoryKey> decidedEachTime, PartOfBill bill) {
         Category category = transaction.getCategory();
         CategoryKey key = CategoryKey.of(transaction);
         RememberedBy rememberedBy = key == null ? null : key.by();
         boolean decideEachTime = decidedEachTime.contains(key);
         Contribution contribution = JointContributions.canBeMarked(transaction) ? JointContributions.of(transaction, null) : null;
         if (category == null || isContribution(contribution)) {
-            return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime, contribution), null, null);
+            return mapper.toDto(transaction, null, new CategoryOfTransaction(null, null, rememberedBy, decideEachTime, contribution), null, null, bill);
         }
-        InvestmentAccount investedIn = category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null;
-        return mapper.toDto(transaction, null, new CategoryOfTransaction(category.getId(), investedIn, rememberedBy, decideEachTime, contribution), null,
-                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null);
+        return mapper.toDto(transaction, null,
+                new CategoryOfTransaction(category.getId(), placeOf(transaction, category), rememberedBy, decideEachTime, contribution), null,
+                category.getType() == CategoryType.TRANSFER ? OwnTransferService.missingSide(transaction, imported) : null, bill);
+    }
+
+    private static InvestmentAccount placeOf(BankTransaction transaction, Category category) {
+        return category.getType() == CategoryType.INVESTING ? transaction.getInvestedIn() : null;
     }
 
     private static boolean isContribution(Contribution contribution) {

@@ -108,9 +108,15 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return totals(within(period).filter(transaction -> !transaction.isExcluded()));
     }
 
-    /** With what the user has excluded, because that money went to investments too. */
+    /**
+     * With what the user has excluded, because that money went to investments too. Money paid back counts by its own category,
+     * because a link to a payment does not change what an investment account got.
+     */
     BigDecimal allInvested(Period period) {
-        return totals(within(period)).invested();
+        CashFlowTotals totals = new CashFlowTotals();
+        within(period).forEach(transaction -> totals.add(transaction,
+                transaction.getPaidBackFor() == null ? categories.get(transaction.getId()) : transaction.getCategory(), rate(transaction)));
+        return totals.invested();
     }
 
     private CashFlowTotals totals(Stream<BankTransaction> among) {

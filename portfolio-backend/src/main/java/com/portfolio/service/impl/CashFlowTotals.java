@@ -11,9 +11,11 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Adds up transactions in the main currency, and counts those that cannot be. Nothing is rounded before the end. */
@@ -33,7 +35,8 @@ class CashFlowTotals {
     private BigDecimal uncategorisedOut = BigDecimal.ZERO;
     private BigDecimal paidInByUser = BigDecimal.ZERO;
     private BigDecimal paidInByOthers = BigDecimal.ZERO;
-    private int withoutCategory;
+    /** The ids of those that need one, which for money paid back is its payment. */
+    private final Set<Long> withoutCategory = new HashSet<>();
     private int withoutRate;
     private int leftOut;
     private LocalDate oldRateDay;
@@ -51,7 +54,7 @@ class CashFlowTotals {
      */
     void add(BankTransaction transaction, Category category, DayRate rate) {
         if (category == null) {
-            withoutCategory++;
+            withoutCategory.add(transaction.getPaidBackFor() == null ? transaction.getId() : transaction.getPaidBackFor().getId());
             leftOut++;
             addWithoutCategory(transaction, rate);
         } else if (category.getType() == CategoryType.TRANSFER && transaction.getFee().signum() == 0) {
@@ -91,15 +94,16 @@ class CashFlowTotals {
         return true;
     }
 
-    /** Its fee is money out, as it will be once it has a category. */
+    /** Its fee is money out, as it will be once it has a category. Money paid back makes money out less, not money in more. */
     private void addWithoutCategory(BankTransaction transaction, DayRate rate) {
         if (rate == null) {
             withoutRate++;
             return;
         }
         BigDecimal amount = transaction.getAmount().multiply(rate.rate());
-        uncategorisedIn = uncategorisedIn.add(amount.max(BigDecimal.ZERO));
-        uncategorisedOut = uncategorisedOut.subtract(amount.min(BigDecimal.ZERO)).add(transaction.getFee().multiply(rate.rate()));
+        boolean out = amount.signum() < 0 || transaction.getPaidBackFor() != null;
+        uncategorisedIn = uncategorisedIn.add(out ? BigDecimal.ZERO : amount);
+        uncategorisedOut = uncategorisedOut.subtract(out ? amount : BigDecimal.ZERO).add(transaction.getFee().multiply(rate.rate()));
         noteOldRate(rate.day(), transaction.getCompletedAt().toLocalDate());
     }
 
@@ -180,9 +184,9 @@ class CashFlowTotals {
         return uncategorisedOut;
     }
 
-    /** How many have no category. */
+    /** How many need a category, also if only what was paid back for them is among the transactions. */
     int withoutCategory() {
-        return withoutCategory;
+        return withoutCategory.size();
     }
 
     /** How many are in no figure because no rate is known. */

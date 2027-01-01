@@ -35,8 +35,8 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
      */
     String PAID_IN = " (t.account.joint = true and t.amount > 0 and (t.kind = TRANSFER or t.kind = CASH) and (t.category is null or t.paidByUser = true)) ";
 
-    /** Neither an own transfer nor a move between pockets nor a contribution, which need no category. */
-    String NEEDS_CATEGORY = " not " + PAID_IN + " and not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
+    /** Neither an own transfer nor a move between pockets nor a contribution nor money paid back for a payment, which need no category. */
+    String NEEDS_CATEGORY = " t.paidBackFor is null and not " + PAID_IN + " and not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
 
     /** The row of the pocket if a move has one outside the pockets too, so that it is listed once. */
     String LISTED_BY_OTHER_SIDE = " (t.inPockets = true and exists (select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) ";
@@ -53,16 +53,36 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
     List<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory);
 
-    /** Those without a category that need one, the excluded ones too, completed from the first time on and before the second one. Newest first. */
+    /**
+     * Those without a category that need one, the excluded ones too, completed from the first time on and before the second one,
+     * or with money that was paid back for them then, because that waits for the same category. Newest first.
+     */
     @EntityGraph(attributePaths = {"account", "category", "pocket"})
-    @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before and "
-            + "t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
+    @Query("select t from BankTransaction t where (t.account in :accounts and t.completedAt >= :from and t.completedAt < :before "
+            + "or exists (select b from BankTransaction b where b.paidBackFor = t and b.account in :accounts and b.completedAt >= :from and b.completedAt < :before)) "
+            + "and t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
     List<BankTransaction> findWithoutCategory(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
-    /** As many as are listed, completed from the first time on and before the second one. */
-    @Query("select count(t) from BankTransaction t where t.excluded = true and t.account in :accounts and t.completedAt >= :from "
+    /** As many as are listed, completed from the first time on and before the second one. Like {@link BankTransaction#isExcluded()}. */
+    @Query("select count(t) from BankTransaction t where (t.paidBackFor is null and t.excluded = true "
+            + "or exists (select p from BankTransaction p where p = t.paidBackFor and p.excluded = true)) and t.account in :accounts and t.completedAt >= :from "
             + "and t.completedAt < :before and not " + LISTED_BY_OTHER_SIDE)
     int countExcluded(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
+
+    /** All money paid back for a payment, with that payment. */
+    @EntityGraph(attributePaths = {"paidBackFor.account", "paidBackFor.category"})
+    @Query("select t from BankTransaction t where t.paidBackFor is not null and t.account.user = :user order by t.id")
+    List<BankTransaction> findPaidBack(User user);
+
+    /**
+     * What money could have been paid back for: paid by card or sent, neither to an own account nor to a pocket. Made from the
+     * first time on and before the second one.
+     */
+    @EntityGraph(attributePaths = {"account", "category"})
+    @Query("select t from BankTransaction t where t.account in :accounts and t.startedAt >= :from and t.startedAt < :before "
+            + "and t.amount < 0 and (t.kind = CARD or t.kind = TRANSFER) and t.inPockets = false and not " + PAIRED
+            + "and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") order by t.startedAt desc, t.id desc")
+    List<BankTransaction> findPayments(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
     @EntityGraph(attributePaths = "account")
     @Query("select t from BankTransaction t where t.account.user = :user order by t.completedAt desc, t.id desc")
@@ -82,10 +102,14 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select min(t.completedAt) from BankTransaction t")
     Optional<LocalDateTime> findEarliestTime();
 
-    /** What can be a side of a pair: transfers, exchanges and payments by card from OTP to Revolut. */
+    /**
+     * What can be a side of a pair: transfers, exchanges and payments by card from OTP to Revolut. A split bill is none, because
+     * the user said what its payment and the money paid back are.
+     */
     @EntityGraph(attributePaths = "account")
     @Query("select t from BankTransaction t where t.account.user = :user and (t.kind = TRANSFER or t.kind = EXCHANGE "
             + "or t.kind = CARD and t.account.bank = OTP and lower(t.shop) like 'revolut%') "
+            + "and t.paidBackFor is null and not exists (select b from BankTransaction b where b.paidBackFor = t) "
             + "and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") order by t.id")
     List<BankTransaction> findPairable(User user);
 
@@ -147,11 +171,18 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select o.id from BankTransaction t, BankTransaction o where t.account in :accounts and t.inPockets = true and " + OTHER_SIDE)
     Set<Long> findListedMoves(List<BankAccount> accounts);
 
-    /** The other side of a move can arrive in a later statement, after the first one was given a category. */
+    /** The other side of a move can arrive in a later statement, after the first one was given a category or linked to a payment. */
     @Modifying
-    @Query("update BankTransaction t set t.category = null where t.account = :account and t.category is not null "
+    @Query("update BankTransaction t set t.category = null, t.paidBackFor = null where t.account = :account "
+            + "and (t.category is not null or t.paidBackFor is not null) "
             + "and exists (select o from BankTransaction o where " + OTHER_SIDE + ")")
     void clearCategoriesOfMoves(BankAccount account);
+
+    /** The same for a payment, which then is none that money can be paid back for. */
+    @Modifying
+    @Query("update BankTransaction m set m.paidBackFor = null where m.paidBackFor is not null and exists (select t from BankTransaction t "
+            + "where t = m.paidBackFor and t.account = :account and exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
+    void endLinksToMoves(BankAccount account);
 
     /**
      * The other side of an excluded move to or from a pocket can arrive in a later statement. Of identical moves, as many
@@ -170,6 +201,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t from BankTransaction t where t.id = :id and t.account.user = :user")
     Optional<BankTransaction> findByIdAndUser(Long id, User user);
 
+    @EntityGraph(attributePaths = {"account", "category"})
     @Query("select t from BankTransaction t where t.id in :ids and t.account.user = :user")
     List<BankTransaction> findByIdsAndUser(Collection<Long> ids, User user);
 

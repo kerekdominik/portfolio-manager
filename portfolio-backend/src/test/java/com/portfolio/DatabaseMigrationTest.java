@@ -158,6 +158,34 @@ class DatabaseMigrationTest {
         assertEquals(List.of(false), jdbcTemplate.queryForList("select excluded from older.bank_transaction", Boolean.class));
     }
 
+    /** Undoing an import and deleting an account are one statement each, which Hibernate does not look into. */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void moneyPaidBackOutlivesItsPaymentWithoutTheLink() {
+        migrate("18");
+        jdbcTemplate.update("""
+                insert into older.users (id, username, email, password, first_name, last_name) values (4, 'd', 'd@example.com', 'x', 'D', 'B')""");
+        jdbcTemplate.update("insert into older.bank_account (id, user_id, bank, currency, name, joint) values (4000, 4, 'REVOLUT', 'HUF', 'Mine', false)");
+        jdbcTemplate.update("""
+                insert into older.statement_import (id, account_id, imported_at, first_day, last_day, row_count)
+                values (4000, 4000, now(), '2026-12-01', '2026-12-09', 2)""");
+        jdbcTemplate.update("""
+                insert into older.bank_transaction (id, account_id, import_id, kind, started_at, completed_at, amount, fee, fingerprint)
+                values (4000, 4000, 4000, 'CARD', '2026-12-01', '2026-12-01', -100, 0, 'x'), (4001, 4000, 4000, 'TRANSFER', '2026-12-09', '2026-12-09', 50, 0, 'y')""");
+
+        migrate("19");
+
+        assertEquals(2, jdbcTemplate.queryForObject("select count(*) from older.bank_transaction where paid_back_for_id is null and not split_declined", Integer.class));
+        jdbcTemplate.update("update older.bank_transaction set paid_back_for_id = 4000 where id = 4001");
+        jdbcTemplate.update("delete from older.bank_transaction where id = 4000");
+        assertEquals(List.of(4001L), jdbcTemplate.queryForList("select id from older.bank_transaction where paid_back_for_id is null", Long.class));
+
+        jdbcTemplate.update("""
+                insert into older.bank_transaction (id, account_id, import_id, kind, started_at, completed_at, amount, fee, fingerprint, paid_back_for_id)
+                values (4002, 4000, 4000, 'CARD', '2026-12-01', '2026-12-01', -100, 0, 'x', null), (4003, 4000, 4000, 'TRANSFER', '2026-12-09', '2026-12-09', 50, 0, 'z', 4002)""");
+        assertEquals(3, jdbcTemplate.update("delete from older.bank_transaction where account_id = 4000"));
+    }
+
     /** In a schema of its own, next to the one that is up to date. */
     private void migrate(String version) {
         Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())

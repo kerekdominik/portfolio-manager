@@ -1,13 +1,14 @@
 import './texts';
 import { Component, Input } from '@angular/core';
 import { Key, t } from '../../core/i18n/i18n';
-import { DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
+import { amount, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
 import { categoryName } from '../../shared/category-name/category-name';
 import { Category } from '../services/category.service';
 import { Transaction } from '../services/statement.service';
 import { choiceName, KIND_NAMES, pairLabel } from './categories/category-labels';
 import { details } from './details';
+import { paymentText } from './paid-back/payment-text';
 
 const MOVES: Record<NonNullable<Transaction['move']>, Key> = {
   TO_POCKET: 'transactions.toPocket', FROM_POCKET: 'transactions.fromPocket', BETWEEN_POCKETS: 'transactions.betweenPockets'
@@ -27,6 +28,7 @@ export class TransactionTextComponent {
   /** leaves the fee and the balance out */
   @Input() hidden = false;
   readonly pairLabel = pairLabel;
+  readonly paymentText = paymentText;
 
   get label(): string {
     const {move, shop, partner, kind} = this.transaction;
@@ -36,6 +38,15 @@ export class TransactionTextComponent {
   get details(): string {
     const shown = this.hidden ? {...this.transaction, fee: 0, balanceAfter: null} : this.transaction;
     return details(shown, this.transaction.currency);
+  }
+
+  /** What was paid back for this payment and what is left for the user, null if nothing was. */
+  get paidBack(): string | null {
+    const {paidBack, amount: paid, currency} = this.transaction;
+    if (!paidBack) {
+      return null;
+    }
+    return this.hidden ? t('paidBack.partly') : t('paidBack.ownPart', {amount: amount(paidBack, currency), own: amount(-paid - paidBack, currency)});
   }
 
   get category(): Category | undefined {

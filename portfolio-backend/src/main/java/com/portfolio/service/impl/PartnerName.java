@@ -40,6 +40,11 @@ final class PartnerName {
         return shortened.contains(STARS) ? shortened : null;
     }
 
+    /** Whether it is that of a person, as far as this can be told. */
+    static boolean isShort(String saved) {
+        return saved != null && saved.contains(STARS);
+    }
+
     private static String shorten(String part) {
         if (part.equals(JOINT)) {
             return part;

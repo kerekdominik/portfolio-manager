@@ -22,9 +22,10 @@ describe('CategoryPaymentsComponent', () => {
   const market = {
     converted: -2500 as number | null,
     transaction: {
-      id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: 9100, kind: 'CARD', shop: 'Corner Market', partner: null, amount: -2500, fee: 30,
+      id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: 9100, kind: 'CARD', shop: 'Corner Market' as string | null, partner: null, amount: -2500, fee: 30,
       currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: 21,
-      rememberedBy: 'SHOP', decideEachTime: false, investedIn: null, pair: null as object | null, missingSide: null, excluded: false
+      rememberedBy: 'SHOP', decideEachTime: false, investedIn: null, pair: null as object | null, missingSide: null, excluded: false,
+      paidBackFor: null as object | null, paidBack: null as number | null
     }
   };
   const abroad = {converted: -4000, transaction: {...market.transaction, id: 11, shop: 'Night Market', amount: -10.5, fee: 0, currency: 'EUR', accountName: 'Euros'}};
@@ -320,5 +321,30 @@ describe('CategoryPaymentsComponent', () => {
 
     expect(text('h2')).toBe('December 2026 · All joint accounts');
     expect(page.querySelector('.back')!.getAttribute('href')).toBe(`/cash-flow?${DECEMBER}&view=joint`);
+  });
+
+  it('shows a split bill, and loads the figures again when a link is undone', async () => {
+    const bill = {transactionId: 10, day: '2026-12-02', kind: 'CARD', shop: 'Corner Market', partner: null, amount: -2500};
+    const money = {...market.transaction, id: 12, kind: 'TRANSFER', shop: null, amount: 1000, fee: 0, paidBackFor: bill};
+    await open();
+    respond({payments: [{converted: 1000, transaction: money}, {converted: -2500, transaction: {...market.transaction, paidBack: 1000}}]});
+    const rows = all('.transaction');
+    expect(rows[0]).toContain('Paid back for Corner Market · Dec 2, 2026 · Ft 2,500.00');
+    expect(rows[1]).toContain('Paid back: Ft 1,000.00 · Your own part: Ft 1,500.00');
+    expect(page.querySelectorAll('.edit-category')).toHaveSize(1);
+
+    press('.hide');
+    expect(all('.transaction').join()).not.toMatch(/Ft/);
+    expect(all('.transaction')[0]).toContain('Paid back for Corner Market · Dec 2, 2026');
+
+    press('.unlink');
+    const request = http.expectOne('/api/transactions/12/paid-back-for');
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null);
+    harness.detectChanges();
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeTrue();
+    answer();
+    expect(all('.transaction')).toHaveSize(2);
+    expect(page.querySelector('.unlink')).toBeNull();
   });
 });

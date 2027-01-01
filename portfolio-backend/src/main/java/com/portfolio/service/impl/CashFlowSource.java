@@ -209,28 +209,35 @@ public class CashFlowSource {
         Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
         Set<Long> moves = moves(found);
+        SplitBills bills = SplitBills.of(transactions.findPaidBack(user));
         Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
         for (BankTransaction transaction : found) {
             TransferPairDto pair = pairs.get(transaction.getId());
             PairType type = moves.contains(transaction.getId()) ? PairType.OWN_TRANSFER : typeOf(pair);
-            Contribution contribution = JointContributions.of(transaction, type);
+            BankTransaction counted = bills.countsAs(transaction);
+            Contribution contribution = JointContributions.of(counted, type);
             if (contribution != Contribution.NONE) {
                 contributions.put(transaction.getId(), contribution);
                 continue;
             }
-            Category category = type == null ? transaction.getCategory()
+            Category category = type == null ? counted.getCategory()
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
-                if (pair != null && type == PairType.OWN_TRANSFER) {
-                    otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
-                } else if (type == null && category.getType() == CategoryType.TRANSFER) {
-                    otherSides.put(transaction.getId(),
-                            new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
-                }
+            }
+            if (pair != null && type == PairType.OWN_TRANSFER) {
+                otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
+            } else if (type == null && isOwnTransfer(transaction)) {
+                otherSides.put(transaction.getId(),
+                        new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
             }
         }
         return new Meanings(categories, contributions, otherSides);
+    }
+
+    /** By its own category also when it is linked to a payment, because the net worth does not depend on links. */
+    private static boolean isOwnTransfer(BankTransaction transaction) {
+        return transaction.getCategory() != null && transaction.getCategory().getType() == CategoryType.TRANSFER;
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

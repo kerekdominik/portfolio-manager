@@ -121,6 +121,18 @@ Money moved between accounts of the same user, joint accounts excluded. It is ne
 **Pair**:
 The two transactions of money moved between two bank accounts of the user, one on each side. The user can undo it.
 
+**Split bill**:
+A payment that the user made for others too, with the money they paid back for it. It is excluded, or included again, as a whole.
+_Avoid_: Shared payment
+
+**Paid back**:
+What the user says of money received that was for a split bill. It counts as the payment does, so it makes the spending of its category less and is no income.
+_Avoid_: Refund (that comes from the shop), reimbursed, settled
+
+**Own part**:
+What a payment cost the user after what was paid back for it.
+_Avoid_: Share, net amount
+
 **Invested**:
 Money moved from bank accounts to investment accounts, less what was taken back. Part of what was saved.
 

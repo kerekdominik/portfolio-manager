@@ -55,6 +55,8 @@ class TransactionSearchServiceTest {
     private CategoryRepository categories;
     @Mock
     private ExchangeRateService exchangeRates;
+    @Mock
+    private PaidBackService paidBack;
 
     private final User user = User.builder().id(1).mainCurrency(MainCurrency.HUF).build();
     private TransactionSearchService service;
@@ -62,7 +64,7 @@ class TransactionSearchServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TransactionSearchService(transactions, categories, exchangeRates);
+        service = new TransactionSearchService(transactions, categories, exchangeRates, paidBack);
         // a euro is worth 400 from 10 December on
         lenient().when(exchangeRates.between(any(), any(), any())).thenReturn((from, to, day) -> from.equals(to)
                 ? Optional.of(new DayRate(BigDecimal.ONE, day))
@@ -79,7 +81,7 @@ class TransactionSearchServiceTest {
         transaction.setAmount(new BigDecimal(amount));
         transaction.setStartedAt(day.atStartOfDay());
         transaction.setCompletedAt(day.atStartOfDay());
-        return MAPPER.toDto(transaction, null, null, null, null);
+        return MAPPER.toDto(transaction, null, null, null, null, null);
     }
 
     private void saved(List<TransactionDto> newestFirst) {

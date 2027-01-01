@@ -1,0 +1,31 @@
+/* its parts are in the row of the transaction, like the other buttons */
+:host {
+  display: contents;
+}
+
+.suggestion {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.suggestion p {
+  flex: 1 1 14em;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.suggestion .decline {
+  padding: 0 8px;
+  border-color: transparent;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+output {
+  display: block;
+}
