@@ -24,6 +24,10 @@
       <input #missing class="without-category" type="checkbox" [checked]="withoutCategory" (change)="filter(missing.checked)">
       {{ 'transactions.withoutCategory' | t }}
     </label>
+    <label class="check">
+      <input #left class="only-excluded" type="checkbox" [checked]="onlyExcluded" (change)="filterExcluded(left.checked)">
+      {{ 'transactions.onlyExcluded' | t }}
+    </label>
   }
 
   @switch (state) {
@@ -38,7 +42,7 @@
     }
     @case ('empty') {
       <section class="card status empty">
-        <p>{{ (withoutCategory ? 'transactions.allCategorised' : account === null ? 'transactions.empty' : 'transactions.emptyAccount') | t }}</p>
+        <p>{{ emptyText | t }}</p>
       </section>
     }
     @case ('ready') {
@@ -46,7 +50,7 @@
         @for (transaction of transactions; track transaction.id) {
           <li class="transaction">
             <app-transaction-text class="who" [transaction]="transaction" [categories]="categories"></app-transaction-text>
-            <span class="numbers">
+            <span class="numbers" [class.left-out]="transaction.excluded">
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
             </span>
             @if (transaction.pair) {
@@ -71,6 +75,11 @@
               @if (marking === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
+            }
+            <button type="button" class="exclude" [disabled]="correcting" (click)="exclude(transaction)"
+                    [attr.aria-label]="(transaction.excluded ? 'transactions.includeOf' : 'transactions.excludeOf') | t:{day: (transaction.day | day)}">{{ (transaction.excluded ? 'transactions.include' : 'transactions.exclude') | t }}</button>
+            @if (notExcluded?.id === transaction.id) {
+              <p class="correction failure" role="alert">{{ notExcluded?.reason }}</p>
             }
             @if (categorised === transaction.id) {
               <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"

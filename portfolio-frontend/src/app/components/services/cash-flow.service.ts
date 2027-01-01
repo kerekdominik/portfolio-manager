@@ -31,6 +31,8 @@ export interface CashFlow {
   uncategorisedOut: number;
   /** how many are in no figure because no exchange rate is known */
   withoutRate: number;
+  /** how many the user keeps out of all figures but the net worth */
+  excluded: number;
   /** the day of the last known rate, if it is too old for some of the amounts */
   oldRateDay: string | null;
   /** all accounts of the view, also if one was chosen */

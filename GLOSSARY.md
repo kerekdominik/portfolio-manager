@@ -111,6 +111,10 @@ A category the app proposes for a shop. It counts only once the user confirms it
 **Decide each time**:
 What the user says of a shop or partner whose transactions belong to different categories. The app then neither remembers nor suggests one.
 
+**Excluded**:
+What the user says of a single transaction that should be in no figure of the cash flow, for example because it would distort the averages. It keeps its category. The balances and the tracked net worth still have it, because the money really came or went.
+_Avoid_: Ignored, hidden, deleted
+
 **Own transfer**:
 Money moved between accounts of the same user, joint accounts excluded. It is neither income nor spending.
 

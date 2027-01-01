@@ -17,7 +17,7 @@ import { categoryName } from '../../../shared/category-name/category-name';
 import { CashFlowService, CategoryPayments, Days, Payment } from '../../services/cash-flow.service';
 import { Category, CategoryService } from '../../services/category.service';
 import { reason } from '../../services/reason';
-import { Transaction } from '../../services/statement.service';
+import { StatementService, Transaction } from '../../services/statement.service';
 import { CategoryChoice, CategoryFormComponent } from '../categories/category-form.component';
 import { TransactionTextComponent } from '../transaction-text.component';
 
@@ -49,6 +49,8 @@ export class CategoryPaymentsComponent implements OnInit {
   corrected: number | null = null;
   correcting = false;
   correctionError = '';
+  /** the transaction that could not be excluded or included again, and why */
+  notExcluded: { id: number; reason: string } | null = null;
 
   private categoryId = 0;
   private days: Days = null;
@@ -60,6 +62,7 @@ export class CategoryPaymentsComponent implements OnInit {
   private request?: Subscription;
   private readonly cashFlow = inject(CashFlowService);
   private readonly categoryService = inject(CategoryService);
+  private readonly statements = inject(StatementService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -117,6 +120,18 @@ export class CategoryPaymentsComponent implements OnInit {
       error: err => {
         this.correcting = false;
         this.correctionError = reason(err, t('transactions.correctFailed'));
+      }
+    });
+  }
+
+  exclude({id, excluded}: Transaction): void {
+    this.correcting = true;
+    this.notExcluded = null;
+    this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.loadAgain(),
+      error: err => {
+        this.correcting = false;
+        this.notExcluded = {id, reason: reason(err, t('transactions.correctFailed'))};
       }
     });
   }

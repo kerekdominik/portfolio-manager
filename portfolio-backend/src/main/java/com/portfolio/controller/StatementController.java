@@ -4,6 +4,7 @@ import com.portfolio.dto.category.RowCategoryDto;
 import com.portfolio.dto.statement.AccountChoiceDto;
 import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.ContributionDto;
+import com.portfolio.dto.statement.ExclusionDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
 import com.portfolio.dto.statement.SharedPocketDto;
@@ -15,6 +16,7 @@ import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
 import com.portfolio.service.impl.BankTransactionService;
 import com.portfolio.service.impl.ContributionService;
+import com.portfolio.service.impl.ExclusionService;
 import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
@@ -53,6 +55,7 @@ public class StatementController {
     private final PocketService pockets;
     private final OwnTransferService ownTransfers;
     private final ContributionService contributions;
+    private final ExclusionService exclusions;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -126,6 +129,13 @@ public class StatementController {
         return contributions.mark(user, id, contribution.byUser());
     }
 
+    @PutMapping("/transactions/{id}/excluded")
+    @Operation(summary = "Keep a transaction out of the figures of the cash flow, or include it again",
+            description = "Only this one, whatever its shop or partner. It keeps its category, and balances and net worth stay the same. Answers with the transaction.")
+    public TransactionDto exclude(@PathVariable long id, @Valid @RequestBody ExclusionDto exclusion, @AuthenticationPrincipal User user) {
+        return exclusions.exclude(user, id, exclusion.excluded());
+    }
+
     @DeleteMapping("/transactions/{id}/pair")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Say that a transaction and its other side are not a transfer between your accounts",
@@ -135,11 +145,12 @@ public class StatementController {
     }
 
     @GetMapping("/transactions")
-    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all, or only those that need a category.")
+    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all, or only those that need a category or are excluded.")
     public TransactionPageDto transactions(@RequestParam(required = false) Long account,
                                            @RequestParam(defaultValue = "false") boolean withoutCategory,
+                                           @RequestParam(defaultValue = "false") boolean excluded,
                                            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
                                            @AuthenticationPrincipal User user) {
-        return transactions.transactions(user, account, withoutCategory, page);
+        return transactions.transactions(user, account, withoutCategory, excluded, page);
     }
 }

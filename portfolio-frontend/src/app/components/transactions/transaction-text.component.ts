@@ -46,6 +46,11 @@ export class TransactionTextComponent {
     return this.lacksPlace ? `${categoryName(category)} · ${t('categories.investedIn')}` : choiceName(category, this.transaction.investedIn);
   }
 
+  /** The place of an investment matters for the net worth, so it is needed for an excluded one too. */
+  get needsCategory(): boolean {
+    return (!this.category && !this.transaction.excluded) || this.lacksPlace;
+  }
+
   /** An investment that was not asked where it went, for example one moved there from a deleted category. */
   get lacksPlace(): boolean {
     return !this.transaction.investedIn && this.category?.type === 'INVESTING';

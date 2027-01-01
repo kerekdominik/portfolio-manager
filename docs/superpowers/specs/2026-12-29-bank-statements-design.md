@@ -103,6 +103,8 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
 - [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
+- [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is.
+- [ ] The screen says how many transactions of the period are excluded and leads to them. Balances, net worth and its gain do not change, because the money really came or went, and the screen says so.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
 
@@ -157,6 +159,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 | Figure | Meaning |
 |---|---|
+| Excluded | In none of the figures below except tracked net worth and what it gained |
 | Money in | Income categories |
 | Money out | Spending categories, refunds deducted, and the fees of all categorised transactions, own transfers included |
 | Saved | Money in − money out |
@@ -190,7 +193,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `bank_account` | user, bank, currency, a name given by the user, personal or joint, keyed hash of the account number (OTP only) |
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
-| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, OTP's own id or a fingerprint |
+| `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, OTP's own id or a fingerprint |
 | `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
@@ -211,6 +214,7 @@ All limited to the signed-in user.
 | `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
+| `PUT /api/transactions/{id}/excluded` | keep it out of the figures, or include it again |
 | `GET /api/cashflow?from=&to=&account=&joint=` | all figures of the screen, converted on the server |
 | `GET /api/cashflow/categories/{id}?from=&to=&account=&joint=&page=` | the payments of a category, with its total, average and last six months |
 | `GET`, `POST`, `PUT`, `DELETE /api/categories` | |

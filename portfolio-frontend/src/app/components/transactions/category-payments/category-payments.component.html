@@ -63,7 +63,7 @@
                 @let transaction = payment.transaction;
                 <li class="transaction">
                   <app-transaction-text class="who" [transaction]="transaction" [categories]="categories" [hidden]="hidden"></app-transaction-text>
-                  <span class="numbers">
+                  <span class="numbers" [class.left-out]="transaction.excluded">
                     <b><app-figure [value]="transaction.amount" [currency]="transaction.currency" [hidden]="hidden" [exact]="true"></app-figure></b>
                     @if (payment.converted === null) {
                       <small class="no-rate">{{ 'payments.noRate' | t }}</small>
@@ -77,6 +77,11 @@
                   } @else if (!transaction.pair && !transaction.move) {
                     <button type="button" class="edit-category" [disabled]="correcting" (click)="edit(transaction)"
                             [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
+                  }
+                  <button type="button" class="exclude" [disabled]="correcting" (click)="exclude(transaction)"
+                          [attr.aria-label]="(transaction.excluded ? 'transactions.includeOf' : 'transactions.excludeOf') | t:{day: (transaction.day | day)}">{{ (transaction.excluded ? 'transactions.include' : 'transactions.exclude') | t }}</button>
+                  @if (notExcluded?.id === transaction.id) {
+                    <p class="correction failure" role="alert">{{ notExcluded?.reason }}</p>
                   }
                 </li>
               }

@@ -40,23 +40,33 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     /** Neither an own transfer nor a move between pockets nor a contribution, which need no category. */
     String NEEDS_CATEGORY = " not " + PAID_IN + " and not " + PAIRED + " and not exists (select o from BankTransaction o where " + OTHER_SIDE + ") ";
 
+    /** The row of the pocket if a move has one outside the pockets too, so that it is listed once. */
+    String LISTED_BY_OTHER_SIDE = " (t.inPockets = true and exists (select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) ";
+
     /**
      * Newest first. A move between a pocket and the rest of the account has two rows, of which the pocket's is left out.
      *
-     * @param withoutCategory only those that need a category, or the place an investment went to
+     * @param withoutCategory only those that need a category, or the place an investment went to. That place matters for the
+     *                        net worth, so it is needed for excluded ones too
+     * @param excluded        only those the user has excluded
      */
     @EntityGraph(attributePaths = {"account", "pocket", "category"})
-    @Query("select t from BankTransaction t where t.account in :accounts and not (t.inPockets = true and exists ("
-            + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
-            + "and (:withoutCategory = false or (t.category is null or t.investedIn is null and exists ("
+    @Query("select t from BankTransaction t where t.account in :accounts and not " + LISTED_BY_OTHER_SIDE
+            + "and (:excluded = false or t.excluded = true) "
+            + "and (:withoutCategory = false or (t.category is null and t.excluded = false or t.investedIn is null and exists ("
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
-    Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
+    Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, boolean excluded, Pageable page);
 
-    /** Those without a category that need one, completed from the first time on and before the second one. Newest first. */
+    /** Those without a category that need one, the excluded ones too, completed from the first time on and before the second one. Newest first. */
     @EntityGraph(attributePaths = {"account", "category", "pocket"})
     @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before and "
             + "t.category is null and " + NEEDS_CATEGORY + " order by t.completedAt desc, t.id desc")
     List<BankTransaction> findWithoutCategory(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
+
+    /** As many as are listed, completed from the first time on and before the second one. */
+    @Query("select count(t) from BankTransaction t where t.excluded = true and t.account in :accounts and t.completedAt >= :from "
+            + "and t.completedAt < :before and not " + LISTED_BY_OTHER_SIDE)
+    int countExcluded(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
     @EntityGraph(attributePaths = "account")
     @Query("select t from BankTransaction t where t.account.user = :user order by t.completedAt desc, t.id desc")

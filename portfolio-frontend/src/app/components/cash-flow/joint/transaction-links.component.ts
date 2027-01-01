@@ -11,7 +11,7 @@ import { AccountData } from '../../services/cash-flow.service';
   imports: [RouterLink, TranslatePipe],
   template: `
     @for (account of accounts; track account.id) {
-      <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: withoutCategory || null, account: account.id}">
+      <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: withoutCategory || null, excluded: excluded || null, account: account.id}">
         {{ accounts.length === 1 ? ('cashFlow.showTransactions' | t) : ('cashFlow.showTransactionsOf' | t:{account: account.name}) }}</a>
     }`,
   styleUrls: ['../../transactions/transactions.component.css', '../cash-flow.component.css'],
@@ -31,4 +31,6 @@ export class TransactionLinksComponent {
   @Input({required: true}) accounts: AccountData[] = [];
   /** only those that need a category */
   @Input() withoutCategory = false;
+  /** only those the user has excluded */
+  @Input() excluded = false;
 }

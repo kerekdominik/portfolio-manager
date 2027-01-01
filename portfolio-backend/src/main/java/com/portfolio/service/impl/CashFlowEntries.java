@@ -6,6 +6,7 @@ import com.portfolio.entity.Category;
 import com.portfolio.service.impl.ExchangeRateService.DayRate;
 import com.portfolio.service.impl.ExchangeRateService.Rates;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
@@ -102,9 +103,19 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return rates.rate(transaction.getAccount().getCurrency(), currency, transaction.getCompletedAt().toLocalDate()).orElse(null);
     }
 
+    /** Without what the user has excluded. */
     CashFlowTotals totals(Period period) {
+        return totals(within(period).filter(transaction -> !transaction.isExcluded()));
+    }
+
+    /** With what the user has excluded, because that money went to investments too. */
+    BigDecimal allInvested(Period period) {
+        return totals(within(period)).invested();
+    }
+
+    private CashFlowTotals totals(Stream<BankTransaction> among) {
         CashFlowTotals totals = new CashFlowTotals();
-        within(period).forEach(transaction -> {
+        among.forEach(transaction -> {
             Contribution contribution = contributions.get(transaction.getId());
             if (contribution == null) {
                 totals.add(transaction, categories.get(transaction.getId()), rate(transaction));

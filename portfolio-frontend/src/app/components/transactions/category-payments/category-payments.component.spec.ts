@@ -24,7 +24,7 @@ describe('CategoryPaymentsComponent', () => {
     transaction: {
       id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: 9100, kind: 'CARD', shop: 'Corner Market', partner: null, amount: -2500, fee: 30,
       currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: 21,
-      rememberedBy: 'SHOP', decideEachTime: false, investedIn: null, pair: null as object | null, missingSide: null
+      rememberedBy: 'SHOP', decideEachTime: false, investedIn: null, pair: null as object | null, missingSide: null, excluded: false
     }
   };
   const abroad = {converted: -4000, transaction: {...market.transaction, id: 11, shop: 'Night Market', amount: -10.5, fee: 0, currency: 'EUR', accountName: 'Euros'}};
@@ -197,6 +197,29 @@ describe('CategoryPaymentsComponent', () => {
     expect(all('.transaction')).toHaveSize(2);
     press('.category-form button[type=button]');
     expect(page.querySelector('.category-form')).toBeNull();
+  });
+
+  it('excludes a payment from the total and keeps it in the list, to include it again', async () => {
+    await open();
+    respond();
+    press('.exclude');
+    const request = http.expectOne('/api/transactions/11/excluded');
+    expect(request.request.body).toEqual({excluded: true});
+    request.flush({...abroad.transaction, excluded: true});
+    harness.detectChanges();
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeTrue();
+
+    answer({category: {...december.category, amount: 2500}, payments: [{...abroad, transaction: {...abroad.transaction, excluded: true}}, market]});
+    expect(text('.total')).toBe('Ft 2,500');
+    expect(all('.transaction')[0]).toContain('Excluded from the figures');
+    expect(page.querySelectorAll('.numbers.left-out')).toHaveSize(1);
+    expect(all('.exclude')).toEqual(['Include', 'Exclude']);
+
+    press('.exclude');
+    http.expectOne('/api/transactions/11/excluded').flush(null, {status: 500, statusText: 'x'});
+    harness.detectChanges();
+    expect(clean(page.querySelector('.transaction [role=alert]'))).toContain('could not be saved');
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeFalse();
   });
 
   it('does not offer to correct a transfer between own accounts', async () => {
