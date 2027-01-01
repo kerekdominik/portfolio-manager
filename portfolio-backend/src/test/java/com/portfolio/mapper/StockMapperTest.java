@@ -30,7 +30,7 @@ class StockMapperTest {
     void toDto_showsTheHoldingWithItsStockAndGroup() {
         apple.setId(9L);
         StockResponseDto dto = mapper.toDto(
-                new PortfolioAsset(5L, portfolio, apple, new Group("Tech", new User()), 2, BOUGHT, 100, 110));
+                new PortfolioAsset(5L, portfolio, apple, new Group("Tech", new User()), 2, BOUGHT, 100, 110, false));
 
         assertEquals(5L, dto.getId());
         assertEquals("AAPL", dto.getSymbol());
@@ -48,7 +48,7 @@ class StockMapperTest {
 
     @Test
     void toDto_withoutAGroup_hasNoGroupName() {
-        assertNull(mapper.toDto(new PortfolioAsset(5L, portfolio, apple, null, 2, null, 100, 110)).getGroupName());
+        assertNull(mapper.toDto(new PortfolioAsset(5L, portfolio, apple, null, 2, null, 100, 110, false)).getGroupName());
     }
 
     @Test

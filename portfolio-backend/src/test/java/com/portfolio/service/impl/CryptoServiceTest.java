@@ -184,9 +184,9 @@ class CryptoServiceTest {
     @Test
     void getAllCryptos_returnsOnlyCryptosWithFreshPrices() {
         PortfolioAsset bitcoin = new PortfolioAsset(1L, portfolio, new Crypto("bitcoin", "Bitcoin", "btc"),
-                new Group("Long term", user), 2.0, LocalDate.of(2025, 1, 1), 100.0, 0.0);
+                new Group("Long term", user), 2.0, LocalDate.of(2025, 1, 1), 100.0, 0.0, false);
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
-                null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
+                null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0, false);
         bitcoin.setCurrentPrice(150.0);
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(portfolioPrices.refreshPrices(portfolio)).thenReturn(List.of(bitcoin, apple));

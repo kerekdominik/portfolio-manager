@@ -20,7 +20,7 @@ class ManualSaleTest {
         portfolio.setUser(user);
         Stock stock = new Stock("AAPL", "Apple", "NASDAQ");
         LocalDate day = LocalDate.of(2026, 1, 3);
-        PortfolioAsset holding = new PortfolioAsset(5L, portfolio, stock, null, 10, day, 100, 110);
+        PortfolioAsset holding = new PortfolioAsset(5L, portfolio, stock, null, 10, day, 100, 110, false);
 
         ManualSale sale = new ManualSale(holding, day, BigDecimal.ONE, BigDecimal.TEN, "USD");
 

@@ -179,9 +179,9 @@ class StockServiceTest {
     @Test
     void getAllStocks_returnsOnlyStocks() {
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
-                new Group("Tech", user), 2.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
+                new Group("Tech", user), 2.0, LocalDate.of(2025, 1, 1), 150.0, 160.0, false);
         PortfolioAsset bitcoin = new PortfolioAsset(1L, portfolio, new Crypto("bitcoin", "Bitcoin", "btc"),
-                null, 1.0, LocalDate.of(2025, 1, 1), 100.0, 120.0);
+                null, 1.0, LocalDate.of(2025, 1, 1), 100.0, 120.0, false);
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(portfolioPrices.refreshPrices(portfolio)).thenReturn(List.of(apple, bitcoin));
 
@@ -199,7 +199,7 @@ class StockServiceTest {
     @Test
     void getAllStocks_withoutGroup_hasNoGroupName() {
         PortfolioAsset apple = new PortfolioAsset(2L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
-                null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0);
+                null, 1.0, LocalDate.of(2025, 1, 1), 150.0, 160.0, false);
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(portfolioPrices.refreshPrices(portfolio)).thenReturn(List.of(apple));
 

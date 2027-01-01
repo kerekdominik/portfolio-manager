@@ -151,7 +151,8 @@ public class NetWorthService {
             if (since == null) {
                 return BigDecimal.ZERO;
             }
-            BigDecimal paid = money == null ? null : sum(money.newlyTracked(after.isBefore(since) ? since : after, until));
+            LocalDate afterBoth = after.isBefore(since) ? since : after;
+            BigDecimal paid = money == null ? null : sum(money.newlyTracked(afterBoth, until));
             return plus(converted(portfolio.newlyTracked(after, until)), paid);
         }
 

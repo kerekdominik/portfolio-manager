@@ -73,7 +73,7 @@ class HoldingServiceTest {
         Portfolio portfolio = new Portfolio();
         portfolio.setUser(user);
         holding = new PortfolioAsset(5L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
-                new Group("Old", user), 0.3, BOUGHT, 100, 110);
+                new Group("Old", user), 0.3, BOUGHT, 100, 110, false);
         lenient().when(holdings.findByIdAndPortfolioUser(5L, user)).thenReturn(Optional.of(holding));
     }
 

@@ -140,7 +140,7 @@ class AdminApiTest {
         snapshot.setAsset(stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")));
         snapshot.setQuantity(BigDecimal.ONE);
         PortfolioAsset sold = new PortfolioAsset(deletedHolding, portfolios.findByUser(snapshot.getUser()).orElseThrow(),
-                snapshot.getAsset(), null, 0, snapshot.getDay(), 100, 110);
+                snapshot.getAsset(), null, 0, snapshot.getDay(), 100, 110, false);
         sales.save(new ManualSale(sold, snapshot.getDay(), BigDecimal.ONE, BigDecimal.TEN, "USD"));
         return snapshots.save(snapshot);
     }
