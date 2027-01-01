@@ -43,6 +43,9 @@ public class TransactionSearchService {
     private static final int PAGE_SIZE = 100;
     private static final int LONGEST_TEXT = 100;
     private static final Pattern ACCENTS = Pattern.compile("\\p{M}");
+    /** Those that are letters of their own and not one with an accent. */
+    private static final Map<String, String> PLAIN_LETTERS = Map.of("ł", "l", "ø", "o", "đ", "d", "ß", "ss", "æ", "ae", "œ", "oe");
+    private static final Pattern SPECIAL_LETTERS = Pattern.compile("[łøđßæœ]");
     private static final Pattern SPACES = Pattern.compile("\\s+");
 
     private final BankTransactionService transactions;
@@ -101,10 +104,10 @@ public class TransactionSearchService {
                 || Stream.of(one.shop(), one.partner(), one.pocket()).filter(Objects::nonNull).anyMatch(name -> simplified(name).contains(text));
     }
 
-    /** Without accents and capital letters. */
+    /** Without accents and capital letters. filter.ts does the same with the names of categories. */
     private static String simplified(String text) {
-        String plain = ACCENTS.matcher(Normalizer.normalize(text, Normalizer.Form.NFD)).replaceAll("");
-        return SPACES.matcher(plain).replaceAll(" ").toLowerCase(Locale.ROOT);
+        String plain = ACCENTS.matcher(Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)).replaceAll("");
+        return SPACES.matcher(SPECIAL_LETTERS.matcher(plain).replaceAll(letter -> PLAIN_LETTERS.get(letter.group()))).replaceAll(" ");
     }
 
     /** @param newestFirst also the order of those with the same amount, so that no page repeats or skips one */

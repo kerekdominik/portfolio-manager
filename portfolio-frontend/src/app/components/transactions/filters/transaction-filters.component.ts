@@ -52,15 +52,23 @@ export class TransactionFiltersComponent {
   }
 
   get inUse(): number {
-    return filtersInUse(this.chosen);
+    return filtersInUse(this.chosen).length;
   }
 
   get canClear(): boolean {
     return !!this.text || this.inUse > 0 || this.chosen.sort !== 'NEWEST' || this.wrongDays || this.wrongAmounts;
   }
 
+  clear(): void {
+    if (this.canClear) {
+      this.cleared.emit();
+    }
+  }
+
   choose(choice: Partial<TransactionFilter>): void {
-    this.changed.emit({...this.chosen, ...choice});
+    // kept, because the next choice can come before the address has this one
+    this.chosen = {...this.chosen, ...choice};
+    this.changed.emit(this.chosen);
   }
 
   chooseAccount(account: string): void {

@@ -13,7 +13,7 @@
         }
       </select>
     </label>
-    <button type="button" class="clear" [disabled]="!canClear" (click)="cleared.emit()">{{ 'transactions.clear' | t }}</button>
+    <button type="button" class="clear" [attr.aria-disabled]="!canClear" (click)="clear()">{{ 'transactions.clear' | t }}</button>
   </div>
 
   <div id="transaction-filters" class="choices" [class.open]="open">
@@ -32,7 +32,7 @@
                            (chosen)="choose({category: $event || null})"></app-category-select>
     </div>
     <label class="field">{{ 'transactions.direction' | t }}
-      <select #direction class="direction" (change)="chooseDirection(direction.value)">
+      <select #direction class="direction" aria-describedby="filter-hint" (change)="chooseDirection(direction.value)">
         <option value="" [selected]="chosen.direction === null">{{ 'transactions.inAndOut' | t }}</option>
         <option value="IN" [selected]="chosen.direction === 'IN'">{{ 'transactions.moneyIn' | t }}</option>
         <option value="OUT" [selected]="chosen.direction === 'OUT'">{{ 'transactions.moneyOut' | t }}</option>
@@ -45,14 +45,14 @@
       <input #last class="to" type="date" [value]="to" (change)="chooseDays(first.value, last.value)">
     </label>
     <label class="field">{{ 'transactions.smallest' | t }}
-      <input #least class="smallest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="amount-hint" [value]="smallest"
+      <input #least class="smallest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="filter-hint" [value]="smallest"
              (change)="chooseAmounts(least.value, most.value)">
     </label>
     <label class="field">{{ 'transactions.largest' | t }}
-      <input #most class="largest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="amount-hint" [value]="largest"
+      <input #most class="largest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="filter-hint" [value]="largest"
              (change)="chooseAmounts(least.value, most.value)">
     </label>
-    <p id="amount-hint" class="hint wide">{{ 'transactions.amountHint' | t }}</p>
+    <p id="filter-hint" class="hint wide">{{ 'transactions.filterHint' | t }}</p>
     <label class="check wide">
       <input #missing class="without-category" type="checkbox" [checked]="chosen.withoutCategory" (change)="choose({withoutCategory: missing.checked})">
       {{ 'transactions.withoutCategory' | t }}

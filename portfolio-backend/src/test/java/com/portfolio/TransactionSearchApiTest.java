@@ -219,6 +219,45 @@ class TransactionSearchApiTest extends StatementApiSupport {
         assertEquals(401, search("", "{\"text\":\"x\"}", null).statusCode());
     }
 
+    @Test
+    void findsLettersThatAreMoreThanAnAccent() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER
+                + row("Card Payment", "2026-12-01", "Łódź Market", "-1.00", "HUF")
+                + row("Card Payment", "2026-12-02", "Smørrebrød Æble", "-1.00", "HUF")
+                + row("Card Payment", "2026-12-03", "Đuro Großmarkt", "-1.00", "HUF"), NEW_CURRENT, token);
+
+        assertEquals(List.of("Łódź Market"), searched("lodz", token));
+        assertEquals(List.of("Smørrebrød Æble"), searched("SMORREBROD AEBLE", token));
+        assertEquals(List.of("Đuro Großmarkt"), searched("duro gross", token));
+        assertEquals(List.of("Đuro Großmarkt"), searched("ĐURO GROß", token));
+    }
+
+    @Test
+    void aMoveBetweenTwoPocketsIsListedOnBothSides() throws Exception {
+        String token = signUp();
+        String move = "Transfer,Savings,2026-12-08 09:00:00,2026-12-08 09:00:00,%s,%s,0.00,HUF,COMPLETED,0.00%n";
+        saveConfirmed(HEADER + COFFEE + move.formatted("Pocket Withdrawal", "-200.00")
+                + move.formatted("To pocket HUF Car from HUF Holiday", "200.00"), NEW_CURRENT, token);
+
+        JsonNode moves = get("/api/transactions?from=2026-12-08", token).path("transactions");
+
+        assertEquals(List.of("BETWEEN_POCKETS", "BETWEEN_POCKETS"), moves.findValuesAsText("move"));
+    }
+
+    @Test
+    void nothingOfAnUnreadableSearchIsLogged(CapturedOutput output) throws Exception {
+        String token = signUp();
+
+        for (String unreadable : List.of("Hushed", "{\"text\":Hushed}", "{\"text\":\"Hushed", "{\"text\":{\"Hushed\":1}}",
+                "{\"categories\":[\"Hushed\"]}", "")) {
+            HttpResponse<String> refused = search("", unreadable, token);
+            assertEquals(400, refused.statusCode(), unreadable);
+            assertFalse(refused.body().contains("Hushed"), refused.body());
+        }
+        assertFalse(output.getAll().contains("Hushed"));
+    }
+
     private long createdCategory(String token) throws Exception {
         return json.readTree(send(to("/api/categories").header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString("""

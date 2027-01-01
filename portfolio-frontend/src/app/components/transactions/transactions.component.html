@@ -15,7 +15,7 @@
 
   @if (accounts.length) {
     <app-transaction-filters [filter]="filter" [text]="text" [accounts]="accounts" [categories]="categories"
-                             (typed)="type($event)" (changed)="choose($event)" (cleared)="clear()"></app-transaction-filters>
+                             (typed)="type($event)" (changed)="goTo($event)" (cleared)="clear()"></app-transaction-filters>
     <output class="found">{{ state === 'ready' || state === 'empty' ? foundText : '' }}</output>
   }
 

@@ -6,6 +6,7 @@ import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.dto.statement.TransactionDto.Move;
 import com.portfolio.dto.statement.TransferPairDto;
+import com.portfolio.dto.statement.TransferPairDto.PairType;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.Category;
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,10 +98,11 @@ public class BankTransactionService {
     private List<ListedTransaction> listed(User user, List<BankTransaction> found, Set<Long> moves, Map<Long, TransferPairDto> pairs) {
         List<StatementImport> imported = imports.findByUser(user);
         Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
+        Map<PairType, Category> ofPairs = new EnumMap<>(PairType.class);
         return found.stream().map(transaction -> {
             TransferPairDto pair = pairs.get(transaction.getId());
             if (pair != null) {
-                return new ListedTransaction(transaction, paired(transaction, pair));
+                return new ListedTransaction(transaction, paired(transaction, pair, ofPairs.computeIfAbsent(pair.type(), ownTransfers::categoryOf)));
             }
             return new ListedTransaction(transaction, moves.contains(transaction.getId())
                     ? mapper.toDto(transaction, move(transaction), null, null, null)
@@ -107,8 +110,8 @@ public class BankTransactionService {
         }).toList();
     }
 
-    private TransactionDto paired(BankTransaction transaction, TransferPairDto pair) {
-        Category category = ownTransfers.categoryOf(pair.type());
+    /** @param category null if a pair of its type has none */
+    private TransactionDto paired(BankTransaction transaction, TransferPairDto pair, Category category) {
         return mapper.toDto(transaction, null,
                 category == null ? null : new CategoryOfTransaction(category.getId(), null, null, false, null), pair, null);
     }

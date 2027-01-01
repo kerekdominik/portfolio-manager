@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Location } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -129,8 +130,9 @@ describe('TransactionsComponent', () => {
     expect(textOf('.toggle')).toBe('Filters (6)');
     expect(textOf('.found')).toBe('Transactions found: 2');
     page.querySelector<HTMLButtonElement>('.more')!.click();
-    answer(`/api/transactions?page=1&${all}`, [rent], false, 2);
+    answer(`/api/transactions?page=1&${all}`, [rent], false, 3);
     expect(rows()).toHaveSize(2);
+    expect(textOf('.found')).toBe('Transactions found: 3');
   });
 
   it('says so if the days or amounts do not fit, and asks nothing', async () => {
@@ -155,12 +157,16 @@ describe('TransactionsComponent', () => {
       expect(page.querySelector('.refused')).withContext(wrong).not.toBeNull();
     }
 
-    // an account that was deleted
-    await open('?account=9');
-    http.expectOne('/api/transactions?page=0&account=9').flush({error: 'Bank account not found'}, {status: 404, statusText: 'Not Found'});
-    await settle();
-    answer('/api/transactions?page=0', [coffee]);
-    expect(textOf('.refused')).toContain('no longer fits');
+    // an account that was deleted, and what only the server refuses
+    const logged = spyOn(console, 'error');
+    for (const [query, status] of [['account=9', 404], ['smallest=5', 400]] as const) {
+      await open(`?${query}`);
+      http.expectOne(`/api/transactions?page=0&${query}`).flush({error: 'refused'}, {status, statusText: 'x'});
+      await settle();
+      answer('/api/transactions?page=0', [coffee]);
+      expect(textOf('.refused')).toContain('no longer fits');
+      expect(logged.calls.mostRecent().args[1].status).toBe(status);
+    }
 
     await enter('.account', '1');
     answer('/api/transactions?page=0&account=1', [coffee]);
@@ -245,14 +251,29 @@ describe('TransactionsComponent', () => {
       http.expectOne('/api/transactions/search?page=0');
     });
 
+    it('finds letters that are more than an accent in the names of categories', () => {
+      http.expectOne('/api/bank-accounts').flush([everyday]);
+      http.expectOne('/api/categories').flush([{...pets, id: 31, name: '\u0141\u00f3d\u017a'}, {...pets, id: 32, name: 'Sm\u00f8rrebr\u00f8d & \u00c6ble'}, {...pets, id: 33, name: '\u0110uro Gro\u00df'}]);
+      answer('/api/transactions?page=0', [coffee]);
+
+      for (const [text, category] of [['lodz', 31], ['smorrebrod & aeble', 32], ['duro gross', 33]] as const) {
+        type(text);
+        expect(http.expectOne('/api/transactions/search?page=0').request.body.categories).withContext(text).toEqual([category]);
+      }
+    });
+
     it('clears the text when there is nothing else to clear', () => {
       respond([coffee]);
-      expect(page.querySelector<HTMLButtonElement>('.clear')!.disabled).toBeTrue();
+      expect(page.querySelector('.clear')!.getAttribute('aria-disabled')).toBe('true');
+      click('.clear');
       type('bean');
       http.expectOne('/api/transactions/search?page=0');
 
-      click('.clear');
+      const clear = page.querySelector<HTMLButtonElement>('.clear')!;
+      clear.focus();
+      clear.click();
       answer('/api/transactions?page=0', [coffee]);
+      expect(document.activeElement).toBe(clear);
       expect(page.querySelector<HTMLInputElement>('.search-text')!.value).toBe('');
     });
   });
@@ -272,6 +293,101 @@ describe('TransactionsComponent', () => {
     expect(page.querySelector<HTMLInputElement>('.from')!.value).toBe('');
     expect(page.querySelector<HTMLSelectElement>('.sort')!.value).toBe('NEWEST');
     expect(textOf('.toggle')).toBe('Filters');
+  });
+
+  it('builds the next choice on the last one, also before the address has it', async () => {
+    respond([coffee]);
+    for (const [selector, value] of [['.account', '2'], ['.direction', 'OUT']]) {
+      const select = page.querySelector<HTMLSelectElement>(selector)!;
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+    await settle();
+
+    answer('/api/transactions?page=0&account=2&direction=OUT', [rent]);
+    expect(address()).toBe('/?account=2&direction=OUT');
+  });
+
+  it('clears a choice that is not in the address yet', async () => {
+    respond([coffee]);
+    const select = page.querySelector<HTMLSelectElement>('.account')!;
+    select.value = '2';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    click('.clear');
+    await settle();
+
+    answer('/api/transactions?page=0', [coffee]);
+    expect(address()).toBe('/');
+    expect(page.querySelector<HTMLSelectElement>('.account')!.value).toBe('');
+  });
+
+  it('forgets the text too when it starts over', async () => {
+    respond([coffee]);
+    fixture.componentInstance.text = 'bean';
+    await open('?account=x');
+
+    answer('/api/transactions?page=0', [coffee]);
+    expect(page.querySelector<HTMLInputElement>('.search-text')!.value).toBe('');
+  });
+
+  it('shows the filters of the address again after going back', async () => {
+    TestBed.inject(Router).setUpLocationChangeListener();
+    respond([coffee]);
+    await open('?account=2');
+    answer('/api/transactions?page=0&account=2', []);
+    expect(textOf('.empty')).toBe('This account has no transactions yet.');
+    await open('?account=1');
+    answer('/api/transactions?page=0&account=1', [coffee]);
+
+    TestBed.inject(Location).back();
+    await new Promise(resolve => setTimeout(resolve));
+    await settle();
+    answer('/api/transactions?page=0&account=2', []);
+    expect(page.querySelector<HTMLSelectElement>('.account')!.value).toBe('2');
+  });
+
+  describe('with a category', () => {
+    async function withPets(transaction: object) {
+      respond([transaction]);
+      await enter('.filters app-category-select select', '22');
+      answer('/api/transactions?page=0&category=22', [transaction]);
+    }
+
+    it('can show all categories again', async () => {
+      await withPets(coffee);
+      await enter('.filters app-category-select select', '');
+      answer('/api/transactions?page=0', [coffee, rent]);
+      expect(address()).toBe('/');
+    });
+
+    it('asks again after the category was corrected', async () => {
+      await withPets({...coffee, categoryId: 22});
+      correctFirst('21');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/10/category').flush({changed: [10]});
+      answer('/api/transactions?page=0&category=22', []);
+      expect(textOf('.empty')).toBe('Nothing was found.');
+    });
+
+    it('asks again after the user said who paid money in', async () => {
+      await withPets({...paidIn, categoryId: 22, contribution: 'NONE'});
+      click('.mark.others');
+      http.expectOne('/api/transactions/20/contribution').flush(paidIn);
+      answer('/api/transactions?page=0&category=22', []);
+      expect(page.querySelector('.transaction')).toBeNull();
+    });
+
+    it('asks again after the pocket was corrected', async () => {
+      await withPets(added);
+      click('.edit');
+      click('.correction .primary');
+      http.expectOne('/api/transactions/13/pocket').flush(null);
+      http.expectOne('/api/bank-accounts').flush([everyday, ours]);
+      answer('/api/transactions?page=0&category=22', []);
+      expect(page.querySelector('.transaction')).toBeNull();
+    });
   });
 
   it('folds the filters, and every one of them has a name', () => {
@@ -462,7 +578,7 @@ describe('TransactionsComponent', () => {
     correctFirst('21');
     click('.category-form .primary');
     http.expectOne('/api/transactions/10/category').flush({changed: [10]});
-    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false, found: 1});
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false, found: 0});
     fixture.detectChanges();
     expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
   });

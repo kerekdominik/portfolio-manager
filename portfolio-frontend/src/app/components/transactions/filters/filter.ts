@@ -8,6 +8,9 @@ const ID = /^[1-9]\d{0,14}$/;
 /** Like the amounts that are saved. */
 const AMOUNT = /^\d{1,15}(\.\d{1,4})?$/;
 
+/** Those that are letters of their own and not one with an accent. */
+const PLAIN_LETTERS: Record<string, string> = {ł: 'l', ø: 'o', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe'};
+
 const PATTERNS: Record<string, RegExp> = {
   account: ID, category: ID, direction: /^(IN|OUT)$/, smallest: AMOUNT, largest: AMOUNT, sort: new RegExp(`^(${TRANSACTION_ORDERS.join('|')})$`)
 };
@@ -47,9 +50,9 @@ export function numberOf(text: string | null): number | null {
   return text ? Number(text) : null;
 }
 
-/** How many of the filters leave something out. The order does not. */
-export function filtersInUse(filter: TransactionFilter): number {
-  return Object.keys(paramsOf({...filter, sort: 'NEWEST'})).length;
+/** The names of the filters that leave something out. The order does not. */
+export function filtersInUse(filter: TransactionFilter): string[] {
+  return Object.keys(paramsOf({...filter, sort: 'NEWEST'}));
 }
 
 /** What to search for, with the categories that have the text in the name that is shown. Null without a text. */
@@ -59,7 +62,7 @@ export function searchOf(typed: string, categories: Category[]): SearchText | nu
   return text ? {text, categories: categories.filter(category => simplified(categoryName(category)).includes(simple)).map(({id}) => id)} : null;
 }
 
-/** Without accents and capital letters, as the server compares the other names. */
+/** Without accents and capital letters. TransactionSearchService does the same with the other names. */
 function simplified(text: string): string {
-  return text.normalize('NFD').replaceAll(/\p{M}/gu, '').replaceAll(/\s+/g, ' ').toLowerCase();
+  return text.toLowerCase().normalize('NFD').replaceAll(/\p{M}/gu, '').replaceAll(/[łøđßæœ]/g, letter => PLAIN_LETTERS[letter]).replaceAll(/\s+/g, ' ');
 }

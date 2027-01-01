@@ -14,7 +14,7 @@ import { Category, CategoryService } from '../services/category.service';
 import { toIsoDate } from '../services/dates';
 import { reason } from '../services/reason';
 import { CategoryChoice, CategoryFormComponent } from './categories/category-form.component';
-import { filterOf, searchOf } from './filters/filter';
+import { filtersInUse, filterOf, searchOf } from './filters/filter';
 import { TransactionFiltersComponent } from './filters/transaction-filters.component';
 import { TransactionTextComponent } from './transaction-text.component';
 
@@ -96,13 +96,14 @@ export class TransactionsComponent implements OnInit {
 
   /** With all transactions, because the address has something that cannot be shown. */
   private startAgain(): void {
+    this.text = '';
     this.start();
     this.startingAgain = true;
     this.goTo(ALL_TRANSACTIONS);
   }
 
   /** The choices before are no pages of their own to go back to. */
-  private goTo(filter: TransactionFilter): void {
+  goTo(filter: TransactionFilter): void {
     void this.router.navigate([], {relativeTo: this.route, queryParams: paramsOf(filter), replaceUrl: true});
   }
 
@@ -119,10 +120,6 @@ export class TransactionsComponent implements OnInit {
       });
   }
 
-  choose(filter: TransactionFilter): void {
-    this.goTo(filter);
-  }
-
   type(text: string): void {
     this.text = text;
     this.typing?.unsubscribe();
@@ -130,12 +127,11 @@ export class TransactionsComponent implements OnInit {
   }
 
   clear(): void {
-    const isInAddress = Object.keys(paramsOf(this.filter)).length > 0;
     this.text = '';
-    this.filter = {...ALL_TRANSACTIONS};
-    if (isInAddress) {
-      this.goTo(this.filter);
-    } else {
+    // also if the address has no choice, because one can be on its way there
+    this.goTo(ALL_TRANSACTIONS);
+    if (!this.addressHasChoices) {
+      this.filter = {...ALL_TRANSACTIONS};
       this.reload();
     }
   }
@@ -145,7 +141,7 @@ export class TransactionsComponent implements OnInit {
   }
 
   get emptyText(): Key {
-    const inUse = Object.keys(paramsOf({...this.filter, sort: 'NEWEST'}));
+    const inUse = filtersInUse(this.filter);
     if (this.search || inUse.length > 1) {
       return 'transactions.nothingFound';
     }
@@ -168,6 +164,7 @@ export class TransactionsComponent implements OnInit {
         this.page++;
         this.transactions = [...this.transactions, ...page.transactions];
         this.more = page.more;
+        this.found = page.found;
         this.loadingMore = false;
       },
       error: err => {
@@ -203,7 +200,7 @@ export class TransactionsComponent implements OnInit {
       next: marked => {
         this.correcting = false;
         this.marking = null;
-        if (this.listDependsOnNames) {
+        if (this.correctedMayNotFit) {
           this.reload();
           return;
         }
@@ -245,7 +242,7 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.categorised = null;
         const ids = new Set(changed);
-        if (this.filter.withoutCategory || this.listDependsOnNames || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
+        if (this.correctedMayNotFit || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
           // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in
           this.reload();
           return;
@@ -286,7 +283,7 @@ export class TransactionsComponent implements OnInit {
         this.accounts = accounts;
         this.correcting = false;
         this.edited = null;
-        if (this.listDependsOnNames) {
+        if (this.correctedMayNotFit) {
           this.reload();
         }
       },
@@ -298,8 +295,8 @@ export class TransactionsComponent implements OnInit {
   }
 
   /** A corrected transaction may not belong to the list any more. */
-  private get listDependsOnNames(): boolean {
-    return this.search !== null || this.filter.category !== null;
+  private get correctedMayNotFit(): boolean {
+    return this.search !== null || this.filter.category !== null || this.filter.withoutCategory;
   }
 
   /** An answer that is still on its way belongs to the previous choice. */
@@ -324,12 +321,16 @@ export class TransactionsComponent implements OnInit {
     this.state = page.transactions.length ? 'ready' : 'empty';
   }
 
+  private get addressHasChoices(): boolean {
+    return this.route.snapshot.queryParamMap.keys.length > 0;
+  }
+
   private fail(err: unknown): void {
-    if (err instanceof HttpErrorResponse && [400, 404].includes(err.status) && this.route.snapshot.queryParamMap.keys.length) {
+    console.error('Failed to load the transactions', err);
+    if (err instanceof HttpErrorResponse && [400, 404].includes(err.status) && this.addressHasChoices) {
       this.startAgain();
       return;
     }
-    console.error('Failed to load the transactions', err);
     this.state = 'error';
   }
 }

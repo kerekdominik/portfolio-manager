@@ -150,6 +150,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Search across all transactions: by shop, partner, pocket or category, whatever the capital letters and accents. Filters by account, days, category, direction and amount, and an order by day or amount, can be added to it.
   - The filters and the order are in the address of the page. The text is not, because it can be a name; it is also sent in the body of the request and never logged.
   - Amounts are filtered without their sign in the currency of the account, as the list shows them. They are ordered without their sign in the main currency, those without an exchange rate last.
+  - Money in and out is by the sign of the amount. Unlike on the Cash flow screen it includes own transfers and moves to and from pockets, and the page says so.
 
 ### P2: keep possible
 

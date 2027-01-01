@@ -20,6 +20,12 @@
   max-width: 280px;
 }
 
+/* not disabled, or the keyboard would lose its place once it was pressed */
+.clear[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .toggle {
   display: none;
 }
