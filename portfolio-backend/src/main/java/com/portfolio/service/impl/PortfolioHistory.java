@@ -8,6 +8,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -42,33 +46,67 @@ record PortfolioHistory(LocalDate since, LocalDate cashSince, List<HoldingSnapsh
     List<Value> on(LocalDate day) {
         Stream<Value> saved = lastSaved.get(day).stream().filter(one -> one.getPrice() != null)
                 .map(one -> new Value(quantity(one, day).multiply(one.getPrice()), one.getPriceCurrency(), day));
-        Stream<Value> enteredLater = first.stream().filter(one -> one.getDay().isAfter(day) && isPurchase(one) && !boughtAfter(one, day))
-                .map(one -> new Value(quantity(one, day).multiply(purchases.get(one.getHoldingId()).price()),
-                        HoldingSnapshotJob.PRICE_CURRENCY, day));
-        return Stream.concat(saved, enteredLater).toList();
+        Stream<Value> enteredLater = first.stream().filter(one -> countsAtCost(one, day))
+                .map(one -> atCost(one.getHoldingId(), quantity(one, day), day));
+        Stream<Value> soldBeforeSaved = sales.keySet().stream().filter(id -> firstDay(id) == null && isPurchase(id) && !boughtAfter(id, day))
+                .map(id -> atCost(id, soldAfter(id, day), day));
+        return Stream.of(saved, enteredLater, soldBeforeSaved).flatMap(Function.identity()).toList();
     }
 
-    /** What was owned already when it was added on one of the days after the first and until the second one. */
+    /**
+     * What was owned already when it was added on one of the days after the first and until the second one. What was sold of
+     * it before it was saved is part of that, at the price it was sold for.
+     */
     List<Value> newlyTracked(LocalDate after, LocalDate until) {
-        return first.stream().filter(one -> one.getDay().isAfter(after) && !one.getDay().isAfter(until))
-                .filter(one -> one.getDay().isAfter(since) && !isPurchase(one))
-                .map(one -> new Value(one.getQuantity().multiply(one.getPrice()), one.getPriceCurrency(), one.getDay())).toList();
+        Predicate<LocalDate> within = day -> day.isAfter(after) && !day.isAfter(until) && since != null && day.isAfter(since);
+        Stream<Value> added = first.stream().filter(one -> within.test(one.getDay()) && !isPurchase(one.getHoldingId()))
+                .map(one -> new Value(one.getQuantity().multiply(one.getPrice()), one.getPriceCurrency(), one.getDay()));
+        Stream<Value> soldBeforeSaved = sales.values().stream().flatMap(List::stream)
+                .filter(sale -> within.test(sale.getDay()) && !isPurchase(sale.getHoldingId()) && isBeforeSaved(sale))
+                .map(sale -> new Value(sale.getQuantity().multiply(sale.getPrice()), sale.getPriceCurrency(), sale.getDay()));
+        return Stream.concat(added, soldBeforeSaved).toList();
     }
 
-    /** How many holdings of that day never had a price until then. */
+    /** How many holdings of that day are in no figure, because they never had a price until then. */
     int withoutPrice(LocalDate day) {
-        return (int) lastSaved.get(day).stream().filter(one -> one.getPrice() == null && quantity(one, day).signum() > 0).count();
+        Set<Long> atCost = first.stream().filter(one -> countsAtCost(one, day)).map(HoldingSnapshot::getHoldingId).collect(Collectors.toSet());
+        return (int) lastSaved.get(day).stream().filter(one -> one.getPrice() == null && !atCost.contains(one.getHoldingId())
+                && quantity(one, day).signum() > 0).count();
     }
 
-    /** The money for it left the bank while both sides were tracked. */
-    private boolean isPurchase(HoldingSnapshot firstSaved) {
-        Purchase purchase = purchases.get(firstSaved.getHoldingId());
-        return purchase != null && purchase.day() != null && cashSince != null
+    /** Whether it was bought by then, but got its first saved day with a price only later. */
+    private boolean countsAtCost(HoldingSnapshot firstSaved, LocalDate day) {
+        return firstSaved.getDay().isAfter(day) && isPurchase(firstSaved.getHoldingId()) && !boughtAfter(firstSaved.getHoldingId(), day);
+    }
+
+    private Value atCost(Long holdingId, BigDecimal quantity, LocalDate day) {
+        return new Value(quantity.multiply(purchases.get(holdingId).price()), HoldingSnapshotJob.PRICE_CURRENCY, day);
+    }
+
+    /** The money for it left the bank since both sides are tracked. */
+    private boolean isPurchase(Long holdingId) {
+        Purchase purchase = purchases.get(holdingId);
+        return purchase != null && purchase.day() != null && since != null && cashSince != null
                 && !purchase.day().isBefore(since) && !purchase.day().isBefore(cashSince);
     }
 
-    private boolean boughtAfter(HoldingSnapshot saved, LocalDate day) {
-        return purchases.get(saved.getHoldingId()).day().isAfter(day);
+    private boolean boughtAfter(Long holdingId, LocalDate day) {
+        return purchases.get(holdingId).day().isAfter(day);
+    }
+
+    /** @return null if it was never saved with a price */
+    private LocalDate firstDay(Long holdingId) {
+        return first.stream().filter(one -> one.getHoldingId().equals(holdingId)).map(HoldingSnapshot::getDay).findFirst().orElse(null);
+    }
+
+    private boolean isBeforeSaved(ManualSale sale) {
+        LocalDate firstDay = firstDay(sale.getHoldingId());
+        return firstDay == null || !sale.getDay().isAfter(firstDay);
+    }
+
+    private BigDecimal soldAfter(Long holdingId, LocalDate day) {
+        return sales.get(holdingId).stream().filter(sale -> sale.getDay().isAfter(day)).map(ManualSale::getQuantity)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** A saved day has what was held at its end, so sales between the two days are taken off or put back. */

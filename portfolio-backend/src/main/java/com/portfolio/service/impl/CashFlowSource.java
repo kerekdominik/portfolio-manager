@@ -15,6 +15,7 @@ import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.service.impl.CashFlowEntries.OtherSide;
 import com.portfolio.service.impl.CashFlowEntries.Period;
 import com.portfolio.service.impl.DataCoverage.Span;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +29,6 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -185,20 +185,20 @@ public class CashFlowSource {
         String main = user.getMainCurrency().name();
         Set<String> currencies = Stream.concat(Stream.of(main), chosen.stream().map(BankAccount::getCurrency)).collect(Collectors.toSet());
         Meanings meanings = meanings(user, found, imported);
-        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), meanings.outside(),
+        return new CashFlowEntries(found, meanings.categories(), meanings.contributions(), meanings.otherSides(),
                 exchangeRates.between(currencies, period.from(), period.to()), main);
     }
 
     /**
      * What transactions count as, by their ids. One without a category is in none.
      *
-     * @param outside own transfers from or to accounts that are not in the app
+     * @param otherSides of the own transfers
      */
-    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions, Set<Long> outside) {
+    private record Meanings(Map<Long, Category> categories, Map<Long, Contribution> contributions, Map<Long, OtherSide> otherSides) {
     }
 
     private Meanings meanings(User user, List<BankTransaction> found, List<StatementImport> imported) {
-        Set<Long> outside = new HashSet<>();
+        Map<Long, OtherSide> otherSides = new HashMap<>();
         Map<Long, Category> categories = new HashMap<>();
         Map<Long, Contribution> contributions = new HashMap<>();
         Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(user);
@@ -216,13 +216,15 @@ public class CashFlowSource {
                     : ofPairs.computeIfAbsent(type, ownTransfers::categoryOf);
             if (category != null) {
                 categories.put(transaction.getId(), category);
-                if (type == null && category.getType() == CategoryType.TRANSFER
-                        && OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE) {
-                    outside.add(transaction.getId());
+                if (pair != null && type == PairType.OWN_TRANSFER) {
+                    otherSides.put(transaction.getId(), new OtherSide(pair.day(), false));
+                } else if (type == null && category.getType() == CategoryType.TRANSFER) {
+                    otherSides.put(transaction.getId(),
+                            new OtherSide(null, OwnTransferService.missingSide(transaction, imported) == MissingSide.OUTSIDE));
                 }
             }
         }
-        return new Meanings(categories, contributions, outside);
+        return new Meanings(categories, contributions, otherSides);
     }
 
     /** Moves to and from pockets are only found if they have a fee, which counts like that of an own transfer. */

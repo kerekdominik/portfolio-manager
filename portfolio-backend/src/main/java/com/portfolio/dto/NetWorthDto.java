@@ -17,13 +17,15 @@ import java.util.List;
  * @param portfolioSince     the first saved day, null if there is none
  * @param newlyTracked       what was owned already when it was added to the app, or came from an account that is not in it
  * @param movedOut           what was sent to accounts of the user that are not in the app
+ * @param betweenAccounts    what left accounts in the app but is not on another one yet, less what arrived without having left in
+ *                           the period. It is no gain either
  * @param withoutPrice       how many holdings are in no figure, because they never had a price
  * @param oldRateDay         the day of the last known rate if it is too old for the last day, otherwise null
  * @param runway             null without a full month in which money was spent
  * @param months             up to six until the end of the period, the oldest first
  */
 public record NetWorthDto(LocalDate day, BigDecimal total, BigDecimal cash, BigDecimal portfolio, BigDecimal gain,
-                          boolean marketGainsMissing, LocalDate portfolioSince, BigDecimal newlyTracked, BigDecimal movedOut,
+                          boolean marketGainsMissing, LocalDate portfolioSince, BigDecimal newlyTracked, BigDecimal movedOut, BigDecimal betweenAccounts,
                           int withoutPrice, LocalDate oldRateDay, RunwayDto runway, List<MonthWorthDto> months) {
 
     /**

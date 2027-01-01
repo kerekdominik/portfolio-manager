@@ -37,7 +37,7 @@ describe('CashFlowComponent', () => {
   };
   const worth: NetWorth = {
     day: '2026-12-20', total: 4800000.4, cash: 1500000, portfolio: 3300000.4, gain: 170000, marketGainsMissing: false, portfolioSince: '2026-11-10',
-    newlyTracked: 0, movedOut: 0, withoutPrice: 0, oldRateDay: null, runway: {months: 3.4, fullMonths: 6},
+    newlyTracked: 0, movedOut: 0, betweenAccounts: 0, withoutPrice: 0, oldRateDay: null, runway: {months: 3.4, fullMonths: 6},
     months: [{month: '2026-10', cash: 1000000, portfolio: null, complete: true}, {month: '2026-11', cash: 1450000, portfolio: 3000000, complete: false}]
   };
 
@@ -461,7 +461,7 @@ describe('CashFlowComponent', () => {
   it('fits a phone of 360 px', async () => {
     page.style.cssText = 'display: block; width: 360px';
     respond({
-      netWorth: {...worth, total: 123456789, cash: 123456789, portfolio: 123456789, gain: -123456789, newlyTracked: 123456789, movedOut: 123456789},
+      netWorth: {...worth, total: 123456789, cash: 123456789, portfolio: 123456789, gain: -123456789, newlyTracked: 123456789, movedOut: 123456789, betweenAccounts: -123456789},
       moneyIn: 12345678, moneyOut: 12345678, invested: 12345678, saved: -12345678, withoutCategory: 100,
       accounts: [{...everyday, name: 'A'.repeat(100)}], incomplete: [{accountId: 1, months: ['2026-12']}],
       months: [{month: '2026-09', moneyIn: 12345678, moneyOut: -12345678, complete: false, leftOut: 100}],
@@ -486,10 +486,11 @@ describe('CashFlowComponent', () => {
   });
 
   it('shows what is newly tracked and what was moved out apart from the gain', () => {
-    respond({netWorth: {...worth, newlyTracked: 5000, movedOut: 300, withoutPrice: 1, oldRateDay: '2026-12-02', runway: null}});
+    respond({netWorth: {...worth, newlyTracked: 5000, movedOut: 300, betweenAccounts: -40, withoutPrice: 1, oldRateDay: '2026-12-02', runway: null}});
 
-    expect(all('.net-worth dl div').slice(2)).toEqual(['Newly tracked Ft 5,000', 'Moved out of tracking Ft 300']);
+    expect(all('.net-worth dl div').slice(2)).toEqual(['Newly tracked Ft 5,000', 'Moved out of tracking Ft 300', 'Between your accounts -Ft 40']);
     expect(text('.apart')).toContain('is no gain');
+    expect(text('.halfway')).toContain('neither a gain nor a loss');
     expect(text('.without-price')).toContain('1 holding is not included');
     expect(text('.net-worth .old-rate')).toContain('Dec 2, 2026');
     expect(page.querySelector('.runway')).toBeNull();
@@ -523,6 +524,12 @@ describe('CashFlowComponent', () => {
     await press('.hide');
     expect(all('.net-worth .amount, .worth-months .total')).toEqual(['•••Hidden', '•••Hidden']);
     expect(page.querySelector('.runway')).toBeNull();
+  });
+
+  it('has one month of runway', () => {
+    respond({netWorth: {...worth, runway: {months: 1, fullMonths: 1}}});
+
+    expect(all('.runway dd')).toEqual(['1 month', 'at what the last full month cost']);
   });
 
   it('has no net worth of a single account', async () => {

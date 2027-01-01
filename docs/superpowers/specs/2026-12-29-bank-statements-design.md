@@ -121,8 +121,12 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Every night the quantity and price of each holding are saved, see [ADR 0001](../../adr/0001-snapshot-per-holding.md).
 - [ ] Newly tracked value and money moved out of tracking are shown on their own and are not part of the gain.
-- [ ] A holding is a purchase if it was bought on or after the first saved day and within the bank data. Entered later, it counts from the day it was bought at what it cost. Any other holding added after the first saved day is newly tracked, at its value on its own first saved day.
+- [ ] A holding is a purchase if it was bought on or after both the first saved day and the first day of bank data. Entered later, it counts from the day it was bought at what it cost. Any other holding added after the first saved day is newly tracked, at its value on its own first saved day.
 - [ ] What was on an account when its data starts, and money from an own account that is not in the app, are newly tracked too.
+- [ ] A transfer between accounts in the app of which only one side is in the period, or in a statement, is shown on its own and is neither gain nor loss.
+- [ ] What was sold of a holding before it was saved counts like the holding: a purchase at its cost until the sale, anything else as newly tracked at the price it was sold for.
+- [ ] Cash before the first day of bank data is not known.
+- [ ] Until broker cash is tracked (#210), the screen says that it is not included.
 - [ ] Net worth is of all personal accounts together, so it is not shown when one account is chosen.
 - [ ] Correcting a wrong quantity corrects all saved days of the holding too. Their prices stay.
 - [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
@@ -156,7 +160,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Invested | Investing categories, money taken back deducted. Part of what was saved, not of spending |
 | Cash runway | Cash, so personal bank accounts only, ÷ average money out of the last six full months, or fewer if there are fewer |
 | Tracked net worth | Cash + broker cash + money on the way + portfolio, less what is not in the bank statement yet |
-| Net worth gained | Tracked net worth at the end − at the start of the period − newly tracked + moved out of tracking |
+| Net worth gained | Tracked net worth at the end − at the start of the period − newly tracked + moved out of tracking + what left one own account and is not on the other one yet |
 
 **Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When money out and invested together are more than money in, "From savings" is added on the left so both sides stay equal. Fees and the default category Other are part of the rest. A category with more refunds than spending, and money taken back from investments, are on the left.
 

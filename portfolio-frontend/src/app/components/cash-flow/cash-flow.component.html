@@ -149,7 +149,7 @@
                   @if (!hidden) {
                     <div class="runway">
                       <dt>{{ 'cashFlow.runway' | t }}</dt>
-                      <dd>{{ 'cashFlow.runwayMonths' | t:{months: runway(runwayOf.months)} }}</dd>
+                      <dd>{{ (runwayOf.months === 1 ? 'cashFlow.runwayMonth' : 'cashFlow.runwayMonths') | t:{months: runway(runwayOf.months)} }}</dd>
                       <dd class="basis">{{ (runwayOf.fullMonths === 1 ? 'cashFlow.runwayOfOne' : 'cashFlow.runwayOf') | t:{count: runwayOf.fullMonths} }}</dd>
                     </div>
                   }

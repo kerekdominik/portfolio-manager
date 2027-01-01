@@ -44,9 +44,18 @@
         <dd><app-figure [value]="worth.movedOut" [currency]="currency" [hidden]="hidden"></app-figure></dd>
       </div>
     }
+    @if (worth.betweenAccounts) {
+      <div class="between">
+        <dt>{{ 'cashFlow.betweenAccounts' | t }}</dt>
+        <dd><app-figure [value]="worth.betweenAccounts" [currency]="currency" [hidden]="hidden" [signed]="true"></app-figure></dd>
+      </div>
+    }
   </dl>
   @if (worth.newlyTracked || worth.movedOut) {
     <p class="note apart">{{ 'cashFlow.notInGain' | t }}</p>
+  }
+  @if (worth.betweenAccounts) {
+    <p class="note halfway">{{ 'cashFlow.betweenAccountsHint' | t }}</p>
   }
   @if (worth.withoutPrice) {
     <p class="note without-price"><span aria-hidden="true">⚠</span>

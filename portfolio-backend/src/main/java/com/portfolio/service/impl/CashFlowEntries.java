@@ -11,7 +11,7 @@ import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -19,11 +19,18 @@ import java.util.stream.Stream;
  *
  * @param categories what each transaction counts as, by its id. One without a category is missing, and so is a contribution
  * @param contributions the money paid into joint accounts, by the id of the transaction
- * @param outside    the ids of own transfers from or to accounts that are not in the app
+ * @param ownTransfers what is known of the other side of each own transfer, by its id
  * @param currency   the main currency
  */
 record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> categories, Map<Long, Contribution> contributions,
-                       Set<Long> outside, Rates rates, String currency) {
+                       Map<Long, OtherSide> ownTransfers, Rates rates, String currency) {
+
+    /**
+     * @param day     when it was completed, null if it is in no statement
+     * @param outside whether its account is not in the app
+     */
+    record OtherSide(LocalDate day, boolean outside) {
+    }
 
     /** Both days are part of it. */
     record Period(LocalDate from, LocalDate to) {
@@ -65,12 +72,24 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return new CashFlowEntries(transactions.stream().filter(transaction -> {
             Category category = categories.get(transaction.getId());
             return category != null && category.getId() == categoryId;
-        }).toList(), categories, contributions, outside, rates, currency);
+        }).toList(), categories, contributions, ownTransfers, rates, currency);
     }
 
     /** Own transfers from or to accounts that are not in the app. */
     Stream<BankTransaction> movedOutside(Period period) {
-        return within(period).filter(transaction -> outside.contains(transaction.getId()));
+        return ownTransfers(period, OtherSide::outside);
+    }
+
+    /** Own transfers between accounts in the app whose other side is in no statement yet, or not in the period. */
+    Stream<BankTransaction> movedHalfway(Period period) {
+        return ownTransfers(period, other -> !other.outside() && (other.day() == null || !period.has(other.day())));
+    }
+
+    private Stream<BankTransaction> ownTransfers(Period period, Predicate<OtherSide> which) {
+        return within(period).filter(transaction -> {
+            OtherSide other = ownTransfers.get(transaction.getId());
+            return other != null && which.test(other);
+        });
     }
 
     List<BankTransaction> newestFirst(Period period) {

@@ -66,6 +66,8 @@ export interface NetWorth {
   portfolioSince: string | null;
   newlyTracked: number | null;
   movedOut: number | null;
+  /** what left one account in the app and is not on the other one yet, less than zero if it only arrived */
+  betweenAccounts: number | null;
   /** how many holdings are in no figure */
   withoutPrice: number;
   /** the day of the last known rate, if it is too old for the day */

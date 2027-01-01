@@ -16,6 +16,7 @@ import com.portfolio.repository.BankAccountRepository;
 import com.portfolio.repository.BankTransactionRepository;
 import com.portfolio.repository.ConfirmedBalanceRepository;
 import com.portfolio.repository.StatementImportRepository;
+import com.portfolio.service.impl.CashFlowEntries.OtherSide;
 import com.portfolio.service.impl.CashFlowEntries.Period;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -176,10 +177,14 @@ class CashFlowSourceTest {
         BankTransaction groceries = transaction(2, "0", category(11, StandardCategory.GROCERIES));
         when(transactions.findCompletedBetween(any(), any(), any())).thenReturn(List.of(transfer, groceries));
 
-        assertEquals(Set.of(1L), source.load(user, FIRST, LAST, null).entries().outside());
+        assertEquals(Map.of(1L, new OtherSide(null, true)), source.load(user, FIRST, LAST, null).entries().ownTransfers());
 
         // the joint account is in forints too, and its statement can still come
         when(imports.findByUser(user)).thenReturn(List.of(statement(ours, "2026-10-01", "2026-10-31")));
-        assertEquals(Set.of(), source.load(user, FIRST, LAST, null).entries().outside());
+        assertEquals(Map.of(1L, new OtherSide(null, false)), source.load(user, FIRST, LAST, null).entries().ownTransfers());
+
+        when(ownTransfers.pairsOf(user)).thenReturn(Map.of(1L, new TransferPairDto(PairType.OWN_TRANSFER, "Euros", LAST, 99L, null)));
+        when(ownTransfers.categoryOf(PairType.OWN_TRANSFER)).thenReturn(ownTransfer);
+        assertEquals(Map.of(1L, new OtherSide(LAST, false)), source.load(user, FIRST, LAST, null).entries().ownTransfers());
     }
 }
