@@ -205,6 +205,13 @@ describe('UploadComponent', () => {
     expect(page.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('lets every file be chosen, because a phone does not recognise all statements', () => {
+    choose();
+    preview();
+
+    expect(page.querySelector('input[type=file]')!.hasAttribute('accept')).toBeFalse();
+  });
+
   it('explains the size limit without sending the file', () => {
     choose(new File([new Uint8Array(1_000_001)], 'large.csv'));
 
