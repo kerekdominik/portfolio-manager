@@ -374,12 +374,12 @@ export class TransactionsComponent implements OnInit {
   }
 
   private show(pages: TransactionPage[]): void {
-    const last = pages[pages.length - 1];
+    const last = pages.at(-1);
     this.page = pages.length - 1;
     this.transactions = pages.flatMap(({transactions}) => transactions);
     this.suggestedPayments = Object.assign({}, ...pages.map(({suggestedPayments}) => suggestedPayments));
-    this.more = last.more;
-    this.found = last.found;
+    this.more = last?.more ?? false;
+    this.found = last?.found ?? 0;
     this.moreFailed = false;
     this.refreshing = false;
     this.state = this.transactions.length ? 'ready' : 'empty';
