@@ -78,7 +78,7 @@ class HoldingServiceTest {
     }
 
     private static HoldingUpdateDto edited(double quantity, LocalDate purchaseDate, Long group, QuantityChangeDto change) {
-        return new HoldingUpdateDto(175.0, quantity, purchaseDate, group, change);
+        return new HoldingUpdateDto(175.0, quantity, purchaseDate, group, change, null);
     }
 
     private static QuantityChangeDto sold(double previous, LocalDate day) {

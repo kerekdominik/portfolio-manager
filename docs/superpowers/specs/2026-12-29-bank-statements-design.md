@@ -126,7 +126,6 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] A transfer between accounts in the app of which only one side is in the period, or in a statement, is shown on its own and is neither gain nor loss.
 - [ ] What was sold of a holding before it was saved counts like the holding: a purchase at its cost until the sale, anything else as newly tracked at the price it was sold for.
 - [ ] Cash before the first day of bank data is not known.
-- [ ] Until broker cash is tracked (#210), the screen says that it is not included.
 - [ ] Net worth is of all personal accounts together, so it is not shown when one account is chosen.
 - [ ] Correcting a wrong quantity corrects all saved days of the holding too. Their prices stay.
 - [ ] Money sent to an IBKR account whose data ends before the transfer is shown as on the way and still counted.
@@ -137,6 +136,11 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Deleting or reducing a holding asks whether it was sold or a mistake. A sale needs a date and a price; a mistake is corrected in the past too.
 - [ ] Manual has a cash balance: transfers to it and sales add, purchases and transfers back subtract.
 - [ ] A purchase the balance does not cover is treated as paid from a bank account until the bank data covers its date. If no transfer is found by then, the missing part is newly tracked.
+- [ ] A transfer that the bank books up to three days after a purchase pays for it. Until then the purchase is not in the bank statement yet.
+- [ ] The bank data covers a day when any personal account has data up to it, because a Revolut account without transactions has no newer data.
+- [ ] The cash of Manual is worked out in the main currency, each amount at the rate of its own day, from the first day of bank data on. It is never less than zero.
+- [ ] More money back from an investment account than it had is newly tracked.
+- [ ] Money sent to an investment account the user has not named is on the way.
 
 ### P1: soon after
 

@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.StreamSupport;
 
@@ -315,6 +316,31 @@ class CashFlowApiTest extends StatementApiSupport {
         assertTrue(get("/api/cashflow?joint=true", token).path("netWorth").isNull());
         assertTrue(get("/api/cashflow?account=" + get("/api/bank-accounts", token).get(0).path("id").asLong(), token).path("netWorth").isNull());
         assertFalse(output.getAll().contains("cash=1"));
+    }
+
+    @Test
+    void investedMoneyIsOnTheWayUntilItComesBack() throws Exception {
+        rate("2026-01-02", "HUF", "400");
+        rate("2026-01-02", "USD", "1");
+        String token = signUp();
+        saveWith(account("Everyday", "HUF", false), token, List.of(
+                withBalance("Transfer", "2026-01-01 08:00:00", "Payment from Invented Firm", "10000.00", "10000.00"),
+                withBalance("Transfer", "2026-02-10 08:00:00", "To Invented Broker", "-3000.00", "7000.00"),
+                withBalance("Transfer", "2026-02-12 08:00:00", "From Invented Broker", "500.00", "7500.00"),
+                withBalance("Transfer", "2026-02-20 08:00:00", "To Invented Person", "-1000.00", "6500.00")),
+                "SALARY", "INVESTING", "INVESTING", "INVESTING");
+        // the last one went to an account of the user after all
+        saveWith(account("Second", "HUF", false), token, List.of(
+                withBalance("Transfer", "2026-02-20 08:00:00", "Transfer from Invented Person", "1000.00", "1000.00")));
+        User user = accounts.findAll().stream().map(BankAccount::getUser).max(Comparator.comparing(User::getId)).orElseThrow();
+        saveDay(user, 911, "2026-01-10", "0", "10");
+
+        JsonNode worth = get("/api/cashflow?from=2026-02-01&to=2026-02-28", token).path("netWorth");
+
+        assertEquals("7500.0 0.0 2500.0 0.0 0.0", List.of("cash", "brokerCash", "onTheWay", "notInBank", "gain").stream()
+                .map(figure -> String.valueOf(worth.path(figure).asDouble())).collect(Collectors.joining(" ")));
+        assertEquals(10_000, worth.path("total").asDouble());
+        assertEquals(2_500, worth.at("/months/1/underway").asDouble());
     }
 
     private static String payments(long category, String rest) {

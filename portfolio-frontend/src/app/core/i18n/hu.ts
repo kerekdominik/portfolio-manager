@@ -136,6 +136,7 @@ export const hu: Record<Key, string> = {
   'form.quantityHint': 'A nagyobb mennyiség a múltat is javítja. Ha többet vettél, adj hozzá új vásárlást.',
   'form.purchaseDate': 'Vásárlás dátuma',
   'form.group': 'Csoport',
+  'form.paidFromOutside': 'Olyan bankszámláról fizettem, amely nincs az alkalmazásban',
   'form.selectDate': 'Válassz dátumot',
   'form.priceRequired': 'Add meg az árat',
   'form.quantityRequired': 'Add meg a mennyiséget',

@@ -2,7 +2,6 @@ package com.portfolio.service.impl;
 
 import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.ManualSale;
-import com.portfolio.entity.PortfolioAsset;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,10 +28,13 @@ import java.util.stream.Stream;
 record PortfolioHistory(LocalDate since, LocalDate cashSince, List<HoldingSnapshot> first, Map<LocalDate, List<HoldingSnapshot>> lastSaved,
                         Map<Long, Purchase> purchases, Map<Long, List<ManualSale>> sales) {
 
-    /** @param day null if it is not known */
-    record Purchase(LocalDate day, BigDecimal price) {
-        static Purchase of(PortfolioAsset holding) {
-            return new Purchase(holding.getPurchaseDate(), BigDecimal.valueOf(holding.getPriceWhenBought()));
+    /**
+     * @param day      null if it is not known
+     * @param quantity what was bought, so also what was sold since
+     */
+    record Purchase(LocalDate day, BigDecimal price, BigDecimal quantity, boolean paidFromOutside) {
+        BigDecimal cost() {
+            return price.multiply(quantity);
         }
     }
 

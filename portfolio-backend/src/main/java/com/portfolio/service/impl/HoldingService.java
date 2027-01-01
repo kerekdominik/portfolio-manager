@@ -56,6 +56,9 @@ public class HoldingService {
         }
         holding.setPriceWhenBought(update.price());
         holding.setPurchaseDate(purchaseDate);
+        if (update.paidFromOutside() != null) {
+            holding.setPaidFromOutside(update.paidFromOutside());
+        }
         setGroup(holding, update.groupId(), user);
         if (update.change() != null) {
             changeQuantity(holding, update.quantity(), update.change());

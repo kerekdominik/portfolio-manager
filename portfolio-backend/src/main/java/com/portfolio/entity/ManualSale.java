@@ -46,6 +46,9 @@ public class ManualSale {
     @Column(nullable = false, precision = 38, scale = 18)
     private BigDecimal purchasePrice;
     private LocalDate purchaseDate;
+    /** Whether the holding was paid from a bank account that is not in the app. */
+    @Column(nullable = false)
+    private boolean paidFromOutside;
 
     public ManualSale(PortfolioAsset holding, LocalDate day, BigDecimal quantity, BigDecimal price, String priceCurrency) {
         this.user = holding.getPortfolio().getUser();
@@ -57,5 +60,6 @@ public class ManualSale {
         this.priceCurrency = priceCurrency;
         this.purchasePrice = BigDecimal.valueOf(holding.getPriceWhenBought());
         this.purchaseDate = holding.getPurchaseDate();
+        this.paidFromOutside = holding.isPaidFromOutside();
     }
 }

@@ -234,7 +234,7 @@ export class CashFlowComponent implements OnInit {
 
   /** Only what is known. The portfolio is not, before it was saved for the first time. */
   worthBars(months: NetWorth['months']): MonthBars[] {
-    return months.map(({month, complete, cash, portfolio}) => {
+    return months.map(({month, complete, cash, portfolio, underway}) => {
       const bars: Bar[] = [];
       if (cash !== null) {
         bars.push({name: 'cashFlow.cash', amount: cash, kind: 'cash'});
@@ -242,7 +242,11 @@ export class CashFlowComponent implements OnInit {
       if (portfolio !== null) {
         bars.push({name: 'cashFlow.portfolio', amount: portfolio, kind: 'portfolio'});
       }
-      return {month, complete, leftOut: 0, bars, total: cash !== null && portfolio !== null ? cash + portfolio : undefined};
+      if (underway) {
+        bars.push({name: 'cashFlow.underway', amount: underway, kind: 'portfolio'});
+      }
+      const isKnown = cash !== null && portfolio !== null && underway !== null;
+      return {month, complete, leftOut: 0, bars, total: isKnown ? cash + portfolio + underway : undefined};
     });
   }
 

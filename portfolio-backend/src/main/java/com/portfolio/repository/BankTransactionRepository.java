@@ -68,6 +68,11 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "and (t.fee <> 0 or not exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
     List<BankTransaction> findCompletedBetween(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
+    /** Money that went to investment accounts or came back from them. */
+    @EntityGraph(attributePaths = "account")
+    @Query("select t from BankTransaction t where t.account in :accounts and t.category.type = INVESTING and not " + PAIRED)
+    List<BankTransaction> findInvested(List<BankAccount> accounts);
+
     @Query("select min(t.completedAt) from BankTransaction t")
     Optional<LocalDateTime> findEarliestTime();
 

@@ -40,7 +40,7 @@ class CryptoControllerTest {
 
     @Test
     void addCrypto_leavesItToTheCryptoService() {
-        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
+        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null, false);
 
         ResponseEntity<Map<String, String>> response = controller.addCryptoToPortfolio(request, user);
 
@@ -58,7 +58,7 @@ class CryptoControllerTest {
 
     @Test
     void updateCrypto_leavesItToTheHoldingService() {
-        HoldingUpdateDto update = new HoldingUpdateDto(175.0, 4.0, TODAY, 7L, null);
+        HoldingUpdateDto update = new HoldingUpdateDto(175.0, 4.0, TODAY, 7L, null, null);
 
         ResponseEntity<Map<String, String>> response = controller.updateCryptoInPortfolio(1L, update, user);
 

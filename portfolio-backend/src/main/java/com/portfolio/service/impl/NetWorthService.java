@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -36,6 +37,7 @@ public class NetWorthService {
 
     private final AccountHistories accountHistories;
     private final PortfolioHistories portfolioHistories;
+    private final InvestmentMoneyHistories investmentMoney;
     private final ExchangeRateService exchangeRates;
 
     /** @param data of all personal accounts */
@@ -50,7 +52,11 @@ public class NetWorthService {
         Set<LocalDate> days = Stream.concat(Stream.of(start, end), months.stream().map(month -> earlier(month.atEndOfMonth(), end)))
                 .collect(Collectors.toSet());
         PortfolioHistory portfolio = portfolioHistories.of(user, cashSince, days);
-        Worth worth = new Worth(accounts, cashSince, portfolio, rates(user, accounts, days), user.getMainCurrency().name());
+        MainCurrencyRates rates = new MainCurrencyRates(rates(user, accounts, days, cashSince), user.getMainCurrency().name());
+        LocalDate bankUntil = data.coverage().values().stream().map(DataCoverage::until).filter(Objects::nonNull)
+                .max(Comparator.naturalOrder()).orElse(null);
+        InvestmentMoney money = investmentMoney.of(data.personal(), portfolio, cashSince, bankUntil, rates).orElse(null);
+        Worth worth = new Worth(accounts, cashSince, portfolio, money, rates);
 
         BigDecimal cash = worth.cash(end);
         BigDecimal holdings = worth.portfolio(end);
@@ -60,20 +66,23 @@ public class NetWorthService {
         BigDecimal movedOut = left(data, outside.stream().filter(one -> one.getAmount().signum() < 0)).orElse(null);
         BigDecimal betweenAccounts = left(data, data.entries().movedHalfway(data.period())).orElse(null);
         BigDecimal ownedAlready = worth.ownedAlready(start, end);
+        BigDecimal underway = worth.underway(end);
         boolean marketGainsMissing = !portfolio.isKnownOn(start);
         BigDecimal fromInvestments = marketGainsMissing ? data.entries().totals(data.period()).invested()
-                : minus(minus(holdings, worth.portfolio(start)), ownedAlready);
+                : minus(minus(plus(holdings, underway), plus(worth.portfolio(start), worth.underway(start))), ownedAlready);
         BigDecimal changeOfCash = minus(cash, worth.trackedCash(start));
         BigDecimal movedAway = minus(plus(movedOut, betweenAccounts), plus(openings, movedIn));
         BigDecimal gain = plus(plus(changeOfCash, movedAway), fromInvestments);
-        return new NetWorthDto(end, rounded(plus(cash, holdings)), rounded(cash), rounded(holdings), rounded(gain),
+        return new NetWorthDto(end, rounded(plus(plus(cash, holdings), underway)), rounded(cash), rounded(holdings),
+                rounded(worth.ofMoney(end, one -> one.manual().on(end))), rounded(worth.ofMoney(end, one -> one.withoutData().on(end))),
+                rounded(worth.ofMoney(end, one -> one.manual().notInBank(end))), rounded(gain),
                 marketGainsMissing, portfolio.since(), rounded(plus(plus(openings, ownedAlready), movedIn)), rounded(movedOut), rounded(betweenAccounts),
                 portfolio.withoutPrice(end), worth.oldRateDay(end), runway(data, cash),
                 months.stream().map(month -> month(data, worth, month, earlier(month.atEndOfMonth(), end))).toList());
     }
 
     private static MonthWorthDto month(CashFlowData data, Worth worth, YearMonth month, LocalDate day) {
-        return new MonthWorthDto(month, rounded(worth.cash(day)), rounded(worth.portfolio(day)), data.isComplete(month));
+        return new MonthWorthDto(month, rounded(worth.cash(day)), rounded(worth.portfolio(day)), rounded(worth.underway(day)), data.isComplete(month));
     }
 
     /** Up to six, the oldest first, from the first one with bank data on. */
@@ -86,10 +95,12 @@ public class NetWorthService {
                 .filter(month -> !month.isBefore(YearMonth.from(cashSince))).toList();
     }
 
-    private Rates rates(User user, List<AccountHistory> accounts, Set<LocalDate> days) {
+    private Rates rates(User user, List<AccountHistory> accounts, Set<LocalDate> days, LocalDate cashSince) {
         Set<String> currencies = Stream.concat(Stream.of(user.getMainCurrency().name(), HoldingSnapshotJob.PRICE_CURRENCY),
                 accounts.stream().map(one -> one.account().getCurrency())).collect(Collectors.toSet());
-        return exchangeRates.between(currencies, days.stream().min(Comparator.naturalOrder()).orElseThrow(),
+        // everything invested since the bank data starts is converted at the rate of its own day
+        LocalDate first = Stream.concat(days.stream(), Stream.ofNullable(cashSince)).min(Comparator.naturalOrder()).orElseThrow();
+        return exchangeRates.between(currencies, first,
                 days.stream().max(Comparator.naturalOrder()).orElseThrow());
     }
 
@@ -112,8 +123,9 @@ public class NetWorthService {
                 months);
     }
 
-    /** The accounts and the portfolio in the main currency. Anything that cannot be converted makes the sum unknown. */
-    private record Worth(List<AccountHistory> accounts, LocalDate cashSince, PortfolioHistory portfolio, Rates rates, String currency) {
+    /** The accounts, the portfolio and the money between them in the main currency. Anything that cannot be converted makes the sum unknown. */
+    private record Worth(List<AccountHistory> accounts, LocalDate cashSince, PortfolioHistory portfolio, InvestmentMoney money,
+                         MainCurrencyRates rates) {
 
         /** @return null also before the first day with bank data */
         private BigDecimal cash(LocalDate day) {
@@ -122,7 +134,7 @@ public class NetWorthService {
 
         /** An account counts from the first day of its data on. */
         private BigDecimal trackedCash(LocalDate day) {
-            return sum(accounts.stream().map(one -> converted(one.on(day), one.account().getCurrency(), day)));
+            return sum(accounts.stream().map(one -> rates.converted(one.on(day), one.account().getCurrency(), day)));
         }
 
         /** @return null also before the first saved day */
@@ -133,29 +145,36 @@ public class NetWorthService {
         /** What was on the accounts whose data starts on one of the days after the first and until the second one. */
         private BigDecimal openings(LocalDate after, LocalDate until) {
             return sum(accounts.stream().filter(one -> one.from().isAfter(after) && !one.from().isAfter(until))
-                    .map(one -> converted(one.opening(), one.account().getCurrency(), one.from())));
+                    .map(one -> rates.converted(one.opening(), one.account().getCurrency(), one.from())));
         }
 
         private BigDecimal ownedAlready(LocalDate after, LocalDate until) {
-            return converted(portfolio.newlyTracked(after, until));
+            LocalDate since = portfolio.since();
+            if (since == null) {
+                return BigDecimal.ZERO;
+            }
+            BigDecimal paid = money == null ? null : money.newlyTracked(after.isBefore(since) ? since : after, until);
+            return plus(converted(portfolio.newlyTracked(after, until)), paid);
+        }
+
+        /** @return null also before the first saved day, like the portfolio */
+        private BigDecimal underway(LocalDate day) {
+            return ofMoney(day, one -> one.underway(day));
+        }
+
+        private BigDecimal ofMoney(LocalDate day, Function<InvestmentMoney, BigDecimal> figure) {
+            return money != null && portfolio.isKnownOn(day) ? figure.apply(money) : null;
         }
 
         private LocalDate oldRateDay(LocalDate day) {
             Stream<String> used = Stream.concat(accounts.stream().map(one -> one.account().getCurrency()),
                     portfolio.isKnownOn(day) ? portfolio.on(day).stream().map(Value::currency) : Stream.empty());
-            return used.distinct().flatMap(one -> rates.rate(one, currency, day).stream()).map(DayRate::day)
+            return used.distinct().flatMap(one -> rates.rates().rate(one, rates.currency(), day).stream()).map(DayRate::day)
                     .filter(rateDay -> CashFlowTotals.isOld(rateDay, day)).min(Comparator.naturalOrder()).orElse(null);
         }
 
         private BigDecimal converted(List<Value> values) {
-            return sum(values.stream().map(one -> converted(one.amount(), one.currency(), one.day())));
-        }
-
-        private BigDecimal converted(BigDecimal amount, String from, LocalDate day) {
-            if (amount == null || amount.signum() == 0) {
-                return amount;
-            }
-            return rates.rate(from, currency, day).map(rate -> amount.multiply(rate.rate())).orElse(null);
+            return sum(values.stream().map(one -> rates.converted(one.amount(), one.currency(), one.day())));
         }
     }
 

@@ -56,7 +56,7 @@ class CryptoMapperTest {
         bitcoin.setId(9L);
         portfolio.setId(7L);
 
-        PortfolioAsset holding = mapper.toHolding(new CryptoRequestDto("bitcoin", 100.0, 2.0, BOUGHT, 3L), portfolio, bitcoin, 150);
+        PortfolioAsset holding = mapper.toHolding(new CryptoRequestDto("bitcoin", 100.0, 2.0, BOUGHT, 3L, false), portfolio, bitcoin, 150);
 
         assertNull(holding.getId());
         assertSame(portfolio, holding.getPortfolio());

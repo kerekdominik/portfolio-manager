@@ -103,7 +103,7 @@ class CryptoServiceTest {
         when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenReturn(priceResponse("bitcoin", 50000.0));
         when(groups.findByIdAndUser(5L, user)).thenReturn(Optional.of(group));
 
-        service.add(user, new CryptoRequestDto("bitcoin", 40000.0, 0.5, null, 5L));
+        service.add(user, new CryptoRequestDto("bitcoin", 40000.0, 0.5, null, 5L, false));
 
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
@@ -126,7 +126,7 @@ class CryptoServiceTest {
         when(cryptoList.findById("ethereum")).thenReturn(Optional.of(new CryptoListItem("ethereum", "eth", "Ethereum")));
         when(externalCryptos.getCryptoPriceInUsd("ethereum")).thenReturn(priceResponse("ethereum", 3000.0));
 
-        service.add(user, new CryptoRequestDto("ethereum", 2500.0, 1.0, purchaseDate, null));
+        service.add(user, new CryptoRequestDto("ethereum", 2500.0, 1.0, purchaseDate, null, false));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
         verify(portfolioAssets).save(saved.capture());
@@ -140,7 +140,7 @@ class CryptoServiceTest {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(cryptoList.findById("unknown")).thenReturn(Optional.empty());
 
-        CryptoRequestDto request = new CryptoRequestDto("unknown", 1.0, 1.0, null, null);
+        CryptoRequestDto request = new CryptoRequestDto("unknown", 1.0, 1.0, null, null, false);
 
         UnknownAssetException exception = assertThrows(UnknownAssetException.class, () -> service.add(user, request));
         assertEquals("Invalid asset ID", exception.getMessage());
@@ -150,7 +150,7 @@ class CryptoServiceTest {
     @Test
     void addCrypto_withoutPortfolio_throws() {
         when(portfolios.findByUser(user)).thenReturn(Optional.empty());
-        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
+        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null, false);
 
         RuntimeException exception = assertThrows(RuntimeException.class,
                 () -> service.add(user, request));
@@ -162,7 +162,7 @@ class CryptoServiceTest {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
         when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenThrow(new IOException("CoinGecko down"));
-        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
+        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null, false);
 
         ExternalApiException exception = assertThrows(ExternalApiException.class,
                 () -> service.add(user, request));
@@ -175,7 +175,7 @@ class CryptoServiceTest {
         when(portfolios.findByUser(user)).thenReturn(Optional.of(portfolio));
         when(cryptoList.findById("bitcoin")).thenReturn(Optional.of(new CryptoListItem("bitcoin", "btc", "Bitcoin")));
         when(externalCryptos.getCryptoPriceInUsd("bitcoin")).thenThrow(new InterruptedException());
-        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null);
+        CryptoRequestDto request = new CryptoRequestDto("bitcoin", 1.0, 1.0, null, null, false);
 
         assertThrows(ExternalApiException.class, () -> service.add(user, request));
         assertTrue(Thread.currentThread().isInterrupted());
@@ -215,7 +215,7 @@ class CryptoServiceTest {
         lenient().when(groups.findById(5L)).thenReturn(Optional.of(foreign));
         lenient().when(groups.findByIdAndUser(5L, user)).thenReturn(Optional.empty());
 
-        service.add(user, new CryptoRequestDto("bitcoin", 1.0, 1.0, null, 5L));
+        service.add(user, new CryptoRequestDto("bitcoin", 1.0, 1.0, null, 5L, false));
 
         ArgumentCaptor<PortfolioAsset> saved = ArgumentCaptor.forClass(PortfolioAsset.class);
         verify(portfolioAssets).save(saved.capture());

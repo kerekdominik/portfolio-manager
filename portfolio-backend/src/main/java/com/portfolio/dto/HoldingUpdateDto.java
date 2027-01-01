@@ -12,8 +12,9 @@ import java.time.LocalDate;
 /**
  * An edited holding. Which stock or coin it is cannot be changed.
  *
- * @param price  0 is fine: some coins are given away
- * @param change needed if the quantity is another one than before
+ * @param price           0 is fine: some coins are given away
+ * @param change          needed if the quantity is another one than before
+ * @param paidFromOutside whether the money came from a bank account that is not in the app, null to leave it as it is
  */
 public record HoldingUpdateDto(
         @NotNull(message = "Price is required")
@@ -24,5 +25,6 @@ public record HoldingUpdateDto(
         @DecimalMax(value = "1e20", inclusive = false, message = "Quantity is too large") Double quantity,
         @PastOrPresent(message = "Purchase date cannot be in the future") LocalDate purchaseDate,
         Long groupId,
-        @Valid QuantityChangeDto change) {
+        @Valid QuantityChangeDto change,
+        Boolean paidFromOutside) {
 }
