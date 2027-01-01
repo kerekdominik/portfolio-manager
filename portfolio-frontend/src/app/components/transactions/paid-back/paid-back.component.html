@@ -6,14 +6,14 @@
   <form class="correction payment-form" (submit)="$event.preventDefault(); link(chosen)">
     @switch (state) {
       @case ('loading') {
-        <p class="hint" role="status">{{ 'paidBack.loading' | t }}</p>
+        <output class="hint">{{ 'paidBack.loading' | t }}</output>
       }
       @case ('error') {
         <p class="failure" role="alert">{{ 'paidBack.loadFailed' | t }}</p>
         <button type="button" class="again" (click)="choose()">{{ 'common.tryAgain' | t }}</button>
       }
       @case ('empty') {
-        <p class="hint" role="status">{{ 'paidBack.none' | t:{days: payments.days} }}</p>
+        <output class="hint">{{ 'paidBack.none' | t:{days: payments.days} }}</output>
       }
       @case ('ready') {
         <label class="field">{{ 'paidBack.payment' | t }}

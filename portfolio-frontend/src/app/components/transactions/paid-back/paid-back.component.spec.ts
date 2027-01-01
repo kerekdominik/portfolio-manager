@@ -88,7 +88,7 @@ describe('PaidBackComponent', () => {
   it('lets the user choose another payment', () => {
     show({}, [cafe]);
     click('.choose');
-    expect(text('[role=status]')).toBe('Loading the payments');
+    expect(text('output')).toBe('Loading the payments');
     answer([cafe], [sent]);
 
     const select = element.querySelector('select')!;
@@ -136,7 +136,7 @@ describe('PaidBackComponent', () => {
 
     click('.again');
     answer([]);
-    expect(text('[role=status]')).toBe('In the 60 days before there is no payment that cost at least this much and of which this much is not paid back yet.');
+    expect(text('output')).toBe('In the 60 days before there is no payment that cost at least this much and of which this much is not paid back yet.');
     expect(element.querySelector('.primary')).toBeNull();
   });
 
