@@ -78,6 +78,7 @@ export class StockDialogComponent implements OnInit {
       price: new FormControl('', Validators.required),
       purchaseDate: new FormControl(new Date(), Validators.required),
       groupId: new FormControl(''),
+      paidFromOutside: new FormControl(data.element?.paidFromOutside ?? false),
     });
 
     this.filteredStockList = new Observable<StockListItem[]>();
@@ -170,6 +171,7 @@ export class StockDialogComponent implements OnInit {
         price: formData.price,
         purchaseDate: formattedDate,
         groupId: formData.groupId,
+        paidFromOutside: formData.paidFromOutside,
       };
 
       const lot = this.data.element;

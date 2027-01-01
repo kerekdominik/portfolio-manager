@@ -58,7 +58,7 @@ class StockControllerTest {
 
     @Test
     void updateStock_leavesItToTheHoldingService() {
-        HoldingUpdateDto update = new HoldingUpdateDto(175.0, 4.0, TODAY, 7L, null);
+        HoldingUpdateDto update = new HoldingUpdateDto(175.0, 4.0, TODAY, 7L, null, null);
 
         ResponseEntity<Map<String, String>> response = controller.updateStockInPortfolio(1L, update, user);
 

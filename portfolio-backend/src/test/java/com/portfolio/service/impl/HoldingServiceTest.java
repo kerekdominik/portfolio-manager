@@ -73,12 +73,12 @@ class HoldingServiceTest {
         Portfolio portfolio = new Portfolio();
         portfolio.setUser(user);
         holding = new PortfolioAsset(5L, portfolio, new Stock("AAPL", "Apple", "NASDAQ"),
-                new Group("Old", user), 0.3, BOUGHT, 100, 110);
+                new Group("Old", user), 0.3, BOUGHT, 100, 110, false);
         lenient().when(holdings.findByIdAndPortfolioUser(5L, user)).thenReturn(Optional.of(holding));
     }
 
     private static HoldingUpdateDto edited(double quantity, LocalDate purchaseDate, Long group, QuantityChangeDto change) {
-        return new HoldingUpdateDto(175.0, quantity, purchaseDate, group, change);
+        return new HoldingUpdateDto(175.0, quantity, purchaseDate, group, change, null);
     }
 
     private static QuantityChangeDto sold(double previous, LocalDate day) {

@@ -93,7 +93,7 @@ class SoldOrMistakeApiTest {
         token = signUp();
         User user = users.findAll().stream().max(Comparator.comparing(User::getId)).orElseThrow();
         apples = holdings.save(new PortfolioAsset(null, portfolios.findByUser(user).orElseThrow(),
-                stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")), null, 10, BOUGHT, 100, 110));
+                stockRepository.save(new Stock("AAPL", "Apple", "NASDAQ")), null, 10, BOUGHT, 100, 110, false));
         for (int day = 1; day <= 4; day++) {
             saveDay(user, apples, LocalDate.of(2026, 1, day));
         }
@@ -367,7 +367,7 @@ class SoldOrMistakeApiTest {
     @Test
     void aCoinIsSoldInTheSameWay() throws Exception {
         Crypto bitcoin = cryptoRepository.save(new Crypto("bitcoin", "Bitcoin", "btc"));
-        PortfolioAsset coins = holdings.save(new PortfolioAsset(null, apples.getPortfolio(), bitcoin, null, 0.3, BOUGHT, 100, 110));
+        PortfolioAsset coins = holdings.save(new PortfolioAsset(null, apples.getPortfolio(), bitcoin, null, 0.3, BOUGHT, 100, 110, false));
         String coin = "/api/crypto/" + coins.getId();
 
         assertRefused(409, NOT_SAID, send("PUT", coin, edited(0.1, null), token));

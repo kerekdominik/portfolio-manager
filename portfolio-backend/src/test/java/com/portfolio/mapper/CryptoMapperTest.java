@@ -30,7 +30,7 @@ class CryptoMapperTest {
     void toDto_showsTheHoldingWithItsCoinAndGroup() {
         bitcoin.setId(9L);
         CryptoResponseDto dto = mapper.toDto(
-                new PortfolioAsset(5L, portfolio, bitcoin, new Group("Long term", new User()), 2, BOUGHT, 100, 150), bitcoin);
+                new PortfolioAsset(5L, portfolio, bitcoin, new Group("Long term", new User()), 2, BOUGHT, 100, 150, false), bitcoin);
 
         assertEquals(5L, dto.getId());
         assertEquals("bitcoin", dto.getCoinId());
@@ -48,7 +48,7 @@ class CryptoMapperTest {
 
     @Test
     void toDto_withoutAGroup_hasNoGroupName() {
-        assertNull(mapper.toDto(new PortfolioAsset(5L, portfolio, bitcoin, null, 2, null, 100, 150), bitcoin).getGroupName());
+        assertNull(mapper.toDto(new PortfolioAsset(5L, portfolio, bitcoin, null, 2, null, 100, 150, false), bitcoin).getGroupName());
     }
 
     @Test
@@ -56,7 +56,7 @@ class CryptoMapperTest {
         bitcoin.setId(9L);
         portfolio.setId(7L);
 
-        PortfolioAsset holding = mapper.toHolding(new CryptoRequestDto("bitcoin", 100.0, 2.0, BOUGHT, 3L), portfolio, bitcoin, 150);
+        PortfolioAsset holding = mapper.toHolding(new CryptoRequestDto("bitcoin", 100.0, 2.0, BOUGHT, 3L, false), portfolio, bitcoin, 150);
 
         assertNull(holding.getId());
         assertSame(portfolio, holding.getPortfolio());

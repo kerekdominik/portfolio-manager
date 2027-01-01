@@ -18,4 +18,5 @@ public class StockResponseDto {
     private double pnl;
     private LocalDate purchaseDate;
     private String groupName;
+    private boolean paidFromOutside;
 }

@@ -125,7 +125,7 @@ class MainCurrencyApiTest {
     private void buyOn(LocalDate day) {
         User user = users.findAll().stream().max(Comparator.comparing(User::getId)).orElseThrow();
         Stock stock = stocks.save(new Stock("AAPL", "Apple", "NASDAQ"));
-        holdings.save(new PortfolioAsset(null, portfolios.findByUser(user).orElseThrow(), stock, null, 1, day, 100, 110));
+        holdings.save(new PortfolioAsset(null, portfolios.findByUser(user).orElseThrow(), stock, null, 1, day, 100, 110, false));
     }
 
     @Test

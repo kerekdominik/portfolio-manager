@@ -16,6 +16,8 @@ export interface Crypto {
   price: number;
   purchaseDate: string;
   groupName?: string | null;
+  /** the money came from a bank account that is not in the app */
+  paidFromOutside?: boolean;
 }
 
 /** What the server takes to add or change a purchase. */
@@ -27,6 +29,7 @@ export interface CryptoRequest {
   purchaseDate: string;
   /** '' means no group */
   groupId?: number | '';
+  paidFromOutside: boolean;
 }
 
 export interface CryptoListItem {

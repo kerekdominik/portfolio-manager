@@ -12,7 +12,7 @@ class PortfolioAssetTest {
     @Test
     void testValuesComeFromPricesAndQuantity() {
         PortfolioAsset holding = new PortfolioAsset(5L, new Portfolio(), new Stock("AAPL", "Apple", "NASDAQ"), null,
-                4, LocalDate.of(2026, 1, 5), 100, 90);
+                4, LocalDate.of(2026, 1, 5), 100, 90, false);
 
         assertEquals(400, holding.getOriginalValue());
         assertEquals(360, holding.getCurrentValue());

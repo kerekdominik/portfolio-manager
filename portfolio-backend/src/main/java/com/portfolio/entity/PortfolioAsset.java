@@ -38,6 +38,9 @@ public class PortfolioAsset {
     private LocalDate purchaseDate;
     private double priceWhenBought;
     private double currentPrice;
+    /** The user said that the money for it came from a bank account that is not in the app. */
+    @Column(nullable = false)
+    private boolean paidFromOutside;
 
     public double getOriginalValue() {
         return priceWhenBought * quantity;

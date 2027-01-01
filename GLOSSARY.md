@@ -57,10 +57,13 @@ Uninvested money in an investment account, Manual included.
 _Avoid_: Cash (without "broker")
 
 **Money on the way**:
-Money that has left a bank account for an IBKR account whose data ends before the transfer.
+Money that has left a bank account for an IBKR account whose data ends before the transfer, or for an investment account the user has not named yet.
 
 **Not in the bank statement yet**:
 Money that an investment account already shows as received or spent, while the bank data ends before the payment. The opposite of money on the way.
+
+**Money in transit**:
+Broker cash and money on the way together, less what is not in the bank statement yet.
 
 **Tracked net worth**:
 Cash, broker cash, money on the way and portfolio together, less what is not in the bank statement yet. Loans, property, physical cash and accounts not in the app are not part of it.
@@ -79,7 +82,7 @@ A holding in Manual, or part of it, sold on a day at a price. The saved days bef
 A quantity in Manual that was wrong from the start, too high or too low. Putting it right changes the saved days too, but never their prices.
 
 **Newly tracked**:
-Value that appears because something already owned was added to the app, or the user's own money that came from an account that is not in it. It is not a gain.
+Value that appears because something already owned was added to the app, the user's own money that came from an account that is not in it, or something that was paid for without going through a bank account in it. It is not a gain.
 
 **Moved out of tracking**:
 The user's own money sent to an account that is not in the app. It is neither spending nor a loss.

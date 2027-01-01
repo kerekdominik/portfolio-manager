@@ -120,7 +120,7 @@ class HoldingApiTest {
         JsonNode saved = only("/api/crypto");
         assertEquals(json.readTree("{\"id\":" + saved.get("id") + ",\"coinId\":\"bitcoin\",\"name\":\"Bitcoin\",\"symbol\":\"btc\","
                 + "\"quantity\":2.0,\"price\":100.0,\"originalValue\":200.0,\"currentPrice\":150.0,\"currentValue\":300.0,"
-                + "\"pnl\":100.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":\"Long term\"}"), saved);
+                + "\"pnl\":100.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":\"Long term\",\"paidFromOutside\":false}"), saved);
         answers(200, "[]", send("GET", "/api/stock", ""));
     }
 
@@ -132,8 +132,25 @@ class HoldingApiTest {
         JsonNode saved = only("/api/stock");
         assertEquals(json.readTree("{\"id\":" + saved.get("id") + ",\"name\":\"Apple\",\"symbol\":\"AAPL\",\"exchange\":null,"
                 + "\"quantity\":2.0,\"price\":100.0,\"originalValue\":200.0,\"currentPrice\":110.0,\"currentValue\":220.0,"
-                + "\"pnl\":20.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":null}"), saved);
+                + "\"pnl\":20.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":null,\"paidFromOutside\":false}"), saved);
         answers(200, "[]", send("GET", "/api/crypto", ""));
+    }
+
+    @Test
+    void remembersThatAHoldingWasPaidFromABankThatIsNotInTheApp() throws Exception {
+        for (String path : List.of("/api/stock", "/api/crypto")) {
+            String asset = path.endsWith("stock") ? "\"symbol\":\"AAPL\"" : "\"id\":\"bitcoin\"";
+            send("POST", path, "{" + asset + ",\"price\":100,\"quantity\":2,\"purchaseDate\":\"2026-01-05\",\"paidFromOutside\":true}");
+            JsonNode saved = only(path);
+            assertTrue(saved.get("paidFromOutside").asBoolean());
+
+            String edited = "{\"price\":101,\"quantity\":2,\"purchaseDate\":\"2026-01-05\"%s}";
+            // an older page that does not know it changes nothing
+            assertEquals(200, send("PUT", path + "/" + saved.get("id"), edited.formatted("")).statusCode());
+            assertTrue(only(path).get("paidFromOutside").asBoolean());
+            send("PUT", path + "/" + saved.get("id"), edited.formatted(",\"paidFromOutside\":false"));
+            assertFalse(only(path).get("paidFromOutside").asBoolean());
+        }
     }
 
     @Test
@@ -161,20 +178,20 @@ class HoldingApiTest {
         JsonNode coins = json.readTree(send("GET", "/api/crypto", "").body());
         answers(200, "[{\"id\":" + coins.at("/0/id") + ",\"coinId\":\"bitcoin\",\"name\":\"Bitcoin\",\"symbol\":\"btc\","
                 + "\"quantity\":3.0E-8,\"price\":100.0,\"originalValue\":" + 100 * 3.0E-8 + ",\"currentPrice\":150.0,"
-                + "\"currentValue\":" + 150 * 3.0E-8 + ",\"pnl\":" + (150.0 - 100) * 3.0E-8 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null},"
+                + "\"currentValue\":" + 150 * 3.0E-8 + ",\"pnl\":" + (150.0 - 100) * 3.0E-8 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null,\"paidFromOutside\":false},"
                 + "{\"id\":" + coins.at("/1/id") + ",\"coinId\":\"bitcoin\",\"name\":\"Bitcoin\",\"symbol\":\"btc\","
                 + "\"quantity\":3.0E-8,\"price\":0.1,\"originalValue\":" + 0.1 * 3.0E-8 + ",\"currentPrice\":150.0,"
-                + "\"currentValue\":" + 150 * 3.0E-8 + ",\"pnl\":" + (150 - 0.1) * 3.0E-8 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null}]",
+                + "\"currentValue\":" + 150 * 3.0E-8 + ",\"pnl\":" + (150 - 0.1) * 3.0E-8 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null,\"paidFromOutside\":false}]",
                 send("GET", "/api/crypto", ""));
         assertNotEquals(coins.at("/0/id"), coins.at("/1/id"));
 
         JsonNode shares = json.readTree(send("GET", "/api/stock", "").body());
         answers(200, "[{\"id\":" + shares.at("/0/id") + ",\"name\":\"Apple\",\"symbol\":\"AAPL\",\"exchange\":null,"
                 + "\"quantity\":3.0,\"price\":100.0,\"originalValue\":300.0,\"currentPrice\":110.0,"
-                + "\"currentValue\":330.0,\"pnl\":30.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":null},"
+                + "\"currentValue\":330.0,\"pnl\":30.0,\"purchaseDate\":\"2026-01-05\",\"groupName\":null,\"paidFromOutside\":false},"
                 + "{\"id\":" + shares.at("/1/id") + ",\"name\":\"Apple\",\"symbol\":\"AAPL\",\"exchange\":null,"
                 + "\"quantity\":3.0,\"price\":0.1,\"originalValue\":" + 0.1 * 3 + ",\"currentPrice\":110.0,"
-                + "\"currentValue\":330.0,\"pnl\":" + (110 - 0.1) * 3 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null}]",
+                + "\"currentValue\":330.0,\"pnl\":" + (110 - 0.1) * 3 + ",\"purchaseDate\":\"2026-01-05\",\"groupName\":null,\"paidFromOutside\":false}]",
                 send("GET", "/api/stock", ""));
         assertNotEquals(shares.at("/0/id"), shares.at("/1/id"));
     }

@@ -11,7 +11,7 @@ import java.util.List;
 public interface ManualSaleRepository extends JpaRepository<ManualSale, Long> {
     List<ManualSale> findByHoldingId(Long holdingId);
 
-    List<ManualSale> findByUser(User user);
+    List<ManualSale> findByUserOrderById(User user);
 
     @Modifying
     @Query("delete from ManualSale s where s.user = :user")

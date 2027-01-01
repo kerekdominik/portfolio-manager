@@ -26,4 +26,6 @@ public class CryptoRequestDto {
     @PastOrPresent(message = "Purchase date cannot be in the future")
     private LocalDate purchaseDate;
     private Long groupId;
+    /** Whether the money came from a bank account that is not in the app. Not if it is missing. */
+    private Boolean paidFromOutside;
 }

@@ -32,6 +32,24 @@
         <dd><app-figure [value]="worth.portfolio" [currency]="currency" [hidden]="hidden"></app-figure></dd>
       </div>
     }
+    @if (worth.brokerCash) {
+      <div class="broker-cash">
+        <dt>{{ 'cashFlow.brokerCash' | t }}</dt>
+        <dd><app-figure [value]="worth.brokerCash" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+    @if (worth.onTheWay) {
+      <div class="on-the-way">
+        <dt>{{ 'cashFlow.onTheWay' | t }}</dt>
+        <dd><app-figure [value]="worth.onTheWay" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
+    @if (worth.notInBank) {
+      <div class="not-in-bank">
+        <dt>{{ 'cashFlow.notInBank' | t }}</dt>
+        <dd><app-figure [value]="-worth.notInBank" [currency]="currency" [hidden]="hidden"></app-figure></dd>
+      </div>
+    }
     @if (worth.newlyTracked) {
       <div class="newly-tracked">
         <dt>{{ 'cashFlow.newlyTracked' | t }}</dt>
@@ -51,6 +69,12 @@
       </div>
     }
   </dl>
+  @if (worth.onTheWay) {
+    <p class="note sent">{{ 'cashFlow.onTheWayHint' | t }}</p>
+  }
+  @if (worth.notInBank) {
+    <p class="note unpaid">{{ 'cashFlow.notInBankHint' | t }}</p>
+  }
   @if (worth.newlyTracked || worth.movedOut) {
     <p class="note apart">{{ 'cashFlow.notInGain' | t }}</p>
   }
@@ -66,5 +90,4 @@
     <p class="note old-rate"><span aria-hidden="true">⚠</span> {{ 'cashFlow.oldRate' | t:{day: (worth.oldRateDay | day)} }}</p>
   }
   <p class="note not-included">{{ 'cashFlow.notIncluded' | t }}</p>
-  <p class="note in-transit">{{ 'cashFlow.inTransit' | t }}</p>
 </section>

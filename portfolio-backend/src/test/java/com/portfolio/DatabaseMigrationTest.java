@@ -119,6 +119,26 @@ class DatabaseMigrationTest {
         assertEquals(List.of(false), jdbcTemplate.queryForList("select paid_by_user from older.bank_transaction", Boolean.class));
     }
 
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void holdingsAndSalesFromBeforeAreNotPaidFromOutside() {
+        migrate("16");
+        jdbcTemplate.update("""
+                insert into older.users (id, username, email, password, first_name, last_name) values (2, 'b', 'b@example.com', 'x', 'B', 'B')""");
+        jdbcTemplate.update("insert into older.portfolio (id, user_id) values (2000, 2)");
+        jdbcTemplate.update("insert into older.common_asset (id, asset_category, symbol) values (2000, 'STOCK', 'AAPL')");
+        jdbcTemplate.update("""
+                insert into older.portfolio_asset (current_price, price_when_bought, quantity, asset_id, portfolio_id) values (1, 1, 1, 2000, 2000)""");
+        jdbcTemplate.update("""
+                insert into older.manual_sale (user_id, holding_id, asset_id, sale_day, quantity, price, price_currency, purchase_price)
+                values (2, 1, 2000, '2026-12-01', 1, 1, 'USD', 1)""");
+
+        migrate("17");
+
+        assertEquals(List.of(false, false), jdbcTemplate.queryForList("""
+                select paid_from_outside from older.portfolio_asset union all select paid_from_outside from older.manual_sale""", Boolean.class));
+    }
+
     /** In a schema of its own, next to the one that is up to date. */
     private void migrate(String version) {
         Flyway.configure().dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())

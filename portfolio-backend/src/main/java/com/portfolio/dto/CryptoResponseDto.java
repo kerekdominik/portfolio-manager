@@ -19,4 +19,5 @@ public class CryptoResponseDto {
     private double pnl;
     private LocalDate purchaseDate;
     private String groupName;
+    private boolean paidFromOutside;
 }

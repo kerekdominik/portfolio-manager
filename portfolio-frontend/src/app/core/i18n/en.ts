@@ -134,6 +134,7 @@ export const en = {
   'form.quantityHint': 'A higher quantity corrects the past too. If you bought more, add a new purchase.',
   'form.purchaseDate': 'Purchase Date',
   'form.group': 'Group',
+  'form.paidFromOutside': 'Paid from a bank account that is not in the app',
   'form.selectDate': 'Select a date',
   'form.priceRequired': 'Price is required',
   'form.quantityRequired': 'Quantity is required',

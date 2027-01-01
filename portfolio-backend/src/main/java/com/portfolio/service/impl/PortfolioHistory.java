@@ -2,37 +2,35 @@ package com.portfolio.service.impl;
 
 import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.ManualSale;
-import com.portfolio.entity.PortfolioAsset;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * What a user held on some days, from the saved days. A holding bought after the first saved day but entered later counts
- * from its purchase on at what it cost, because that is when the money left the bank. Any other one that is added later was
- * owned already.
+ * What a user held on some days, from the saved days. A purchase counts from its own day on at what it cost, until it is saved
+ * for the first time: that is when the money left the bank. Only what was bought before anything was tracked was owned already.
  *
- * @param since     the first saved day of the app, null if there is none
- * @param cashSince the first day with bank data, null without any
- * @param first     the first saved day with a price of each holding
- * @param lastSaved for each day that can be asked for, the last saved day of each holding until then
- * @param purchases by the id of the holding
- * @param sales     by the id of the holding
+ * @param since       the first saved day of the app, null if there is none
+ * @param trackedFrom the first day with a saved day or with bank data, null without any
+ * @param first       the first saved day with a price of each holding
+ * @param lastSaved   for each day that can be asked for, the last saved day of each holding until then
+ * @param purchases   by the id of the holding
+ * @param sales       by the id of the holding
  */
-record PortfolioHistory(LocalDate since, LocalDate cashSince, List<HoldingSnapshot> first, Map<LocalDate, List<HoldingSnapshot>> lastSaved,
+record PortfolioHistory(LocalDate since, LocalDate trackedFrom, List<HoldingSnapshot> first, Map<LocalDate, List<HoldingSnapshot>> lastSaved,
                         Map<Long, Purchase> purchases, Map<Long, List<ManualSale>> sales) {
 
-    /** @param day null if it is not known */
-    record Purchase(LocalDate day, BigDecimal price) {
-        static Purchase of(PortfolioAsset holding) {
-            return new Purchase(holding.getPurchaseDate(), BigDecimal.valueOf(holding.getPriceWhenBought()));
+    /**
+     * @param day      null if it is not known
+     * @param quantity what was bought, so also what was sold since
+     */
+    record Purchase(LocalDate day, BigDecimal price, BigDecimal quantity, boolean paidFromOutside) {
+        BigDecimal cost() {
+            return price.multiply(quantity);
         }
     }
 
@@ -43,55 +41,65 @@ record PortfolioHistory(LocalDate since, LocalDate cashSince, List<HoldingSnapsh
         return since != null && !day.isBefore(since);
     }
 
+    /** Whether the money for it can be found. A bank can have booked it a few days later, when the tracking had begun. */
+    boolean isTracked(Purchase purchase) {
+        return purchase != null && purchase.day() != null && trackedFrom != null
+                && !purchase.day().plusDays(AccountMoney.DAYS_LATE).isBefore(trackedFrom);
+    }
+
+    boolean isTracked(ManualSale sale) {
+        return trackedFrom != null && !sale.getDay().isBefore(trackedFrom);
+    }
+
     List<Value> on(LocalDate day) {
         Stream<Value> saved = lastSaved.get(day).stream().filter(one -> one.getPrice() != null)
                 .map(one -> new Value(quantity(one, day).multiply(one.getPrice()), one.getPriceCurrency(), day));
-        Stream<Value> enteredLater = first.stream().filter(one -> countsAtCost(one, day))
-                .map(one -> atCost(one.getHoldingId(), quantity(one, day), day));
-        Stream<Value> soldBeforeSaved = sales.keySet().stream().filter(id -> firstDay(id) == null && isPurchase(id) && !boughtAfter(id, day))
-                .map(id -> atCost(id, soldAfter(id, day), day));
-        return Stream.of(saved, enteredLater, soldBeforeSaved).flatMap(Function.identity()).toList();
+        Stream<Value> notSavedYet = purchases.keySet().stream().filter(id -> countsAtCost(id, day)).map(id -> {
+            Purchase purchase = purchases.get(id);
+            return atCost(purchase, purchase.quantity().subtract(sold(id, day)), day);
+        });
+        return Stream.concat(saved, notSavedYet).toList();
     }
 
     /**
      * What was owned already when it was added on one of the days after the first and until the second one. What was sold of
-     * it before it was saved is part of that, at the price it was sold for.
+     * it before it was saved is part of that, at the price it was sold for. A purchase has counted at its cost before, so for
+     * one from before the first saved day it is only what it was worth more or less when it was added.
      */
     List<Value> newlyTracked(LocalDate after, LocalDate until) {
         Predicate<LocalDate> within = day -> day.isAfter(after) && !day.isAfter(until) && since != null && day.isAfter(since);
-        Stream<Value> added = first.stream().filter(one -> within.test(one.getDay()) && !isPurchase(one.getHoldingId()))
-                .map(one -> new Value(one.getQuantity().multiply(one.getPrice()), one.getPriceCurrency(), one.getDay()));
+        Stream<Value> added = first.stream().filter(one -> within.test(one.getDay()))
+                .flatMap(one -> newlyTracked(one.getHoldingId(), one.getQuantity(), one.getPrice(), one.getPriceCurrency(), one.getDay()));
         Stream<Value> soldBeforeSaved = sales.values().stream().flatMap(List::stream)
-                .filter(sale -> within.test(sale.getDay()) && !isPurchase(sale.getHoldingId()) && isBeforeSaved(sale))
-                .map(sale -> new Value(sale.getQuantity().multiply(sale.getPrice()), sale.getPriceCurrency(), sale.getDay()));
+                .filter(sale -> within.test(sale.getDay()) && isBeforeSaved(sale))
+                .flatMap(sale -> newlyTracked(sale.getHoldingId(), sale.getQuantity(), sale.getPrice(), sale.getPriceCurrency(), sale.getDay()));
         return Stream.concat(added, soldBeforeSaved).toList();
+    }
+
+    private Stream<Value> newlyTracked(Long holdingId, BigDecimal quantity, BigDecimal price, String currency, LocalDate day) {
+        Value worth = new Value(quantity.multiply(price), currency, day);
+        Purchase purchase = purchases.get(holdingId);
+        if (!isTracked(purchase)) {
+            return Stream.of(worth);
+        }
+        return purchase.day().isBefore(since) ? Stream.of(worth, atCost(purchase, quantity.negate(), day)) : Stream.empty();
     }
 
     /** How many holdings of that day are in no figure, because they never had a price until then. */
     int withoutPrice(LocalDate day) {
-        Set<Long> atCost = first.stream().filter(one -> countsAtCost(one, day)).map(HoldingSnapshot::getHoldingId).collect(Collectors.toSet());
-        return (int) lastSaved.get(day).stream().filter(one -> one.getPrice() == null && !atCost.contains(one.getHoldingId())
+        return (int) lastSaved.get(day).stream().filter(one -> one.getPrice() == null && !countsAtCost(one.getHoldingId(), day)
                 && quantity(one, day).signum() > 0).count();
     }
 
-    /** Whether it was bought by then, but got its first saved day with a price only later. */
-    private boolean countsAtCost(HoldingSnapshot firstSaved, LocalDate day) {
-        return firstSaved.getDay().isAfter(day) && isPurchase(firstSaved.getHoldingId()) && !boughtAfter(firstSaved.getHoldingId(), day);
-    }
-
-    private Value atCost(Long holdingId, BigDecimal quantity, LocalDate day) {
-        return new Value(quantity.multiply(purchases.get(holdingId).price()), HoldingSnapshotJob.PRICE_CURRENCY, day);
-    }
-
-    /** The money for it left the bank since both sides are tracked. */
-    private boolean isPurchase(Long holdingId) {
+    /** Whether it was bought by then, but has its first saved day with a price only later or not yet. */
+    private boolean countsAtCost(Long holdingId, LocalDate day) {
         Purchase purchase = purchases.get(holdingId);
-        return purchase != null && purchase.day() != null && since != null && cashSince != null
-                && !purchase.day().isBefore(since) && !purchase.day().isBefore(cashSince);
+        LocalDate firstDay = firstDay(holdingId);
+        return isTracked(purchase) && !purchase.day().isAfter(day) && (firstDay == null || firstDay.isAfter(day));
     }
 
-    private boolean boughtAfter(Long holdingId, LocalDate day) {
-        return purchases.get(holdingId).day().isAfter(day);
+    private static Value atCost(Purchase purchase, BigDecimal quantity, LocalDate day) {
+        return new Value(quantity.multiply(purchase.price()), HoldingSnapshotJob.PRICE_CURRENCY, day);
     }
 
     /** @return null if it was never saved with a price */
@@ -104,8 +112,8 @@ record PortfolioHistory(LocalDate since, LocalDate cashSince, List<HoldingSnapsh
         return firstDay == null || !sale.getDay().isAfter(firstDay);
     }
 
-    private BigDecimal soldAfter(Long holdingId, LocalDate day) {
-        return sales.get(holdingId).stream().filter(sale -> sale.getDay().isAfter(day)).map(ManualSale::getQuantity)
+    private BigDecimal sold(Long holdingId, LocalDate until) {
+        return sales.getOrDefault(holdingId, List.of()).stream().filter(sale -> !sale.getDay().isAfter(until)).map(ManualSale::getQuantity)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 

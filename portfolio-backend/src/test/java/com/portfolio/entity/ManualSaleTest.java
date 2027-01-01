@@ -7,6 +7,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 class ManualSaleTest {
@@ -18,7 +20,7 @@ class ManualSaleTest {
         portfolio.setUser(user);
         Stock stock = new Stock("AAPL", "Apple", "NASDAQ");
         LocalDate day = LocalDate.of(2026, 1, 3);
-        PortfolioAsset holding = new PortfolioAsset(5L, portfolio, stock, null, 10, day, 100, 110);
+        PortfolioAsset holding = new PortfolioAsset(5L, portfolio, stock, null, 10, day, 100, 110, false);
 
         ManualSale sale = new ManualSale(holding, day, BigDecimal.ONE, BigDecimal.TEN, "USD");
 
@@ -31,5 +33,8 @@ class ManualSaleTest {
         assertEquals("USD", sale.getPriceCurrency());
         assertEquals(new BigDecimal("100.0"), sale.getPurchasePrice());
         assertEquals(day, sale.getPurchaseDate());
+        assertFalse(sale.isPaidFromOutside());
+        holding.setPaidFromOutside(true);
+        assertTrue(new ManualSale(holding, day, BigDecimal.ONE, BigDecimal.TEN, "USD").isPaidFromOutside());
     }
 }

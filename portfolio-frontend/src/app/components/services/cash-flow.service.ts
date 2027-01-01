@@ -58,6 +58,12 @@ export interface NetWorth {
   total: number | null;
   cash: number | null;
   portfolio: number | null;
+  /** uninvested money in Manual. Like the next two, null before the first saved day */
+  brokerCash: number | null;
+  /** sent to an investment account that has no data in the app */
+  onTheWay: number | null;
+  /** paid for purchases that are not in the bank data yet, so it is not in the total */
+  notInBank: number | null;
   /** without what is newly tracked or was moved out */
   gain: number | null;
   /** the gain is the change in cash and what was invested, because the period starts before the first saved day */
@@ -75,7 +81,7 @@ export interface NetWorth {
   /** how many months the cash lasts at the average money out of the last full months */
   runway: { months: number; fullMonths: number } | null;
   /** up to six until the end of the period, the oldest first */
-  months: { month: string; cash: number | null; portfolio: number | null; complete: boolean }[];
+  months: { month: string; cash: number | null; portfolio: number | null; inTransit: number | null; complete: boolean }[];
 }
 
 /** What was paid into joint accounts. It is part of the money in, but no income. */

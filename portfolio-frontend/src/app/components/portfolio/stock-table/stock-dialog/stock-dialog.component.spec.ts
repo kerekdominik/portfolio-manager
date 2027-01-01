@@ -72,7 +72,7 @@ describe('StockDialogComponent', () => {
     component.onSave();
 
     expect(TestBed.inject(HttpTestingController).expectOne({method: 'POST', url: '/api/stock'}).request.body).toEqual(
-      {symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: ''});
+      {symbol: 'AAPL', name: 'Apple', exchange: 'NASDAQ', quantity: 2, price: 100, purchaseDate: '2025-07-18', groupId: '', paidFromOutside: false});
   });
 
   it('saves the stock that was picked when two share a name', () => {
@@ -122,7 +122,7 @@ describe('StockDialogComponent', () => {
         providers: [
           provideNoopAnimations(), provideHttpClient(), provideHttpClientTesting(),
           {provide: MatDialogRef, useValue: {close}},
-          {provide: MAT_DIALOG_DATA, useValue: {stockList: [], element: {id: 5, symbol: 'AAA', name: 'Twin', exchange: 'NYSE', quantity: 10, price: 100, currentPrice: 110, purchaseDate: '2026-01-02'}}}
+          {provide: MAT_DIALOG_DATA, useValue: {stockList: [], element: {id: 5, symbol: 'AAA', name: 'Twin', exchange: 'NYSE', quantity: 10, price: 100, currentPrice: 110, purchaseDate: '2026-01-02', paidFromOutside: true}}}
         ]
       });
       answer = new Subject();
@@ -148,6 +148,19 @@ describe('StockDialogComponent', () => {
       expect(open).toHaveBeenCalledOnceWith(SoldOrMistakeComponent, jasmine.anything());
       return open.calls.mostRecent().args[1].data;
     }
+
+    it('keeps and changes whether it was paid from outside the app', () => {
+      const box = (edit.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.outside input')!;
+      expect(box.checked).toBeTrue();
+      saveQuantity(10);
+      const kept = sent();
+      expect(kept.request.body.paidFromOutside).toBeTrue();
+      kept.flush({});
+
+      box.click();
+      saveQuantity(10);
+      expect(sent().request.body.paidFromOutside).toBeFalse();
+    });
 
     it('saves other changes without asking', () => {
       saveQuantity(10);
