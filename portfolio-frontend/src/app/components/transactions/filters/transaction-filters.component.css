@@ -1,0 +1,63 @@
+.filters {
+  display: block;
+}
+
+.filters .field select,
+.filters .field input {
+  max-width: none;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.bar .field {
+  flex: 1 1 160px;
+  max-width: 280px;
+}
+
+/* not disabled, or the keyboard would lose its place once it was pressed */
+.clear[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.toggle {
+  display: none;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-items: end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.choices .field {
+  min-width: 0;
+}
+
+app-category-select {
+  display: block;
+  margin-top: 4px;
+}
+
+.wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@media (max-width: 599.98px) {
+  .toggle {
+    display: inline-flex;
+  }
+
+  .choices:not(.open) {
+    display: none;
+  }
+}

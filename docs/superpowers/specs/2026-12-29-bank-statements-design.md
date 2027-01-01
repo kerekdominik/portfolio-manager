@@ -104,7 +104,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
 - [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
 - [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. An investment still needs the place it went to, because the net worth has it. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is.
-- [ ] The screen says how many transactions of the period are excluded and leads to them. Balances, net worth and its gain do not change, because the money really came or went, and the screen says so.
+- [ ] The screen says how many transactions of the period are excluded and leads to exactly those: with one link, or with one for each account if there is a joint account, because the other view has its own. Balances, net worth and its gain do not change, because the money really came or went, and the screen says so.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.
 
@@ -149,7 +149,10 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Recurring payments: at least three payments to the same shop 26 to 35 days apart, or two about a year apart, within 20% of each other. Shows the next date, the yearly cost and price rises.
 - [ ] Worth a look: a category more than 25% above its average, the same amount at the same shop twice within a day, a price rise. Shown right under the figures, each with a link to what it is about.
 - [ ] Top places, and average spending by weekday.
-- [ ] Search across all transactions.
+- [ ] Search across all transactions: by shop, partner, pocket or category, whatever the capital letters and accents. Filters by account, days, category, direction, amount, missing category and exclusion, and an order by day or amount, can be added to it.
+  - The filters and the order are in the address of the page. The text is not, because it can be a name; it is also sent in the body of the request and never logged.
+  - Amounts are filtered without their sign in the currency of the account, as the list shows them. They are ordered without their sign in the main currency, those without an exchange rate last.
+  - Money in and out is by the sign of the amount. Unlike on the Cash flow screen it includes own transfers and moves to and from pockets, and the page says so.
 
 ### P2: keep possible
 
@@ -211,7 +214,8 @@ All limited to the signed-in user.
 | `POST /api/statements/preview` | reads the file, saves nothing |
 | `POST /api/statements` | the same file again plus the choices from the preview; nothing is kept in between |
 | `DELETE /api/statements/{id}` | undo |
-| `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
+| `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list with filters, correct |
+| `POST /api/transactions/search` | the same list with a text to search for |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
 | `PUT /api/transactions/{id}/excluded` | keep it out of the figures, or include it again |

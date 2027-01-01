@@ -7,10 +7,12 @@ import com.portfolio.dto.statement.ContributionDto;
 import com.portfolio.dto.statement.ExclusionDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
+import com.portfolio.dto.statement.SearchTextDto;
 import com.portfolio.dto.statement.SharedPocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.TransactionDto;
+import com.portfolio.dto.statement.TransactionFilterDto;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
@@ -20,11 +22,15 @@ import com.portfolio.service.impl.ExclusionService;
 import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
+import com.portfolio.service.impl.TransactionSearchService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,9 +46,13 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api")
@@ -55,6 +65,8 @@ public class StatementController {
     private final PocketService pockets;
     private final OwnTransferService ownTransfers;
     private final ContributionService contributions;
+    private final TransactionSearchService search;
+    private final JsonMapper json;
     private final ExclusionService exclusions;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -145,12 +157,30 @@ public class StatementController {
     }
 
     @GetMapping("/transactions")
-    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all, or only those that need a category or are excluded.")
-    public TransactionPageDto transactions(@RequestParam(required = false) Long account,
-                                           @RequestParam(defaultValue = "false") boolean withoutCategory,
-                                           @RequestParam(defaultValue = "false") boolean excluded,
+    @Operation(summary = "Get the transactions", description = "In pages of 100, newest first unless another order is asked for. The filters can be combined.")
+    public TransactionPageDto transactions(@Valid @ParameterObject TransactionFilterDto filter,
                                            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
                                            @AuthenticationPrincipal User user) {
-        return transactions.transactions(user, account, withoutCategory, excluded, page);
+        return search.search(user, filter, SearchTextDto.NONE, page);
+    }
+
+    @PostMapping(path = "/transactions/search", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Search the transactions by a text", description = "Otherwise the same as getting them. The text is in the body, because addresses are logged.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @Content(schema = @Schema(implementation = SearchTextDto.class))))
+    public TransactionPageDto search(@Valid @ParameterObject TransactionFilterDto filter,
+                                     @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                                     @RequestBody byte[] text, @AuthenticationPrincipal User user) {
+        return search.search(user, filter, searchText(text), page);
+    }
+
+    /** Not read by Spring, which at debug level logs why it cannot read a body, with a part of it. */
+    private SearchTextDto searchText(byte[] body) {
+        try {
+            return Objects.requireNonNullElse(json.readValue(body, SearchTextDto.class), SearchTextDto.NONE);
+        } catch (JacksonException e) {
+            // the cause is left out, because it has a part of the text
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The search cannot be read");
+        }
     }
 }

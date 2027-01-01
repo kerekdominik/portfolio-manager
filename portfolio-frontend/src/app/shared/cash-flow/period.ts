@@ -17,7 +17,7 @@ type FixedKind = Exclude<PeriodKind, 'custom'>;
 
 const MONTHS: Record<FixedKind, number> = {month: 1, quarter: 3, year: 12};
 /** The server accepts nothing earlier. */
-const FIRST_DAY = '2000-01-01';
+export const FIRST_DAY = '2000-01-01';
 
 /** The month, quarter or year the day is in. */
 export function periodOf(kind: FixedKind, dayInIt: string): Period {

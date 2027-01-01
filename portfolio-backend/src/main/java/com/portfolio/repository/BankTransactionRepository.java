@@ -7,8 +7,6 @@ import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.TransactionKind;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -48,14 +46,12 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
      *
      * @param withoutCategory only those that need a category, or the place an investment went to. That place matters for the
      *                        net worth, so it is needed for excluded ones too
-     * @param excluded        only those the user has excluded
      */
     @EntityGraph(attributePaths = {"account", "pocket", "category"})
     @Query("select t from BankTransaction t where t.account in :accounts and not " + LISTED_BY_OTHER_SIDE
-            + "and (:excluded = false or t.excluded = true) "
             + "and (:withoutCategory = false or (t.category is null and t.excluded = false or t.investedIn is null and exists ("
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
-    Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, boolean excluded, Pageable page);
+    List<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory);
 
     /** Those without a category that need one, the excluded ones too, completed from the first time on and before the second one. Newest first. */
     @EntityGraph(attributePaths = {"account", "category", "pocket"})
@@ -143,6 +139,13 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t.id from BankTransaction t where t in :among and exists (select o from BankTransaction o where "
             + OTHER_SIDE + ")")
     Set<Long> findMoves(List<BankTransaction> among);
+
+    /**
+     * The moves on the accounts that {@link #findListed} can have. A row of a pocket is in it only if its other side is in a
+     * pocket too, so it is enough to look for the other sides of what is in pockets.
+     */
+    @Query("select o.id from BankTransaction t, BankTransaction o where t.account in :accounts and t.inPockets = true and " + OTHER_SIDE)
+    Set<Long> findListedMoves(List<BankAccount> accounts);
 
     /** The other side of a move can arrive in a later statement, after the first one was given a category. */
     @Modifying
