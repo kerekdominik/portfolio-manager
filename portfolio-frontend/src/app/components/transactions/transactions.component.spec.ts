@@ -612,6 +612,43 @@ describe('TransactionsComponent', () => {
     expect(rows()[0]).toContain('No category');
   });
 
+  it('keeps the list where it is, with all its pages, while it is loaded again after a correction', () => {
+    const pair = {type: 'OWN_TRANSFER', accountName: 'Ours', day: '2026-12-01', transactionId: 11, row: null};
+    respond([{...coffee, pair}], true, 2);
+    page.querySelector<HTMLButtonElement>('.more')!.click();
+    http.expectOne('/api/transactions?page=1').flush({transactions: [rent], more: false, found: 2});
+    fixture.detectChanges();
+    const second = page.querySelectorAll('.transaction')[1];
+
+    page.querySelector<HTMLButtonElement>('.undo-pair')!.click();
+    http.expectOne('/api/transactions/10/pair').flush(null);
+    fixture.detectChanges();
+
+    expect(page.querySelector('mat-spinner')).toBeNull();
+    expect(rows()).toHaveSize(2);
+    expect(Array.from(page.querySelectorAll<HTMLButtonElement>('.transaction button')).every(({disabled}) => disabled)).toBeTrue();
+    http.expectOne('/api/transactions?page=0').flush({transactions: [coffee], more: true, found: 2});
+    http.expectOne('/api/transactions?page=1').flush({transactions: [rent], more: false, found: 2});
+    fixture.detectChanges();
+    expect(page.querySelectorAll('.transaction')[1]).withContext('the same row').toBe(second);
+    expect(page.querySelector('.undo-pair')).toBeNull();
+    expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeFalse();
+  });
+
+  it('keeps its height while another choice is loaded, so that the page does not jump', async () => {
+    respond(Array.from({length: 30}, (_, id) => ({...coffee, id})));
+    const main = page.querySelector('main')!;
+    const before = main.offsetHeight;
+
+    await open('?account=1');
+    expect(page.querySelector('mat-spinner')).not.toBeNull();
+    expect(main.offsetHeight).toBe(before);
+
+    http.expectOne('/api/transactions?page=0&account=1').flush({transactions: [coffee], more: false, found: 1});
+    fixture.detectChanges();
+    expect(main.offsetHeight).toBeLessThan(before);
+  });
+
   it('says when a transfer could not be undone', () => {
     respond([{...rent, pair: {type: 'OWN_TRANSFER', accountName: 'Salary', day: '2026-12-05', transactionId: 99, row: null}}]);
     click('.undo-pair');

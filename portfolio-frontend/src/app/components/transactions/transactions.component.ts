@@ -16,6 +16,7 @@ import { reason } from '../services/reason';
 import { CategoryChoice, CategoryFormComponent } from './categories/category-form.component';
 import { filtersInUse, filterOf, searchOf } from './filters/filter';
 import { TransactionFiltersComponent } from './filters/transaction-filters.component';
+import { KeepHeightDirective } from '../../shared/keep-height/keep-height.directive';
 import { PaidBackComponent } from './paid-back/paid-back.component';
 import { TransactionTextComponent } from './transaction-text.component';
 
@@ -25,7 +26,7 @@ const TYPING_PAUSE = 300;
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, PaidBackComponent, RouterLink, TransactionFiltersComponent, TransactionTextComponent],
+  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, KeepHeightDirective, MatProgressSpinner, PaidBackComponent, RouterLink, TransactionFiltersComponent, TransactionTextComponent],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
@@ -50,6 +51,8 @@ export class TransactionsComponent implements OnInit {
   edited: number | null = null;
   madeByOther = false;
   correcting = false;
+  /** the list is loaded again after a correction, and stays as it is until then */
+  refreshing = false;
   correctionError = '';
 
   /** the id of the transaction whose category is being changed */
@@ -115,7 +118,7 @@ export class TransactionsComponent implements OnInit {
         next: ([accounts, categories, page]) => {
           this.accounts = accounts;
           this.categories = categories;
-          this.show(page);
+          this.show([page]);
         },
         error: err => this.fail(err)
       });
@@ -145,10 +148,24 @@ export class TransactionsComponent implements OnInit {
     return this.search || filtersInUse(this.filter).length ? 'transactions.noneFits' : 'transactions.empty';
   }
 
+  /** After a correction: as many pages as are shown, which stay until the new ones are there. */
+  refresh(): void {
+    // a page that is still on its way is from before the correction
+    this.request?.unsubscribe();
+    this.loadingMore = false;
+    this.refreshing = true;
+    const pages = Array.from({length: this.page + 1}, (_, page) => this.statements.transactions(page, this.filter, this.search));
+    this.request = forkJoin(pages).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: loaded => this.show(loaded),
+      error: err => this.fail(err)
+    });
+  }
+
+  /** For another choice, from the first page on. */
   reload(): void {
     this.start();
     this.request = this.statements.transactions(0, this.filter, this.search).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: page => this.show(page),
+      next: page => this.show([page]),
       error: err => this.fail(err)
     });
   }
@@ -201,7 +218,7 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.marking = null;
         if (this.correctedMayNotFit) {
-          this.reload();
+          this.refresh();
           return;
         }
         this.transactions = this.transactions.map(listed => listed.id === marked.id ? marked : listed);
@@ -225,7 +242,7 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         if (this.filter.withoutCategory || this.filter.excluded || paidBack || paidBackFor) {
           // it may be no longer in this part of the list, and the rest of a split bill changes with it
-          this.reload();
+          this.refresh();
           return;
         }
         this.transactions = this.transactions.map(listed => listed.id === id ? changed : listed);
@@ -250,7 +267,7 @@ export class TransactionsComponent implements OnInit {
       next: () => {
         this.correcting = false;
         this.undoing = null;
-        this.reload();
+        this.refresh();
       },
       error: err => {
         this.correcting = false;
@@ -274,7 +291,7 @@ export class TransactionsComponent implements OnInit {
         if (this.correctedMayNotFit || category.type === 'TRANSFER'
           || this.transactions.some(({id, contribution, paidBackFor}) => contribution && ids.has(id) || paidBackFor && ids.has(paidBackFor.transactionId))) {
           // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in, or the money paid back follows its payment
-          this.reload();
+          this.refresh();
           return;
         }
         this.transactions = this.transactions.map(listed => ids.has(listed.id) ? {...listed, categoryId: category.id, investedIn, missingSide: null} : listed);
@@ -320,7 +337,7 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.edited = null;
         if (this.correctedMayNotFit) {
-          this.reload();
+          this.refresh();
         }
       },
       error: err => {
@@ -328,6 +345,11 @@ export class TransactionsComponent implements OnInit {
         this.correctionError = reason(err, t('transactions.correctFailed'));
       }
     });
+  }
+
+  /** Nothing can be pressed until the last correction is saved and shown. */
+  get busy(): boolean {
+    return this.correcting || this.refreshing;
   }
 
   /** A corrected transaction may not belong to the list any more. */
@@ -348,15 +370,19 @@ export class TransactionsComponent implements OnInit {
     this.exclusionError = null;
     this.loadingMore = false;
     this.moreFailed = false;
+    this.refreshing = false;
   }
 
-  private show(page: TransactionPage): void {
-    this.page = 0;
-    this.transactions = page.transactions;
-    this.suggestedPayments = {...page.suggestedPayments};
-    this.more = page.more;
-    this.found = page.found;
-    this.state = page.transactions.length ? 'ready' : 'empty';
+  private show(pages: TransactionPage[]): void {
+    const last = pages.at(-1);
+    this.page = pages.length - 1;
+    this.transactions = pages.flatMap(({transactions}) => transactions);
+    this.suggestedPayments = Object.assign({}, ...pages.map(({suggestedPayments}) => suggestedPayments));
+    this.more = last?.more ?? false;
+    this.found = last?.found ?? 0;
+    this.moreFailed = false;
+    this.refreshing = false;
+    this.state = this.transactions.length ? 'ready' : 'empty';
   }
 
   private get addressHasChoices(): boolean {
@@ -364,6 +390,7 @@ export class TransactionsComponent implements OnInit {
   }
 
   private fail(err: unknown): void {
+    this.refreshing = false;
     console.error('Failed to load the transactions', err);
     if (err instanceof HttpErrorResponse && [400, 404].includes(err.status) && this.addressHasChoices) {
       this.startAgain();

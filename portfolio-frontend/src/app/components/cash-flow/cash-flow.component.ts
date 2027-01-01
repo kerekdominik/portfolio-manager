@@ -22,6 +22,7 @@ import { amountsHidden, rememberAmountsHidden } from '../../shared/cash-flow/hid
 import {
   canMoveTo, isValid, monthNames, moved, Period, PERIOD_KINDS, PeriodKind, periodBetween, periodName, periodOf, switched
 } from '../../shared/cash-flow/period';
+import { KeepHeightDirective } from '../../shared/keep-height/keep-height.directive';
 import { isJointView, viewParam } from '../../shared/cash-flow/view';
 
 const KIND_NAMES: Record<PeriodKind, Key> = {
@@ -33,7 +34,7 @@ const ID = /^[1-9]\d*$/;
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, MatProgressSpinner, MonthsComponent, NetWorthComponent, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, KeepHeightDirective, MatProgressSpinner, MonthsComponent, NetWorthComponent, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })

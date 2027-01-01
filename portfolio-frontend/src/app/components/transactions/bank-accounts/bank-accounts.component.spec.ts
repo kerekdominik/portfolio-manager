@@ -81,6 +81,22 @@ describe('BankAccountsComponent', () => {
     expect(cards()).toHaveSize(1);
   });
 
+  it('keeps the list on the screen while it is loaded again', () => {
+    respond([everyday, ours], [december, november]);
+    answer(true);
+    const second = page.querySelectorAll('.account')[1];
+
+    click('.undo');
+    http.expectOne({method: 'DELETE', url: '/api/statements/10'}).flush(null);
+    fixture.detectChanges();
+
+    expect(page.querySelector('mat-spinner')).toBeNull();
+    expect(page.querySelector<HTMLButtonElement>('.undo')!.disabled).toBeTrue();
+    respond([everyday, ours], [november]);
+    expect(page.querySelectorAll('.account')[1]).toBe(second);
+    expect(page.querySelector<HTMLButtonElement>('.undo')!.disabled).toBeFalse();
+  });
+
   it('does nothing without the confirmation', () => {
     respond([everyday], [december]);
     answer(false);

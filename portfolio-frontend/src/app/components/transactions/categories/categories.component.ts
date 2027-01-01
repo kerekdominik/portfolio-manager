@@ -1,6 +1,6 @@
 import '../texts';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
@@ -38,6 +38,7 @@ export class CategoriesComponent implements OnInit {
   busy = false;
   errorMessage = '';
 
+  @ViewChild(RememberedCategoriesComponent) private readonly remembered?: RememberedCategoriesComponent;
   private readonly service = inject(CategoryService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -45,27 +46,21 @@ export class CategoriesComponent implements OnInit {
     this.load();
   }
 
-  load(): void {
-    this.state = 'loading';
+  /** @param quietly keep the categories on screen while they are loaded again */
+  load(quietly = false): void {
+    if (!quietly) {
+      this.state = 'loading';
+    }
     this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: categories => {
         this.categories = categories;
         this.state = 'ready';
+        this.busy = false;
       },
       error: err => {
         console.error('Failed to load the categories', err);
         this.state = 'error';
-      }
-    });
-  }
-
-  /** How many transactions each has can have changed. The page stays as it is meanwhile. */
-  refresh(): void {
-    this.service.list().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: categories => this.categories = categories,
-      error: err => {
-        console.error('Failed to load the categories', err);
-        this.state = 'error';
+        this.busy = false;
       }
     });
   }
@@ -121,9 +116,10 @@ export class CategoriesComponent implements OnInit {
     this.errorMessage = '';
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
-        this.busy = false;
         this.close();
-        this.load();
+        this.load(true);
+        // what is remembered can have got another category
+        this.remembered?.load();
       },
       error: err => {
         this.busy = false;

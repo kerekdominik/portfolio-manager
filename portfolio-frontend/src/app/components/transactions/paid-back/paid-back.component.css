@@ -19,6 +19,19 @@
   overflow-wrap: anywhere;
 }
 
+/* so that they stand out among the other buttons of the list; the text says it too */
+.confirm,
+.choose,
+.unlink {
+  border-color: var(--app-loss);
+  color: var(--app-loss);
+}
+
+.confirm {
+  background: var(--app-loss);
+  color: var(--app-surface);
+}
+
 .suggestion .decline {
   padding: 0 8px;
   border-color: transparent;

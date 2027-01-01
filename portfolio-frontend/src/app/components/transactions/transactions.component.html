@@ -1,4 +1,4 @@
-<main class="page">
+<main class="page" [appKeepHeight]="state === 'loading'">
   <div class="heading">
     <h1>{{ 'transactions.title' | t }}</h1>
     <span class="links">
@@ -43,47 +43,47 @@
               <b>{{ transaction.amount | amount:transaction.currency }}</b>
             </span>
             @if (transaction.pair) {
-              <button type="button" class="undo-pair" [disabled]="correcting" (click)="undoPair(transaction)"
+              <button type="button" class="undo-pair" [disabled]="busy" (click)="undoPair(transaction)"
                       [attr.aria-label]="'transfers.undoOf' | t:{day: (transaction.day | day)}">{{ 'transfers.undo' | t }}</button>
               @if (undoing === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
             } @else if (!transaction.move && !transaction.paidBackFor && categorised !== transaction.id && transaction.contribution !== 'BY_USER') {
-              <button type="button" class="edit-category" [disabled]="correcting" (click)="editCategory(transaction)"
+              <button type="button" class="edit-category" [disabled]="busy" (click)="editCategory(transaction)"
                       [attr.aria-label]="'transactions.editCategoryOf' | t:{day: (transaction.day | day)}">{{ 'transactions.category' | t }}</button>
             }
             @if (transaction.contribution) {
               @if (transaction.contribution !== 'BY_USER') {
-                <button type="button" class="mark" [disabled]="correcting" (click)="mark(transaction, true)"
+                <button type="button" class="mark" [disabled]="busy" (click)="mark(transaction, true)"
                         [attr.aria-label]="'transactions.paidByMeOf' | t:{day: (transaction.day | day)}">{{ 'transactions.paidByMe' | t }}</button>
               }
               @if (transaction.contribution !== 'BY_OTHERS') {
-                <button type="button" class="mark others" [disabled]="correcting" (click)="mark(transaction, false)"
+                <button type="button" class="mark others" [disabled]="busy" (click)="mark(transaction, false)"
                         [attr.aria-label]="'transactions.paidByOtherOf' | t:{day: (transaction.day | day)}">{{ 'transactions.paidByOther' | t }}</button>
               }
               @if (marking === transaction.id && correctionError) {
                 <p class="correction failure" role="alert">{{ correctionError }}</p>
               }
             }
-            <button type="button" class="exclude" [disabled]="correcting" (click)="exclude(transaction)"
+            <button type="button" class="exclude" [disabled]="busy" (click)="exclude(transaction)"
                     [attr.aria-label]="(transaction.excluded ? 'transactions.includeOf' : 'transactions.excludeOf') | t:{day: (transaction.day | day)}">{{ (transaction.excluded ? 'transactions.include' : 'transactions.exclude') | t }}</button>
             @if (exclusionError?.id === transaction.id) {
               <p class="correction failure" role="alert">{{ exclusionError?.reason }}</p>
             }
-            <app-paid-back [transaction]="transaction" [suggested]="suggestedPayments[transaction.id]" [disabled]="correcting" (changed)="reload()"
+            <app-paid-back [transaction]="transaction" [suggested]="suggestedPayments[transaction.id]" [disabled]="busy" (changed)="refresh()"
                            (declined)="dropSuggestions([transaction.id])"></app-paid-back>
             @if (categorised === transaction.id) {
-              <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="correcting" [error]="correctionError"
+              <app-category-form class="correction" [transaction]="transaction" [categories]="categories" [saving]="busy" [error]="correctionError"
                                  (chosen)="correctCategory(transaction, $event)" (cancelled)="categorised = null"></app-category-form>
             }
             @if ((transaction.inPockets || transaction.move) && edited !== transaction.id) {
-              <button type="button" class="edit" [disabled]="correcting" (click)="edit(transaction)"
+              <button type="button" class="edit" [disabled]="busy" (click)="edit(transaction)"
                       [attr.aria-label]="'transactions.editPocketOf' | t:{day: (transaction.day | day)}">{{ 'transactions.editPocket' | t }}</button>
             }
             @if (edited === transaction.id) {
               <form class="correction" (submit)="$event.preventDefault(); correct(transaction, pocket.value)">
                 <label class="field">{{ 'transactions.pocketName' | t }}
-                  <input #pocket class="pocket-name" type="text" maxlength="100" list="pocket-names" [value]="transaction.pocket ?? ''" [disabled]="correcting">
+                  <input #pocket class="pocket-name" type="text" maxlength="100" list="pocket-names" [value]="transaction.pocket ?? ''" [disabled]="busy">
                 </label>
                 <datalist id="pocket-names">
                   @for (name of pocketNames(transaction); track name) {
@@ -93,7 +93,7 @@
                 <p class="hint">{{ 'transactions.pocketHint' | t }}</p>
                 @if (!transaction.move) {
                   <label class="check">
-                    <input #other class="made-by-other" type="checkbox" [checked]="madeByOther" [disabled]="correcting" (change)="madeByOther = other.checked">
+                    <input #other class="made-by-other" type="checkbox" [checked]="madeByOther" [disabled]="busy" (change)="madeByOther = other.checked">
                     {{ 'transactions.madeByOther' | t }}
                   </label>
                 }
@@ -101,8 +101,8 @@
                   <p class="failure" role="alert">{{ correctionError }}</p>
                 }
                 <span class="links">
-                  <button type="submit" class="primary" [disabled]="correcting">{{ 'common.save' | t }}</button>
-                  <button type="button" [disabled]="correcting" (click)="edited = null">{{ 'common.cancel' | t }}</button>
+                  <button type="submit" class="primary" [disabled]="busy">{{ 'common.save' | t }}</button>
+                  <button type="button" [disabled]="busy" (click)="edited = null">{{ 'common.cancel' | t }}</button>
                 </span>
               </form>
             }
@@ -113,7 +113,7 @@
         <p class="failure" role="alert">{{ 'transactions.moreFailed' | t }}</p>
       }
       @if (more) {
-        <button type="button" class="more" [disabled]="loadingMore" (click)="loadMore()">{{ 'transactions.more' | t }}</button>
+        <button type="button" class="more" [disabled]="loadingMore || refreshing" (click)="loadMore()">{{ 'transactions.more' | t }}</button>
       }
     }
   }
