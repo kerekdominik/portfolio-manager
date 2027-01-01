@@ -26,7 +26,7 @@ import java.util.List;
  * @param uncategorisedIn  the money in without a category, which is in no other figure
  * @param uncategorisedOut the money out without a category, fees included
  * @param withoutRate     how many are in no figure because no exchange rate is known for their day
- * @param excluded        how many are in no figure but the net worth because the user has excluded them
+ * @param excluded        how many the user has excluded, so that they are only in the net worth, or in the balance of joint accounts
  * @param oldRateDay      the day of the last known rate if some later amounts had to be converted at it, otherwise null
  * @param accounts        all accounts of the view, also if one was chosen
  * @param incomplete      the months of the period for which the data of an account is missing or ends early

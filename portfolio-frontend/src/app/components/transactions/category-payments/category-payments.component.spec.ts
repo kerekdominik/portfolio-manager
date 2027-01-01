@@ -212,7 +212,7 @@ describe('CategoryPaymentsComponent', () => {
     answer({category: {...december.category, amount: 2500}, payments: [{...abroad, transaction: {...abroad.transaction, excluded: true}}, market]});
     expect(text('.total')).toBe('Ft 2,500');
     expect(all('.transaction')[0]).toContain('Excluded from the figures');
-    expect(page.querySelectorAll('.numbers.left-out')).toHaveSize(1);
+    expect(page.querySelectorAll('.numbers.excluded')).toHaveSize(1);
     expect(all('.exclude')).toEqual(['Include', 'Exclude']);
 
     press('.exclude');
@@ -220,6 +220,12 @@ describe('CategoryPaymentsComponent', () => {
     harness.detectChanges();
     expect(clean(page.querySelector('.transaction [role=alert]'))).toContain('could not be saved');
     expect(page.querySelector<HTMLButtonElement>('.exclude')!.disabled).toBeFalse();
+
+    press('.edit-category');
+    expect(page.querySelector('.transaction [role=alert]')).toBeNull();
+    press('.exclude');
+    expect(page.querySelector('.category-form')).toBeNull();
+    http.expectOne('/api/transactions/11/excluded').flush(null, {status: 500, statusText: 'x'});
   });
 
   it('does not offer to correct a transfer between own accounts', async () => {

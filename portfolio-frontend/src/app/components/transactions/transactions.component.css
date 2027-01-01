@@ -136,7 +136,7 @@ button:disabled {
 }
 
 /* the text of the transaction says it too */
-.left-out b {
+.numbers.excluded b {
   text-decoration: line-through;
 }
 

@@ -48,7 +48,7 @@ export class TransactionsComponent implements OnInit {
   marking: number | null = null;
 
   /** the transaction that could not be excluded or included again, and why */
-  notExcluded: { id: number; reason: string } | null = null;
+  exclusionError: { id: number; reason: string } | null = null;
 
   private page = 0;
   private request?: Subscription;
@@ -132,6 +132,7 @@ export class TransactionsComponent implements OnInit {
     this.marking = null;
     this.categorised = transaction.id;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   mark(transaction: Transaction, byUser: boolean): void {
@@ -141,6 +142,7 @@ export class TransactionsComponent implements OnInit {
     this.correcting = true;
     this.correctionError = '';
     this.marking = transaction.id;
+    this.exclusionError = null;
     this.statements.markContribution(transaction.id, byUser).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: marked => {
         this.correcting = false;
@@ -155,8 +157,12 @@ export class TransactionsComponent implements OnInit {
   }
 
   exclude({id, excluded}: Transaction): void {
+    this.edited = null;
+    this.categorised = null;
+    this.undoing = null;
+    this.marking = null;
     this.correcting = true;
-    this.notExcluded = null;
+    this.exclusionError = null;
     this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: changed => {
         this.correcting = false;
@@ -169,7 +175,7 @@ export class TransactionsComponent implements OnInit {
       },
       error: err => {
         this.correcting = false;
-        this.notExcluded = {id, reason: reason(err, t('transactions.correctFailed'))};
+        this.exclusionError = {id, reason: reason(err, t('transactions.correctFailed'))};
       }
     });
   }
@@ -182,6 +188,7 @@ export class TransactionsComponent implements OnInit {
     this.correctionError = '';
     this.marking = null;
     this.undoing = transaction.id;
+    this.exclusionError = null;
     this.statements.undoPair(transaction.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.correcting = false;
@@ -223,6 +230,7 @@ export class TransactionsComponent implements OnInit {
     this.edited = transaction.id;
     this.madeByOther = transaction.madeByOther;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   correct(transaction: Transaction, typed: string): void {
@@ -260,7 +268,7 @@ export class TransactionsComponent implements OnInit {
     this.categorised = null;
     this.undoing = null;
     this.marking = null;
-    this.notExcluded = null;
+    this.exclusionError = null;
     this.loadingMore = false;
     this.moreFailed = false;
   }
@@ -273,11 +281,8 @@ export class TransactionsComponent implements OnInit {
   }
 
   get emptyText(): Key {
-    if (this.onlyExcluded) {
-      return 'transactions.noneExcluded';
-    }
-    if (this.withoutCategory) {
-      return 'transactions.allCategorised';
+    if (this.onlyExcluded || this.withoutCategory) {
+      return 'transactions.noneFits';
     }
     return this.account === null ? 'transactions.empty' : 'transactions.emptyAccount';
   }

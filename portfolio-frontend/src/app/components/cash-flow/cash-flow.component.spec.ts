@@ -695,7 +695,11 @@ describe('CashFlowComponent', () => {
 
       expect(text('.excluded')).toContain('Excluded transactions still count in the balance');
       expect(text('.excluded')).not.toContain('net worth');
-      expect(links('.excluded')).toEqual(['Show the transactions /transactions?excluded=true&account=3']);
+      expect(links('.excluded')).toEqual(['Show all excluded ones /transactions?excluded=true&account=3']);
+
+      await open(`?${DECEMBER}&view=joint`);
+      respond({...joint, excluded: 2, accounts: [ours, holiday]} as unknown as Partial<typeof december>, `?${DECEMBER}&joint=true`);
+      expect(links('.excluded')).toEqual(['Show all excluded ones: Ours /transactions?excluded=true&account=3', 'Show all excluded ones: Holiday /transactions?excluded=true&account=4']);
     });
 
     it('hides its amounts as well', async () => {

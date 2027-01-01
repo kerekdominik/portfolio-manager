@@ -103,7 +103,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
 - [ ] Transactions without a category or an exchange rate are in no figure, and the screen says how many there are.
-- [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is.
+- [ ] The user can exclude any single transaction and include it again, in the list of transactions and in the payments of a category. It is then in no figure, fee and runway included, but stays in the lists, marked as excluded, and needs no category. An investment still needs the place it went to, because the net worth has it. It keeps its category, nothing is remembered for its shop or partner, and uploading the statement again changes nothing. Of a pair only the side that was excluded is.
 - [ ] The screen says how many transactions of the period are excluded and leads to them. Balances, net worth and its gain do not change, because the money really came or went, and the screen says so.
 - [ ] Usable from 360 px. On a phone the Sankey is left out, because its labels do not fit; What changed takes its place.
 - [ ] Loading, empty and error states, texts in English and Hungarian.

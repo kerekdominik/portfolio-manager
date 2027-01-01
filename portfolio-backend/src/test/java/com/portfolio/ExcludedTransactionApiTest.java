@@ -38,16 +38,15 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
     private void saveWith(String choices, String token, List<String> rows, String... categories) throws Exception {
         StringBuilder chosen = new StringBuilder();
         for (int i : IntStream.range(0, categories.length).filter(i -> categories[i] != null).toArray()) {
-            chosen.append(chosen.isEmpty() ? "" : ",").append("{\"row\":%d,\"categoryId\":%d%s}".formatted(i, standard(categories[i], token),
-                    categories[i].equals("INVESTING") ? ",\"investedIn\":\"IBKR\"" : ""));
+            chosen.append(chosen.isEmpty() ? "" : ",").append("{\"row\":%d,\"categoryId\":%d}".formatted(i, standard(categories[i], token)));
         }
         HttpResponse<String> response = upload("/api/statements?confirmed=true", HEADER + String.join("", rows), choices, "[" + chosen + "]", token);
         assertEquals(200, response.statusCode(), response.body());
     }
 
-    private String withDecember(boolean joint) throws Exception {
+    private String withDecember() throws Exception {
         String token = signUp();
-        saveWith(account("Everyday", joint), token, List.of(SALARY, MARKET, BIG, UNKNOWN), "SALARY", "GROCERIES", "GROCERIES", null);
+        saveWith(account("Everyday", false), token, List.of(SALARY, MARKET, BIG, UNKNOWN), "SALARY", "GROCERIES", "GROCERIES", null);
         return token;
     }
 
@@ -77,7 +76,7 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
 
     @Test
     void anExcludedTransactionIsInNoFigureUntilItIsIncludedAgain() throws Exception {
-        String token = withDecember(false);
+        String token = withDecember();
         JsonNode before = get(DECEMBER, token);
         assertEquals("in 10000.0 out 6550.0 saved 3450.0 fees 50.0 excluded 0", figures(before));
 
@@ -100,7 +99,7 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
 
     @Test
     void theExcludedOnesCanBeListedAndNeedNoCategory() throws Exception {
-        String token = withDecember(false);
+        String token = withDecember();
         assertEquals(1, listed("withoutCategory=true", token).size());
         assertEquals(1, get("/api/uncategorised", token).path("lines").size());
 
@@ -131,7 +130,7 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
 
     @Test
     void uploadingTheStatementAgainLeavesItExcluded() throws Exception {
-        String token = withDecember(false);
+        String token = withDecember();
         exclude("2026-12-03", true, token);
         String more = row("Card Payment", "2026-12-05 08:00:00", "Corner Market", "-100.00", "0.00", "2641.00");
 
@@ -143,7 +142,7 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
 
     @Test
     void thePaymentsOfACategoryStillHaveItButNotInTheFigure() throws Exception {
-        String token = withDecember(false);
+        String token = withDecember();
         exclude("2026-12-03", true, token);
 
         JsonNode groceries = get("/api/cashflow/categories/" + standard("GROCERIES", token) + "?from=2026-12-01&to=2026-12-31", token);
@@ -190,12 +189,101 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
 
     @Test
     void onlyTheUsersOwnTransactionsCanBeExcluded() throws Exception {
-        String token = withDecember(false);
+        String token = withDecember();
         JsonNode big = listedOn("2026-12-03", token);
 
         assertEquals(404, exclude(big, "{\"excluded\":true}", signUp()).statusCode());
         assertEquals(401, exclude(big, "{\"excluded\":true}", null).statusCode());
         assertEquals(400, exclude(big, "{}", token).statusCode());
         assertFalse(listedOn("2026-12-03", token).path("excluded").asBoolean());
+    }
+
+    private static final String POCKET_ROW = SAVED_UP.replace(",0.00,HUF", ",3.00,HUF");
+
+    /** Neither the list nor the fee must depend on which statement was first. */
+    private void aMoveThatArrivesInParts(String first, String second) throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + first, account("Everyday", false), token);
+        exclude("2026-12-05", true, token);
+
+        assertEquals(1, saveConfirmed(HEADER + second, into(onlyAccount(token)), token));
+
+        JsonNode all = listed("", token);
+        assertEquals("1 TO_POCKET true", all.size() + " " + all.at("/0/move").asText() + " " + all.at("/0/excluded"));
+        assertEquals("in 0.0 out 0.0 saved 0.0 fees 0.0 excluded 1", figures(get(DECEMBER, token)));
+        exclude("2026-12-05", false, token);
+        assertEquals("in 0.0 out 3.0 saved -3.0 fees 3.0 excluded 0", figures(get(DECEMBER, token)));
+    }
+
+    @Test
+    void aMoveStaysExcludedWhenItsRowOutsideThePocketsArrivesLater() throws Exception {
+        aMoveThatArrivesInParts(POCKET_ROW, TO_HOLIDAY);
+    }
+
+    @Test
+    void aMoveStaysExcludedWhenItsRowInThePocketsArrivesLater() throws Exception {
+        aMoveThatArrivesInParts(TO_HOLIDAY, POCKET_ROW);
+    }
+
+    @Test
+    void anotherUploadExcludesNoIdenticalMoveAndNoOtherPocket() throws Exception {
+        String token = signUp();
+        String fromTrips = "Transfer,Savings,2026-12-08 09:00:00,2026-12-08 09:00:00,Pocket Withdrawal,-40.00,0.00,HUF,COMPLETED,0.00\n";
+        String toHoliday = "Transfer,Savings,2026-12-08 09:00:00,2026-12-08 09:00:00,To pocket HUF Holiday from HUF,40.00,0.00,HUF,COMPLETED,0.00\n";
+        saveConfirmed(HEADER + TO_HOLIDAY + TO_HOLIDAY + POCKET_ROW + POCKET_ROW + fromTrips + toHoliday, account("Everyday", false), token);
+        exclude("2026-12-05", true, token);
+        exclude("2026-12-08", true, token);
+        assertEquals("in 0.0 out 3.0 saved -3.0 fees 3.0 excluded 2", figures(get(DECEMBER, token)));
+
+        saveConfirmed(HEADER + COFFEE, into(onlyAccount(token)), token);
+
+        assertEquals(2, get(DECEMBER, token).path("excluded").asInt());
+        assertEquals(3, get(DECEMBER, token).path("fees").asDouble());
+    }
+
+    @Test
+    void onlyTheExcludedSideOfAPairIsLeftOut() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + row("Transfer", "2026-12-06 08:00:00", "To Invented Pair", "-4000.00", "0.00", "1000.00"), account("Everyday", false), token);
+        saveConfirmed(HEADER + row("Transfer", "2026-12-06 08:00:00", "From Invented Pair", "4000.00", "0.00", "4000.00"), account("Ours", true), token);
+        JsonNode before = get(DECEMBER, token);
+        JsonNode joint = get(DECEMBER + "&joint=true", token);
+        assertEquals("4000.0 4000.0", before.path("moneyOut").asDouble() + " " + joint.at("/contributions/byUser").asDouble());
+        JsonNode sent = StreamSupport.stream(listed("", token).spliterator(), false)
+                .filter(transaction -> transaction.path("amount").asDouble() < 0).findFirst().orElseThrow();
+
+        HttpResponse<String> excluded = exclude(sent, "{\"excluded\":true}", token);
+
+        assertEquals("JOINT_ACCOUNT", json.readTree(excluded.body()).at("/pair/type").asText());
+        JsonNode flow = get(DECEMBER, token);
+        assertEquals("in 0.0 out 0.0 saved 0.0 fees 0.0 excluded 1", figures(flow));
+        assertEquals(before.path("netWorth"), flow.path("netWorth"));
+        assertEquals(joint, get(DECEMBER + "&joint=true", token));
+    }
+
+    /** The net worth has it, so the place still matters. */
+    @Test
+    void anExcludedInvestmentStillNeedsItsPlace() throws Exception {
+        String token = withDecember();
+        long id = exclude("2026-12-04", true, token).path("id").asLong();
+        // as after moving it there from a deleted category
+        jdbc.update("update bank_transaction set category_id = ?, invested_in = null where id = ?", standard("INVESTING", token), id);
+
+        JsonNode open = listed("withoutCategory=true", token);
+
+        assertEquals(1, open.size());
+        assertEquals(id, open.at("/0/id").asLong());
+    }
+
+    @Test
+    void theNumberExcludedIsOfThePeriodWithItsFirstAndLastDay() throws Exception {
+        String token = signUp();
+        List<String> times = List.of("2026-11-30 23:59:59", "2026-12-01 00:00:00", "2026-12-31 23:59:59", "2027-01-01 00:00:00");
+        saveWith(account("Everyday", false), token, times.stream().map(time -> row("Card Payment", time, "Corner Market", "-10.00", "0.00", "0.00")).toList());
+        for (String time : times) {
+            exclude(time.substring(0, 10), true, token);
+        }
+
+        assertEquals(2, get(DECEMBER, token).path("excluded").asInt());
     }
 }

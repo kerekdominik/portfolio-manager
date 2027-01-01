@@ -95,8 +95,8 @@ public class CashFlowSource {
                 entries(user, chosen, imported, period.withAll(shown).withAll(compared).withAll(fullMonths)));
     }
 
-    /** How many of the period the user has excluded, those included that would be in no figure anyway. */
-    int excluded(CashFlowData data) {
+    /** How many transactions of the period the user has excluded. Counted as the list shows them, so a move to a pocket is one, also without a fee. */
+    int countExcluded(CashFlowData data) {
         Period period = data.period();
         return transactions.countExcluded(data.chosen(), period.from().atStartOfDay(), period.to().plusDays(1).atStartOfDay());
     }

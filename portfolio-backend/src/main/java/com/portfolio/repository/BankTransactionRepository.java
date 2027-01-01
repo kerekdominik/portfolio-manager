@@ -150,6 +150,17 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "and exists (select o from BankTransaction o where " + OTHER_SIDE + ")")
     void clearCategoriesOfMoves(BankAccount account);
 
+    /**
+     * The other side of an excluded move to or from a pocket can arrive in a later statement. Of identical moves, as many
+     * are excluded on one side as on the other, so the first ones are chosen until there are.
+     */
+    @Modifying
+    @Query("update BankTransaction t set t.excluded = true where t.account = :account and t.excluded = false and "
+            + "(select count(o) from BankTransaction o where o.excluded = true and o.inPockets <> t.inPockets and " + OTHER_SIDE + ") > "
+            + "(select count(s) from BankTransaction s where s.account = t.account and s.startedAt = t.startedAt and s.amount = t.amount "
+            + "and s.kind = t.kind and s.inPockets = t.inPockets and (s.excluded = true or s.id < t.id))")
+    void excludeOtherSidesOfMoves(BankAccount account);
+
     @Query("select o from BankTransaction o, BankTransaction t where t = :transaction and " + OTHER_SIDE)
     List<BankTransaction> findOtherSides(BankTransaction transaction);
 

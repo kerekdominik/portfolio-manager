@@ -31,7 +31,7 @@ export interface CashFlow {
   uncategorisedOut: number;
   /** how many are in no figure because no exchange rate is known */
   withoutRate: number;
-  /** how many the user keeps out of all figures but the net worth */
+  /** how many the user has excluded, so that they are only in the net worth, or in the balance of joint accounts */
   excluded: number;
   /** the day of the last known rate, if it is too old for some of the amounts */
   oldRateDay: string | null;

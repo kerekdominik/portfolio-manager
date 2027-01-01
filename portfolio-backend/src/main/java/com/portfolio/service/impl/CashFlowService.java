@@ -60,7 +60,7 @@ public class CashFlowService {
                 rounded(totals.invested()), rounded(totals.fees()),
                 toDtos(totals.spending()), toDtos(totals.income()),
                 totals.withoutCategory(), rounded(totals.uncategorisedIn()),
-                rounded(totals.uncategorisedOut()), totals.withoutRate(), source.excluded(data), totals.oldRateDay(),
+                rounded(totals.uncategorisedOut()), totals.withoutRate(), source.countExcluded(data), totals.oldRateDay(),
                 data.ofView().stream().map(account -> toDto(account, data.coverage().get(account.getId()))).toList(),
                 incomplete(data), months(data),
                 period.isMonth() ? changes(entries, totals, data.compared()) : null,

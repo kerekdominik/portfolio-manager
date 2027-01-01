@@ -334,6 +334,7 @@ public class StatementService {
             }
             added += statementImport.map(StatementImport::getRowCount).orElse(0);
             transactions.clearCategoriesOfMoves(account);
+            transactions.excludeOtherSidesOfMoves(account);
             pockets.giveOthersRowsToTheSharedPocket(account);
         }
         keepApart(user, undonePairs, savedRows);

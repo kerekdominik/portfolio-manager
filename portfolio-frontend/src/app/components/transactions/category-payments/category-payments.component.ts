@@ -50,7 +50,7 @@ export class CategoryPaymentsComponent implements OnInit {
   correcting = false;
   correctionError = '';
   /** the transaction that could not be excluded or included again, and why */
-  notExcluded: { id: number; reason: string } | null = null;
+  exclusionError: { id: number; reason: string } | null = null;
 
   private categoryId = 0;
   private days: Days = null;
@@ -110,6 +110,7 @@ export class CategoryPaymentsComponent implements OnInit {
   edit({id}: Transaction): void {
     this.corrected = id;
     this.correctionError = '';
+    this.exclusionError = null;
   }
 
   correct({id}: Transaction, {category, all, investedIn}: CategoryChoice): void {
@@ -125,13 +126,14 @@ export class CategoryPaymentsComponent implements OnInit {
   }
 
   exclude({id, excluded}: Transaction): void {
+    this.corrected = null;
     this.correcting = true;
-    this.notExcluded = null;
+    this.exclusionError = null;
     this.statements.exclude(id, !excluded).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.loadAgain(),
       error: err => {
         this.correcting = false;
-        this.notExcluded = {id, reason: reason(err, t('transactions.correctFailed'))};
+        this.exclusionError = {id, reason: reason(err, t('transactions.correctFailed'))};
       }
     });
   }
