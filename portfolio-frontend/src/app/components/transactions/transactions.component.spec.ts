@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, ActivatedRouteSnapshot, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
+import { setLanguage } from '../../core/i18n/i18n';
 import { Transaction } from '../services/statement.service';
 import { TransactionsComponent } from './transactions.component';
 
@@ -36,10 +37,10 @@ describe('TransactionsComponent', () => {
 
   afterEach(() => http.verify());
 
-  function respond(transactions: object[], more = false) {
+  function respond(transactions: object[], more = false, found = transactions.length) {
     http.expectOne('/api/bank-accounts').flush([everyday, ours]);
     http.expectOne('/api/categories').flush([groceries, pets, investing]);
-    http.expectOne('/api/transactions?page=0').flush({transactions, more});
+    http.expectOne('/api/transactions?page=0').flush({transactions, more, found});
     fixture.detectChanges();
   }
 
@@ -60,37 +61,237 @@ describe('TransactionsComponent', () => {
     expect(rows()[1]).toContain('Made Nov 30, 2026, 9:05 PM · Fee €2.50 · Balance after €40.00');
   });
 
-  it('opens with the part of the list that a link asks for', () => {
-    respond([coffee, rent]);
-    TestBed.inject(ActivatedRoute).snapshot = {queryParamMap: convertToParamMap({account: '2', withoutCategory: 'true'})} as ActivatedRouteSnapshot;
-
-    fixture.componentInstance.ngOnInit();
-    http.expectOne('/api/bank-accounts').flush([everyday, ours]);
-    http.expectOne('/api/categories').flush([groceries]);
-    http.expectOne('/api/transactions?page=0&account=2&withoutCategory=true').flush({transactions: [rent], more: false});
+  /** Until the address and the screen agree. */
+  async function settle() {
+    await fixture.whenStable();
     fixture.detectChanges();
+  }
+
+  async function open(query: string) {
+    await TestBed.inject(Router).navigateByUrl(`/${query}`);
+    await settle();
+  }
+
+  async function enter(selector: string, value: string) {
+    const input = page.querySelector<HTMLInputElement | HTMLSelectElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event('change'));
+    await settle();
+  }
+
+  function answer(url: string, transactions: object[], more = false, found = transactions.length) {
+    http.expectOne(url).flush({transactions, more, found});
+    fixture.detectChanges();
+  }
+
+  const address = () => TestBed.inject(Router).url;
+  const textOf = (selector: string) => page.querySelector(selector)!.textContent!.replaceAll(/\s+/g, ' ').trim();
+
+  it('opens with the part of the list that a link asks for', async () => {
+    respond([coffee, rent]);
+    await open('?account=2&withoutCategory=true');
+    answer('/api/transactions?page=0&account=2&withoutCategory=true', [rent]);
 
     expect(page.querySelector<HTMLInputElement>('.without-category')!.checked).toBeTrue();
-    expect(page.querySelector('select')!.value).toBe('2');
+    expect(page.querySelector<HTMLSelectElement>('.account')!.value).toBe('2');
   });
 
-  it('can show one account', () => {
+  it('can show one account', async () => {
     respond([coffee, rent]);
 
-    const select = page.querySelector('select')!;
-    select.value = '2';
-    select.dispatchEvent(new Event('change'));
-    http.expectOne('/api/transactions?page=0&account=2').flush({transactions: [rent], more: false});
-    fixture.detectChanges();
+    await enter('.account', '2');
+    answer('/api/transactions?page=0&account=2', [rent]);
 
     expect(rows()).toHaveSize(1);
+  });
+
+  it('keeps the filters and the order in the address and in the next pages', async () => {
+    respond([coffee, rent], false, 1234);
+    expect(textOf('.found')).toBe('Transactions found: 1,234');
+
+    await enter('.filters app-category-select select', '21');
+    http.expectOne('/api/transactions?page=0&category=21');
+    await enter('.direction', 'OUT');
+    http.expectOne('/api/transactions?page=0&category=21&direction=OUT');
+    await enter('.from', '2026-12-01');
+    http.expectOne('/api/transactions?page=0&from=2026-12-01&category=21&direction=OUT');
+    await enter('.to', '2026-12-31');
+    http.expectOne('/api/transactions?page=0&from=2026-12-01&to=2026-12-31&category=21&direction=OUT');
+    await enter('.smallest', '500');
+    http.expectOne('/api/transactions?page=0&from=2026-12-01&to=2026-12-31&category=21&direction=OUT&smallest=500');
+    await enter('.largest', '999.5');
+    http.expectOne('/api/transactions?page=0&from=2026-12-01&to=2026-12-31&category=21&direction=OUT&smallest=500&largest=999.5');
+    await enter('.sort', 'LARGEST');
+    const all = 'from=2026-12-01&to=2026-12-31&category=21&direction=OUT&smallest=500&largest=999.5&sort=LARGEST';
+    answer(`/api/transactions?page=0&${all}`, [coffee], true, 2);
+
+    expect(address()).toBe(`/?${all}`);
+    expect(textOf('.toggle')).toBe('Filters (6)');
+    expect(textOf('.found')).toBe('Transactions found: 2');
+    page.querySelector<HTMLButtonElement>('.more')!.click();
+    answer(`/api/transactions?page=1&${all}`, [rent], false, 2);
+    expect(rows()).toHaveSize(2);
+  });
+
+  it('says so if the days or amounts do not fit, and asks nothing', async () => {
+    respond([coffee]);
+    await open('?from=2026-12-05');
+    answer('/api/transactions?page=0&from=2026-12-05', [coffee]);
+
+    await enter('.to', '2026-12-04');
+    expect(textOf('.filters [role=alert]')).toContain('first one not after the last one');
+    await enter('.to', '');
+    expect(page.querySelector('.filters [role=alert]')).toBeNull();
+    await enter('.smallest', '-3');
+    expect(textOf('.filters [role=alert]')).toContain('without a minus sign');
+  });
+
+  it('starts over when the address has something that cannot be shown', async () => {
+    respond([coffee]);
+    for (const wrong of ['?account=x', '?from=2026-02-30', '?from=2026-12-05&to=2026-12-04', '?sort=BEST', '?direction=UP', '?smallest=5&largest=4', '?largest=-1']) {
+      await open(wrong);
+      answer('/api/transactions?page=0', [coffee]);
+      expect(address()).withContext(wrong).toBe('/');
+      expect(page.querySelector('.refused')).withContext(wrong).not.toBeNull();
+    }
+
+    // an account that was deleted
+    await open('?account=9');
+    http.expectOne('/api/transactions?page=0&account=9').flush({error: 'Bank account not found'}, {status: 404, statusText: 'Not Found'});
+    await settle();
+    answer('/api/transactions?page=0', [coffee]);
+    expect(textOf('.refused')).toContain('no longer fits');
+
+    await enter('.account', '1');
+    answer('/api/transactions?page=0&account=1', [coffee]);
+    expect(page.querySelector('.refused')).toBeNull();
+  });
+
+  describe('with a text', () => {
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => {
+      jasmine.clock().uninstall();
+      setLanguage('en');
+      localStorage.removeItem('language');
+    });
+
+    function type(text: string) {
+      const input = page.querySelector<HTMLInputElement>('.search-text')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      jasmine.clock().tick(300);
+      fixture.detectChanges();
+    }
+
+    it('searches the names, and the categories by the names that are shown', () => {
+      respond([coffee, rent]);
+      type(' GROC\u00e9 ');
+      const request = http.expectOne('/api/transactions/search?page=0');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual({text: 'GROC\u00e9', categories: [21]});
+      request.flush({transactions: [coffee], more: true, found: 101});
+      fixture.detectChanges();
+      expect(address()).not.toContain('GROC');
+
+      click('.more');
+      const more = http.expectOne('/api/transactions/search?page=1');
+      expect(more.request.body.text).toBe('GROC\u00e9');
+      more.flush({transactions: [rent], more: false, found: 101});
+      fixture.detectChanges();
+      expect(rows()).toHaveSize(2);
+
+      setLanguage('hu');
+      type('elelmi');
+      expect(http.expectOne('/api/transactions/search?page=0').request.body.categories).toEqual([21]);
+    });
+
+    it('waits until the user stops typing and drops the answer to an earlier text', () => {
+      respond([coffee]);
+      const input = page.querySelector<HTMLInputElement>('.search-text')!;
+      input.value = 'b';
+      input.dispatchEvent(new Event('input'));
+      jasmine.clock().tick(200);
+      type('be');
+      const earlier = http.expectOne('/api/transactions/search?page=0');
+      type('bean');
+
+      expect(earlier.cancelled).toBeTrue();
+      http.expectOne('/api/transactions/search?page=0').flush({transactions: [], more: false, found: 0});
+      fixture.detectChanges();
+      expect(textOf('.empty')).toBe('Nothing was found.');
+      expect(textOf('.found')).toBe('Transactions found: 0');
+    });
+
+    it('adds the next page of what is shown while the user types something else', () => {
+      respond([coffee], true);
+      const input = page.querySelector<HTMLInputElement>('.search-text')!;
+      input.value = 'bean';
+      input.dispatchEvent(new Event('input'));
+      click('.more');
+      answer('/api/transactions?page=1', [rent]);
+      jasmine.clock().tick(300);
+      http.expectOne('/api/transactions/search?page=0');
+    });
+
+    it('asks again after a correction, because it may not be found any more', () => {
+      respond([coffee]);
+      type('bean');
+      http.expectOne('/api/transactions/search?page=0').flush({transactions: [coffee], more: false, found: 1});
+      fixture.detectChanges();
+      correctFirst('22');
+      click('.category-form .primary');
+      http.expectOne('/api/transactions/10/category').flush({changed: [10]});
+
+      http.expectOne('/api/transactions/search?page=0');
+    });
+
+    it('clears the text when there is nothing else to clear', () => {
+      respond([coffee]);
+      expect(page.querySelector<HTMLButtonElement>('.clear')!.disabled).toBeTrue();
+      type('bean');
+      http.expectOne('/api/transactions/search?page=0');
+
+      click('.clear');
+      answer('/api/transactions?page=0', [coffee]);
+      expect(page.querySelector<HTMLInputElement>('.search-text')!.value).toBe('');
+    });
+  });
+
+  it('clears all choices with one button', async () => {
+    respond([coffee]);
+    await open('?account=2&sort=OLDEST&from=2026-12-01');
+    answer('/api/transactions?page=0&account=2&from=2026-12-01&sort=OLDEST', []);
+    expect(textOf('.empty')).toBe('Nothing was found.');
+    expect(textOf('.toggle')).toBe('Filters (2)');
+
+    click('.clear');
+    await settle();
+    answer('/api/transactions?page=0', [coffee]);
+
+    expect(address()).toBe('/');
+    expect(page.querySelector<HTMLInputElement>('.from')!.value).toBe('');
+    expect(page.querySelector<HTMLSelectElement>('.sort')!.value).toBe('NEWEST');
+    expect(textOf('.toggle')).toBe('Filters');
+  });
+
+  it('folds the filters, and every one of them has a name', () => {
+    respond([coffee]);
+    const toggle = page.querySelector('.toggle')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    click('.toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(page.querySelector(`#${toggle.getAttribute('aria-controls')}`)!.classList).toContain('open');
+
+    const inputs = Array.from(page.querySelectorAll<HTMLInputElement>('.filters input, .filters select'));
+    expect(inputs).toHaveSize(10);
+    expect(inputs.every(({labels, ariaLabel}) => !!ariaLabel || !!labels?.[0]?.textContent?.trim())).toBeTrue();
   });
 
   it('adds the next page on request', () => {
     respond([coffee], true);
 
     page.querySelector<HTMLButtonElement>('.more')!.click();
-    http.expectOne('/api/transactions?page=1').flush({transactions: [rent], more: false});
+    http.expectOne('/api/transactions?page=1').flush({transactions: [rent], more: false, found: 1});
     fixture.detectChanges();
 
     expect(rows()).toHaveSize(2);
@@ -250,17 +451,18 @@ describe('TransactionsComponent', () => {
     expect(page.querySelector('[role=alert]')!.textContent).toContain('could not be saved');
   });
 
-  it('can list only those that need a category, and starts over after each correction', () => {
+  it('can list only those that need a category, and starts over after each correction', async () => {
     respond([coffee, rent]);
     click('.without-category');
-    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [coffee], more: true});
+    await settle();
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [coffee], more: true, found: 1});
     fixture.detectChanges();
     expect(rows()).toHaveSize(1);
 
     correctFirst('21');
     click('.category-form .primary');
     http.expectOne('/api/transactions/10/category').flush({changed: [10]});
-    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false});
+    http.expectOne('/api/transactions?page=0&withoutCategory=true').flush({transactions: [], more: false, found: 1});
     fixture.detectChanges();
     expect(page.querySelector('.empty')!.textContent).toContain('Every transaction has a category');
   });
@@ -288,7 +490,7 @@ describe('TransactionsComponent', () => {
     const request = http.expectOne('/api/transactions/20/pair');
     expect(request.request.method).toBe('DELETE');
     request.flush(null);
-    http.expectOne('/api/transactions?page=0').flush({transactions: [rent], more: false});
+    http.expectOne('/api/transactions?page=0').flush({transactions: [rent], more: false, found: 1});
     fixture.detectChanges();
     expect(rows()[0]).toContain('No category');
   });
@@ -404,7 +606,7 @@ describe('TransactionsComponent', () => {
     fixture.detectChanges();
     click('.category-form .primary');
     http.expectOne('/api/transactions/20/category').flush({changed: [20]});
-    http.expectOne('/api/transactions?page=0').flush({transactions: [{...paidIn, categoryId: 21, contribution: 'NONE'}], more: false});
+    http.expectOne('/api/transactions?page=0').flush({transactions: [{...paidIn, categoryId: 21, contribution: 'NONE'}], more: false, found: 1});
     fixture.detectChanges();
 
     expect(rows()[0]).toContain('Groceries');

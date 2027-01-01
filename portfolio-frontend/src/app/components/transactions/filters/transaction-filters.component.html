@@ -1,0 +1,67 @@
+<div class="filters" role="search">
+  <label class="field">{{ 'transactions.search' | t }}
+    <input #search class="search-text" type="search" maxlength="100" autocomplete="off" [value]="text" (input)="typed.emit(search.value)">
+  </label>
+  <div class="bar">
+    <button type="button" class="toggle" aria-controls="transaction-filters" [attr.aria-expanded]="open" (click)="open = !open">
+      {{ 'transactions.filters' | t }}@if (inUse) { ({{ inUse }})}
+    </button>
+    <label class="field">{{ 'transactions.sort' | t }}
+      <select #order class="sort" (change)="chooseOrder(order.value)">
+        @for (option of orders; track option) {
+          <option [value]="option" [selected]="chosen.sort === option">{{ orderNames[option] | t }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="clear" [disabled]="!canClear" (click)="cleared.emit()">{{ 'transactions.clear' | t }}</button>
+  </div>
+
+  <div id="transaction-filters" class="choices" [class.open]="open">
+    <label class="field">{{ 'transactions.account' | t }}
+      <select #account class="account" (change)="chooseAccount(account.value)">
+        <option value="" [selected]="chosen.account === null">{{ 'transactions.allAccounts' | t }}</option>
+        @for (option of accounts; track option.id) {
+          <option [value]="option.id" [selected]="chosen.account === option.id">
+            {{ option.name }} ({{ option.currency }}@if (option.joint) {, {{ 'transactions.joint' | t }}})
+          </option>
+        }
+      </select>
+    </label>
+    <div class="field"><span aria-hidden="true">{{ 'transactions.category' | t }}</span>
+      <app-category-select [categories]="categories" [value]="chosen.category" [label]="'transactions.category' | t" [all]="'transactions.allCategories' | t"
+                           (chosen)="choose({category: $event || null})"></app-category-select>
+    </div>
+    <label class="field">{{ 'transactions.direction' | t }}
+      <select #direction class="direction" (change)="chooseDirection(direction.value)">
+        <option value="" [selected]="chosen.direction === null">{{ 'transactions.inAndOut' | t }}</option>
+        <option value="IN" [selected]="chosen.direction === 'IN'">{{ 'transactions.moneyIn' | t }}</option>
+        <option value="OUT" [selected]="chosen.direction === 'OUT'">{{ 'transactions.moneyOut' | t }}</option>
+      </select>
+    </label>
+    <label class="field">{{ 'transactions.from' | t }}
+      <input #first class="from" type="date" [value]="from" (change)="chooseDays(first.value, last.value)">
+    </label>
+    <label class="field">{{ 'transactions.to' | t }}
+      <input #last class="to" type="date" [value]="to" (change)="chooseDays(first.value, last.value)">
+    </label>
+    <label class="field">{{ 'transactions.smallest' | t }}
+      <input #least class="smallest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="amount-hint" [value]="smallest"
+             (change)="chooseAmounts(least.value, most.value)">
+    </label>
+    <label class="field">{{ 'transactions.largest' | t }}
+      <input #most class="largest" type="number" min="0" step="any" inputmode="decimal" aria-describedby="amount-hint" [value]="largest"
+             (change)="chooseAmounts(least.value, most.value)">
+    </label>
+    <p id="amount-hint" class="hint wide">{{ 'transactions.amountHint' | t }}</p>
+    <label class="check wide">
+      <input #missing class="without-category" type="checkbox" [checked]="chosen.withoutCategory" (change)="choose({withoutCategory: missing.checked})">
+      {{ 'transactions.withoutCategory' | t }}
+    </label>
+    @if (wrongDays) {
+      <p class="failure wide" role="alert">{{ 'transactions.wrongDays' | t }}</p>
+    }
+    @if (wrongAmounts) {
+      <p class="failure wide" role="alert">{{ 'transactions.wrongAmounts' | t }}</p>
+    }
+  </div>
+</div>

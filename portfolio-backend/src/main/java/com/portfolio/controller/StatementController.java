@@ -6,10 +6,12 @@ import com.portfolio.dto.statement.BankAccountDto;
 import com.portfolio.dto.statement.ContributionDto;
 import com.portfolio.dto.statement.PocketCorrectionDto;
 import com.portfolio.dto.statement.SavedStatementDto;
+import com.portfolio.dto.statement.SearchTextDto;
 import com.portfolio.dto.statement.SharedPocketDto;
 import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.StatementPreviewDto;
 import com.portfolio.dto.statement.TransactionDto;
+import com.portfolio.dto.statement.TransactionFilterDto;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.dto.statement.UndonePairDto;
 import com.portfolio.entity.User;
@@ -18,11 +20,13 @@ import com.portfolio.service.impl.ContributionService;
 import com.portfolio.service.impl.OwnTransferService;
 import com.portfolio.service.impl.PocketService;
 import com.portfolio.service.impl.StatementService;
+import com.portfolio.service.impl.TransactionSearchService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -53,6 +57,7 @@ public class StatementController {
     private final PocketService pockets;
     private final OwnTransferService ownTransfers;
     private final ContributionService contributions;
+    private final TransactionSearchService search;
 
     @PostMapping(path = "/statements/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Show what is in a statement", description = "Saves nothing. Choices are optional.")
@@ -135,11 +140,18 @@ public class StatementController {
     }
 
     @GetMapping("/transactions")
-    @Operation(summary = "Get the transactions, newest first", description = "In pages of 100, of one account or of all, or only those that need a category.")
-    public TransactionPageDto transactions(@RequestParam(required = false) Long account,
-                                           @RequestParam(defaultValue = "false") boolean withoutCategory,
+    @Operation(summary = "Get the transactions", description = "In pages of 100, newest first unless another order is asked for. The filters can be combined.")
+    public TransactionPageDto transactions(@Valid @ParameterObject TransactionFilterDto filter,
                                            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
                                            @AuthenticationPrincipal User user) {
-        return transactions.transactions(user, account, withoutCategory, page);
+        return search.search(user, filter, SearchTextDto.NONE, page);
+    }
+
+    @PostMapping("/transactions/search")
+    @Operation(summary = "Search the transactions by a text", description = "Otherwise the same as getting them. The text is in the body, because addresses are logged.")
+    public TransactionPageDto search(@Valid @ParameterObject TransactionFilterDto filter,
+                                     @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+                                     @RequestBody SearchTextDto text, @AuthenticationPrincipal User user) {
+        return search.search(user, filter, text, page);
     }
 }

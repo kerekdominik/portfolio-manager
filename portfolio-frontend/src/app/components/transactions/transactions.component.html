@@ -9,21 +9,14 @@
     </span>
   </div>
 
+  @if (linkRefused) {
+    <output class="refused"><span aria-hidden="true">⚠</span> {{ 'transactions.linkRefused' | t }}</output>
+  }
+
   @if (accounts.length) {
-    <label class="field">{{ 'transactions.account' | t }}
-      <select #chosen (change)="choose(chosen.value)">
-        <option value="" [selected]="account === null">{{ 'transactions.allAccounts' | t }}</option>
-        @for (option of accounts; track option.id) {
-          <option [value]="option.id" [selected]="account === option.id">
-            {{ option.name }} ({{ option.currency }}@if (option.joint) {, {{ 'transactions.joint' | t }}})
-          </option>
-        }
-      </select>
-    </label>
-    <label class="check">
-      <input #missing class="without-category" type="checkbox" [checked]="withoutCategory" (change)="filter(missing.checked)">
-      {{ 'transactions.withoutCategory' | t }}
-    </label>
+    <app-transaction-filters [filter]="filter" [text]="text" [accounts]="accounts" [categories]="categories"
+                             (typed)="type($event)" (changed)="choose($event)" (cleared)="clear()"></app-transaction-filters>
+    <output class="found">{{ state === 'ready' || state === 'empty' ? foundText : '' }}</output>
   }
 
   @switch (state) {
@@ -38,7 +31,7 @@
     }
     @case ('empty') {
       <section class="card status empty">
-        <p>{{ (withoutCategory ? 'transactions.allCategorised' : account === null ? 'transactions.empty' : 'transactions.emptyAccount') | t }}</p>
+        <p>{{ emptyText | t }}</p>
       </section>
     }
     @case ('ready') {

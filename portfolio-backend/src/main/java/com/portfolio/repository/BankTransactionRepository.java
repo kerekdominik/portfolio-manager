@@ -7,8 +7,6 @@ import com.portfolio.entity.Pocket;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.TransactionKind;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -50,7 +48,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
             + "select o from BankTransaction o where o.inPockets = false and " + OTHER_SIDE + ")) "
             + "and (:withoutCategory = false or (t.category is null or t.investedIn is null and exists ("
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
-    Slice<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory, Pageable page);
+    List<BankTransaction> findListed(List<BankAccount> accounts, boolean withoutCategory);
 
     /** Those without a category that need one, completed from the first time on and before the second one. Newest first. */
     @EntityGraph(attributePaths = {"account", "category", "pocket"})
@@ -133,6 +131,13 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     @Query("select t.id from BankTransaction t where t in :among and exists (select o from BankTransaction o where "
             + OTHER_SIDE + ")")
     Set<Long> findMoves(List<BankTransaction> among);
+
+    /**
+     * The moves on the accounts that {@link #findListed} can have. A row of a pocket is in it only if its other side is in a
+     * pocket too, so it is enough to look for the other sides of what is in pockets.
+     */
+    @Query("select o.id from BankTransaction t, BankTransaction o where t.account in :accounts and t.inPockets = true and " + OTHER_SIDE)
+    Set<Long> findListedMoves(List<BankAccount> accounts);
 
     /** The other side of a move can arrive in a later statement, after the first one was given a category. */
     @Modifying

@@ -13,7 +13,7 @@ import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
   imports: [CategoryNamePipe, TranslatePipe],
   template: `
     <select #select [class.coloured]="hue !== undefined" [style.--hue]="hue ?? 0" [style.--saturation]="hue === null ? '0%' : '70%'" [attr.aria-label]="label" [disabled]="disabled" (change)="chosen.emit(+select.value)">
-      <option value="" disabled [selected]="value === null">{{ 'categories.choose' | t }}</option>
+      <option value="" [disabled]="!all" [selected]="value === null">{{ all || ('categories.choose' | t) }}</option>
       @for (group of groups; track group.type) {
         <optgroup [label]="typeNames[group.type] | t">
           @for (category of group.categories; track category.id) {
@@ -57,6 +57,8 @@ export class CategorySelectComponent {
   @Input({required: true}) label = '';
   @Input() value: number | null = null;
   @Input() disabled = false;
+  /** the name of the choice of all categories, which is 0. Left out where one has to be chosen */
+  @Input() all = '';
   /** where an investment went, null if it is not said yet. Left out where it is not asked */
   @Input() investedIn?: InvestmentAccount | null;
   @Output() readonly invested = new EventEmitter<InvestmentAccount>();

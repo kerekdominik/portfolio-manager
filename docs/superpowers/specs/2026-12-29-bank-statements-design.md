@@ -147,7 +147,9 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Recurring payments: at least three payments to the same shop 26 to 35 days apart, or two about a year apart, within 20% of each other. Shows the next date, the yearly cost and price rises.
 - [ ] Worth a look: a category more than 25% above its average, the same amount at the same shop twice within a day, a price rise. Shown right under the figures, each with a link to what it is about.
 - [ ] Top places, and average spending by weekday.
-- [ ] Search across all transactions.
+- [ ] Search across all transactions: by shop, partner, pocket or category, whatever the capital letters and accents. Filters by account, days, category, direction and amount, and an order by day or amount, can be added to it.
+  - The filters and the order are in the address of the page. The text is not, because it can be a name; it is also sent in the body of the request and never logged.
+  - Amounts are filtered without their sign in the currency of the account, as the list shows them. They are ordered without their sign in the main currency, those without an exchange rate last.
 
 ### P2: keep possible
 
@@ -208,7 +210,8 @@ All limited to the signed-in user.
 | `POST /api/statements/preview` | reads the file, saves nothing |
 | `POST /api/statements` | the same file again plus the choices from the preview; nothing is kept in between |
 | `DELETE /api/statements/{id}` | undo |
-| `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list, correct |
+| `GET /api/transactions`, `PUT /api/transactions/{id}/category` | list with filters, correct |
+| `POST /api/transactions/search` | the same list with a text to search for |
 | `DELETE /api/transactions/{id}/pair` | undo an own transfer |
 | `PUT /api/transactions/{id}/contribution` | who paid it into the joint account |
 | `GET /api/cashflow?from=&to=&account=&joint=` | all figures of the screen, converted on the server |

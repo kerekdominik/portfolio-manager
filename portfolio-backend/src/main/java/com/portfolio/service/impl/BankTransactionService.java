@@ -5,7 +5,6 @@ import com.portfolio.dto.statement.StatementImportDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionDto.Contribution;
 import com.portfolio.dto.statement.TransactionDto.Move;
-import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
@@ -26,8 +25,6 @@ import com.portfolio.repository.PocketRepository;
 import com.portfolio.repository.StatementImportRepository;
 import com.portfolio.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,8 +39,6 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class BankTransactionService {
-
-    private static final int PAGE_SIZE = 100;
 
     private final UserRepository users;
     private final BankAccountRepository accounts;
@@ -80,20 +75,25 @@ public class BankTransactionService {
     }
 
     /**
+     * As a list shows them, newest first.
+     *
      * @param accountId       null for all accounts
      * @param withoutCategory only those that need a category
      */
-    public TransactionPageDto transactions(User user, Long accountId, boolean withoutCategory, int page) {
+    List<TransactionDto> listed(User user, Long accountId, boolean withoutCategory) {
         List<BankAccount> chosen = accountId == null ? accounts.findByUserOrderById(user)
                 : List.of(account(user, accountId));
-        Slice<BankTransaction> found = transactions.findListed(chosen, withoutCategory, PageRequest.of(page, PAGE_SIZE));
-        return new TransactionPageDto(listed(user, found.getContent()).stream().map(ListedTransaction::dto).toList(), found.hasNext());
+        // the moves and pairs are not looked up by the transactions, because there can be thousands
+        return listed(user, transactions.findListed(chosen, withoutCategory), transactions.findListedMoves(chosen), ownTransfers.pairsOf(user))
+                .stream().map(ListedTransaction::dto).toList();
     }
 
     /** With what each of them counts as. */
     List<ListedTransaction> listed(User user, List<BankTransaction> found) {
-        Set<Long> moves = transactions.findMoves(found);
-        Map<Long, TransferPairDto> pairs = ownTransfers.pairsOf(found);
+        return listed(user, found, transactions.findMoves(found), ownTransfers.pairsOf(found));
+    }
+
+    private List<ListedTransaction> listed(User user, List<BankTransaction> found, Set<Long> moves, Map<Long, TransferPairDto> pairs) {
         List<StatementImport> imported = imports.findByUser(user);
         Set<CategoryKey> decidedEachTime = categoryRules.decidedEachTime(user);
         return found.stream().map(transaction -> {

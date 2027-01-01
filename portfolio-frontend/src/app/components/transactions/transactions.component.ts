@@ -1,21 +1,35 @@
 import './texts';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, Subscription, switchMap } from 'rxjs';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
+import { catchError, forkJoin, of, Subscription, switchMap, timer } from 'rxjs';
 import { AmountPipe, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { t } from '../../core/i18n/i18n';
-import { BankAccount, StatementService, Transaction, TransactionPage } from '../services/statement.service';
+import { Key, locale, t } from '../../core/i18n/i18n';
+import {
+  ALL_TRANSACTIONS, BankAccount, paramsOf, SearchText, StatementService, Transaction, TransactionFilter, TransactionPage
+} from '../services/statement.service';
 import { Category, CategoryService } from '../services/category.service';
+import { toIsoDate } from '../services/dates';
 import { reason } from '../services/reason';
 import { CategoryChoice, CategoryFormComponent } from './categories/category-form.component';
+import { filterOf, searchOf } from './filters/filter';
+import { TransactionFiltersComponent } from './filters/transaction-filters.component';
 import { TransactionTextComponent } from './transaction-text.component';
+
+/** Milliseconds without a key before the search starts. */
+const TYPING_PAUSE = 300;
+
+/** Why nothing is listed, by the only filter that is in use. */
+const EMPTY_TEXTS: Record<string, Key> = {
+  '': 'transactions.empty', account: 'transactions.emptyAccount', withoutCategory: 'transactions.allCategorised'
+};
 
 @Component({
   selector: 'app-transactions',
   standalone: true,
-  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink, TransactionTextComponent],
+  imports: [AmountPipe, CategoryFormComponent, DayPipe, TranslatePipe, MatProgressSpinner, RouterLink, TransactionFiltersComponent, TransactionTextComponent],
   templateUrl: './transactions.component.html',
   styleUrl: './transactions.component.css'
 })
@@ -23,11 +37,13 @@ export class TransactionsComponent implements OnInit {
   state: 'loading' | 'error' | 'empty' | 'ready' = 'loading';
   accounts: BankAccount[] = [];
   categories: Category[] = [];
-  /** null for all accounts */
-  account: number | null = null;
-  /** only those that need a category */
-  withoutCategory = false;
+  filter: TransactionFilter = ALL_TRANSACTIONS;
+  /** as it is typed, the list can still be that of an earlier one */
+  text = '';
+  /** the address has something that could not be shown */
+  linkRefused = false;
   transactions: Transaction[] = [];
+  found = 0;
   more = false;
   loadingMore = false;
   moreFailed = false;
@@ -46,23 +62,53 @@ export class TransactionsComponent implements OnInit {
   marking: number | null = null;
 
   private page = 0;
+  /** what the list is of, null for no text */
+  private search: SearchText | null = null;
+  private startingAgain = false;
   private request?: Subscription;
+  private typing?: Subscription;
   private readonly statements = inject(StatementService);
   private readonly categoryService = inject(CategoryService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    // another screen can link to a part of the list
-    const {queryParamMap} = this.route.snapshot;
-    this.withoutCategory = queryParamMap.get('withoutCategory') === 'true';
-    this.account = Number(queryParamMap.get('account')) || null;
-    this.load();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(address => this.follow(address));
+  }
+
+  /** The address says which transactions are shown, but not the text, which can be a name. The choices change it, and so do links and going back. */
+  private follow(address: ParamMap): void {
+    const filter = filterOf(address, toIsoDate(new Date()));
+    if (!filter) {
+      this.startAgain();
+      return;
+    }
+    this.linkRefused = this.startingAgain;
+    this.startingAgain = false;
+    this.filter = filter;
+    if (this.categories.length) {
+      this.reload();
+    } else {
+      this.load();
+    }
+  }
+
+  /** With all transactions, because the address has something that cannot be shown. */
+  private startAgain(): void {
+    this.start();
+    this.startingAgain = true;
+    this.goTo(ALL_TRANSACTIONS);
+  }
+
+  /** The choices before are no pages of their own to go back to. */
+  private goTo(filter: TransactionFilter): void {
+    void this.router.navigate([], {relativeTo: this.route, queryParams: paramsOf(filter), replaceUrl: true});
   }
 
   load(): void {
     this.start();
-    this.request = forkJoin([this.statements.accounts(), this.categoryService.list(), this.statements.transactions(0, this.account, this.withoutCategory)])
+    this.request = forkJoin([this.statements.accounts(), this.categoryService.list(), this.statements.transactions(0, this.filter, this.search)])
       .pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: ([accounts, categories, page]) => {
           this.accounts = accounts;
@@ -73,19 +119,42 @@ export class TransactionsComponent implements OnInit {
       });
   }
 
-  choose(account: string): void {
-    this.account = account ? Number(account) : null;
-    this.reload();
+  choose(filter: TransactionFilter): void {
+    this.goTo(filter);
   }
 
-  filter(withoutCategory: boolean): void {
-    this.withoutCategory = withoutCategory;
-    this.reload();
+  type(text: string): void {
+    this.text = text;
+    this.typing?.unsubscribe();
+    this.typing = timer(TYPING_PAUSE).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.reload());
+  }
+
+  clear(): void {
+    const isInAddress = Object.keys(paramsOf(this.filter)).length > 0;
+    this.text = '';
+    this.filter = {...ALL_TRANSACTIONS};
+    if (isInAddress) {
+      this.goTo(this.filter);
+    } else {
+      this.reload();
+    }
+  }
+
+  get foundText(): string {
+    return t('transactions.found', {count: this.found.toLocaleString(locale())});
+  }
+
+  get emptyText(): Key {
+    const inUse = Object.keys(paramsOf({...this.filter, sort: 'NEWEST'}));
+    if (this.search || inUse.length > 1) {
+      return 'transactions.nothingFound';
+    }
+    return EMPTY_TEXTS[inUse[0] ?? ''] ?? 'transactions.nothingFound';
   }
 
   private reload(): void {
     this.start();
-    this.request = this.statements.transactions(0, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(0, this.filter, this.search).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => this.show(page),
       error: err => this.fail(err)
     });
@@ -94,7 +163,7 @@ export class TransactionsComponent implements OnInit {
   loadMore(): void {
     this.loadingMore = true;
     this.moreFailed = false;
-    this.request = this.statements.transactions(this.page + 1, this.account, this.withoutCategory).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = this.statements.transactions(this.page + 1, this.filter, this.search).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: page => {
         this.page++;
         this.transactions = [...this.transactions, ...page.transactions];
@@ -134,6 +203,10 @@ export class TransactionsComponent implements OnInit {
       next: marked => {
         this.correcting = false;
         this.marking = null;
+        if (this.listDependsOnNames) {
+          this.reload();
+          return;
+        }
         this.transactions = this.transactions.map(listed => listed.id === marked.id ? marked : listed);
       },
       error: err => {
@@ -172,7 +245,7 @@ export class TransactionsComponent implements OnInit {
         this.correcting = false;
         this.categorised = null;
         const ids = new Set(changed);
-        if (this.withoutCategory || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
+        if (this.filter.withoutCategory || this.listDependsOnNames || category.type === 'TRANSFER' || this.transactions.some(({id, contribution}) => contribution && ids.has(id))) {
           // the pages have moved without the corrected ones, or the server knows about the other side or who paid it in
           this.reload();
           return;
@@ -213,6 +286,9 @@ export class TransactionsComponent implements OnInit {
         this.accounts = accounts;
         this.correcting = false;
         this.edited = null;
+        if (this.listDependsOnNames) {
+          this.reload();
+        }
       },
       error: err => {
         this.correcting = false;
@@ -221,9 +297,16 @@ export class TransactionsComponent implements OnInit {
     });
   }
 
+  /** A corrected transaction may not belong to the list any more. */
+  private get listDependsOnNames(): boolean {
+    return this.search !== null || this.filter.category !== null;
+  }
+
   /** An answer that is still on its way belongs to the previous choice. */
   private start(): void {
     this.request?.unsubscribe();
+    this.typing?.unsubscribe();
+    this.search = searchOf(this.text, this.categories);
     this.state = 'loading';
     this.edited = null;
     this.categorised = null;
@@ -237,10 +320,15 @@ export class TransactionsComponent implements OnInit {
     this.page = 0;
     this.transactions = page.transactions;
     this.more = page.more;
+    this.found = page.found;
     this.state = page.transactions.length ? 'ready' : 'empty';
   }
 
   private fail(err: unknown): void {
+    if (err instanceof HttpErrorResponse && [400, 404].includes(err.status) && this.route.snapshot.queryParamMap.keys.length) {
+      this.startAgain();
+      return;
+    }
     console.error('Failed to load the transactions', err);
     this.state = 'error';
   }

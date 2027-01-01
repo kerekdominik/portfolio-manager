@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { InvestmentAccount } from './category.service';
 import { environment } from '../../../environments/environment';
@@ -95,6 +95,45 @@ export type RememberedBy = 'SHOP' | 'PARTNER_SENT' | 'PARTNER_RECEIVED' | 'KIND'
 export interface TransactionPage {
   transactions: Transaction[];
   more: boolean;
+  /** how many there are on all pages */
+  found: number;
+}
+
+export const TRANSACTION_ORDERS = ['NEWEST', 'OLDEST', 'LARGEST', 'SMALLEST'] as const;
+/** By the day, or by the amount without its sign in the main currency. */
+export type TransactionOrder = typeof TRANSACTION_ORDERS[number];
+
+/** Which transactions are listed and in which order. What is null leaves none out. */
+export interface TransactionFilter {
+  account: number | null;
+  /** only those that need a category */
+  withoutCategory: boolean;
+  /** the first day, yyyy-MM-dd */
+  from: string | null;
+  /** the last day */
+  to: string | null;
+  category: number | null;
+  direction: 'IN' | 'OUT' | null;
+  /** without the sign, in the currency of the account */
+  smallest: number | null;
+  largest: number | null;
+  sort: TransactionOrder;
+}
+
+export const ALL_TRANSACTIONS: TransactionFilter = {
+  account: null, withoutCategory: false, from: null, to: null, category: null, direction: null, smallest: null, largest: null, sort: 'NEWEST'
+};
+
+/** Only what differs from the list of all. The address of the page has the same names as that of the server. */
+export function paramsOf(filter: TransactionFilter): Record<string, string | number | boolean> {
+  return Object.fromEntries(Object.entries(filter).filter(([name, value]) => value !== ALL_TRANSACTIONS[name as keyof TransactionFilter]));
+}
+
+/** What the user searches for. */
+export interface SearchText {
+  text: string;
+  /** the ids of those with the text in their name, because the server does not know the names of the default ones */
+  categories: number[];
 }
 
 export interface StatementRow {
@@ -210,19 +249,11 @@ export class StatementService {
     return this.http.get<BankAccount[]>(`${this.url}/bank-accounts`);
   }
 
-  /**
-   * @param account null for all accounts
-   * @param withoutCategory only those that need a category
-   */
-  transactions(page: number, account: number | null, withoutCategory = false): Observable<TransactionPage> {
-    let params = new HttpParams().set('page', page);
-    if (account !== null) {
-      params = params.set('account', account);
-    }
-    if (withoutCategory) {
-      params = params.set('withoutCategory', true);
-    }
-    return this.http.get<TransactionPage>(`${this.url}/transactions`, {params});
+  /** @param search null for all. Sent in the body, because addresses are written to logs and it can be a name */
+  transactions(page: number, filter: TransactionFilter, search: SearchText | null): Observable<TransactionPage> {
+    const params = {page, ...paramsOf(filter)};
+    return search ? this.http.post<TransactionPage>(`${this.url}/transactions/search`, search, {params})
+      : this.http.get<TransactionPage>(`${this.url}/transactions`, {params});
   }
 
   /** Saves nothing. */
