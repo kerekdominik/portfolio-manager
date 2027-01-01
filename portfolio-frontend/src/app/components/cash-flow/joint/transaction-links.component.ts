@@ -12,7 +12,7 @@ import { AccountData } from '../../services/cash-flow.service';
   imports: [RouterLink, TranslatePipe],
   template: `
     @for (account of accounts; track account.id) {
-      <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: withoutCategory || null, excluded: excluded || null, account: account.id}">
+      <a class="button" routerLink="/transactions" [queryParams]="{withoutCategory: withoutCategory || null, excluded: excludedIn ? true : null, from: excludedIn?.from, to: excludedIn?.to, account: account.id}">
         {{ label | t:{account: account.name} }}</a>
     }`,
   styleUrls: ['../../transactions/transactions.component.css', '../cash-flow.component.css'],
@@ -32,14 +32,14 @@ export class TransactionLinksComponent {
   @Input({required: true}) accounts: AccountData[] = [];
   /** only those that need a category */
   @Input() withoutCategory = false;
-  /** only those the user has excluded */
-  @Input() excluded = false;
+  /** only those the user has excluded, of these days */
+  @Input() excludedIn: { from: string; to: string } | null = null;
 
   /** With the name of the account only if there are several. */
   get label(): Key {
     if (this.accounts.length === 1) {
-      return this.excluded ? 'cashFlow.showExcluded' : 'cashFlow.showTransactions';
+      return this.excludedIn ? 'cashFlow.showExcluded' : 'cashFlow.showTransactions';
     }
-    return this.excluded ? 'cashFlow.showExcludedOf' : 'cashFlow.showTransactionsOf';
+    return this.excludedIn ? 'cashFlow.showExcludedOf' : 'cashFlow.showTransactionsOf';
   }
 }

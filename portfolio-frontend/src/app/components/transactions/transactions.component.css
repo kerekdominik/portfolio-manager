@@ -89,12 +89,6 @@ button:disabled {
   border-radius: 16px;
 }
 
-.refused,
-.found {
-  display: block;
-  margin-top: 8px;
-}
-
 .status {
   display: flex;
   flex-direction: column;

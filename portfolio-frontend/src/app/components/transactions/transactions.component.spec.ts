@@ -796,6 +796,31 @@ describe('TransactionsComponent', () => {
     expect(rows()).toHaveSize(1);
   });
 
+  it('combines the excluded ones with the other filters, and clears them together', async () => {
+    respond([coffee]);
+    await open('?account=2&from=2026-12-01&to=2026-12-31&excluded=true');
+    answer('/api/transactions?page=0&account=2&from=2026-12-01&to=2026-12-31&excluded=true', [{...coffee, excluded: true}]);
+    expect(text('.toggle')).toBe('Filters (4)');
+
+    click('.clear');
+    await settle();
+    answer('/api/transactions?page=0', [coffee]);
+    expect(page.querySelector<HTMLInputElement>('.only-excluded')!.checked).toBeFalse();
+  });
+
+  it('keeps the list after excluding one that still belongs there', async () => {
+    respond([coffee]);
+    await open('?category=21&sort=LARGEST');
+    answer('/api/transactions?page=0&category=21&sort=LARGEST', [{...coffee, categoryId: 21}], true, 101);
+
+    click('.exclude');
+    http.expectOne('/api/transactions/10/excluded').flush({...coffee, categoryId: 21, excluded: true});
+    fixture.detectChanges();
+
+    expect(text('.exclude')).toBe('Include');
+    expect(text('.found')).toBe('Transactions found: 101');
+  });
+
   it('starts over after excluding one of those that need a category', async () => {
     respond([coffee, rent]);
     click('.without-category');

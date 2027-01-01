@@ -157,17 +157,26 @@ describe('CashFlowComponent', () => {
 
   it('says how many are excluded, that the net worth has them, and links to them', async () => {
     respond({excluded: 2});
-    expect(text('.excluded')).toBe('2 transactions of this period are excluded, so they are not in the other figures. Excluded transactions still count in the tracked net worth, because the money really came or went. Show all excluded ones');
-    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true');
+    expect(text('.excluded')).toBe('2 transactions of this period are excluded, so they are not in the other figures. Excluded transactions still count in the tracked net worth, because the money really came or went. Show those of this period');
+    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true&from=2026-12-01&to=2026-12-31');
 
     await enter('.account', '1');
     respond({excluded: 1}, '?from=2026-12-01&to=2026-12-31&account=1');
     expect(text('.excluded')).toContain('1 transaction of this period is excluded, so it is not in the other figures.');
-    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true&account=1');
+    expect(page.querySelector('.excluded a')!.getAttribute('href')).toBe('/transactions?excluded=true&from=2026-12-01&to=2026-12-31&account=1');
 
     await open();
     respond();
     expect(page.querySelector('.excluded')).toBeNull();
+  });
+
+  it('links to the excluded ones of each personal account if there is a joint one, whose own are not counted', async () => {
+    respond({excluded: 2, hasJointAccount: true} as Partial<typeof december>);
+
+    expect(Array.from(page.querySelectorAll('.excluded a'), link => `${link.textContent!.trim()} ${link.getAttribute('href')}`)).toEqual([
+      'Show those of this period: Everyday /transactions?excluded=true&from=2026-12-01&to=2026-12-31&account=1',
+      'Show those of this period: Euros /transactions?excluded=true&from=2026-12-01&to=2026-12-31&account=2'
+    ]);
   });
 
   it('moves to the period before and after, but not into the future', async () => {
@@ -695,11 +704,11 @@ describe('CashFlowComponent', () => {
 
       expect(text('.excluded')).toContain('Excluded transactions still count in the balance');
       expect(text('.excluded')).not.toContain('net worth');
-      expect(links('.excluded')).toEqual(['Show all excluded ones /transactions?excluded=true&account=3']);
+      expect(links('.excluded')).toEqual([`Show those of this period /transactions?excluded=true&${DECEMBER}&account=3`]);
 
       await open(`?${DECEMBER}&view=joint`);
       respond({...joint, excluded: 2, accounts: [ours, holiday]} as unknown as Partial<typeof december>, `?${DECEMBER}&joint=true`);
-      expect(links('.excluded')).toEqual(['Show all excluded ones: Ours /transactions?excluded=true&account=3', 'Show all excluded ones: Holiday /transactions?excluded=true&account=4']);
+      expect(links('.excluded')).toEqual([`Show those of this period: Ours /transactions?excluded=true&${DECEMBER}&account=3`, `Show those of this period: Holiday /transactions?excluded=true&${DECEMBER}&account=4`]);
     });
 
     it('hides its amounts as well', async () => {

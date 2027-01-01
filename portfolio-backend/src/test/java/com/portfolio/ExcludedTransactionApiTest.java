@@ -3,6 +3,7 @@ package com.portfolio;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
+import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -285,5 +286,54 @@ class ExcludedTransactionApiTest extends StatementApiSupport {
         }
 
         assertEquals(2, get(DECEMBER, token).path("excluded").asInt());
+    }
+
+    /** As the links of the Cash flow screen ask for them. */
+    private int found(JsonNode flow, String account, String token) throws Exception {
+        return get("/api/transactions?excluded=true&from=%s&to=%s&account=%s".formatted(flow.path("from").asText(), flow.path("to").asText(), account), token)
+                .path("found").asInt();
+    }
+
+    private String accountId(String name, String token) throws Exception {
+        return StreamSupport.stream(get("/api/bank-accounts", token).spliterator(), false)
+                .filter(account -> account.path("name").asText().equals(name)).findFirst().orElseThrow().path("id").asText();
+    }
+
+    @Test
+    void theListHasAsManyExcludedOnesAsTheCashFlowCounts() throws Exception {
+        String token = signUp();
+        String earlier = row("Card Payment", "2026-11-30 23:59:59", "Corner Market", "-10.00", "0.00", "0.00");
+        saveConfirmed(HEADER + earlier + MARKET + TO_HOLIDAY + POCKET_ROW, account("First", false), token);
+        saveConfirmed(HEADER + earlier.replace("Corner Market", "Bean Cafe") + BIG, account("Second", false), token);
+        assertEquals(0, found(get(DECEMBER, token), "", token));
+        for (JsonNode transaction : listed("", token)) {
+            assertEquals(200, exclude(transaction, "{\"excluded\":true}", token).statusCode());
+        }
+
+        // without a joint account one link is enough
+        JsonNode flow = get(DECEMBER, token);
+        assertEquals("3 3", flow.path("excluded") + " " + found(flow, "", token));
+
+        saveConfirmed(HEADER + UNKNOWN, account("Ours", true), token);
+        exclude("2026-12-04", true, token);
+        flow = get(DECEMBER, token);
+        assertEquals(3, flow.path("excluded").asInt());
+        assertEquals(3, found(flow, accountId("First", token), token) + found(flow, accountId("Second", token), token));
+        JsonNode joint = get(DECEMBER + "&joint=true", token);
+        assertEquals("1 1", joint.path("excluded") + " " + found(joint, accountId("Ours", token), token));
+    }
+
+    @Test
+    void theExcludedOnesCanBeFilteredSortedAndSearched() throws Exception {
+        String token = withDecember();
+        for (String day : List.of("2026-12-01", "2026-12-02", "2026-12-03")) {
+            exclude(day, true, token);
+        }
+
+        assertEquals(List.of("2026-12-02", "2026-12-03"), listed("excluded=true&direction=OUT&sort=SMALLEST", token).findValuesAsText("day"));
+        assertEquals(1, listed("excluded=true&category=" + standard("SALARY", token), token).size());
+        HttpResponse<String> searched = send(to("/api/transactions/search?excluded=true&smallest=3000").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"text\":\"corner\"}")), token);
+        assertEquals("1 2026-12-03", json.readTree(searched.body()).path("found") + " " + json.readTree(searched.body()).at("/transactions/0/day").asText());
     }
 }
