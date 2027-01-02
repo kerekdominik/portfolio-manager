@@ -294,11 +294,11 @@ class CategoryPaymentsServiceTest {
     @Test
     void testThePaymentsOfACategoryIncludeThoseOfItsSubcategoriesAndCanBeNarrowed() {
         Category fuel = subcategory(21, "Fuel", health);
-        Category service = subcategory(22, "Service", health);
+        Category repairs = subcategory(22, "Service", health);
         when(categories.findAvailable(21L, user)).thenReturn(Optional.of(fuel));
         found(transaction(everyday, "2026-09-05", "-100", health), transaction(everyday, "2026-10-05", "-60", fuel),
                 transaction(everyday, "2026-11-04", "-30", health), transaction(everyday, "2026-11-05", "-500", fuel),
-                transaction(everyday, "2026-11-06", "40", service), transaction(euros, "2026-11-09", "-1", service),
+                transaction(everyday, "2026-11-06", "40", repairs), transaction(euros, "2026-11-09", "-1", repairs),
                 transaction(everyday, "2026-11-07", "-7", groceries));
         CategoryAmountDto whole = new CategoryAmountDto(12L, null, StandardCategory.HEALTH, false, new BigDecimal("490.00"), new BigDecimal("30.00"),
                 List.of(new SubcategoryAmountDto(21L, "Fuel", false, new BigDecimal("500.00")), new SubcategoryAmountDto(22L, "Service", false, new BigDecimal("-40.00"))));

@@ -483,12 +483,12 @@ class CashFlowServiceTest {
     @Test
     void testACategoryCountsItsSubcategoriesOnce() {
         Category fuel = subcategory(21, "Fuel", health);
-        Category service = subcategory(22, "Service", health);
+        Category repairs = subcategory(22, "Service", health);
 
         CashFlowDto flow = november(transaction(everyday, "2026-11-02", "-500", "4", fuel), transaction(everyday, "2026-11-03", "-400", "0", groceries),
                 transaction(everyday, "2026-11-04", "-300", "0", health), transaction(everyday, "2026-11-05", "-200", "0", fuel),
                 // given back for something bought earlier
-                transaction(everyday, "2026-11-06", "150", "0", service));
+                transaction(everyday, "2026-11-06", "150", "0", repairs));
 
         assertEquals(List.of("12 850.00 = 300.00 + [Fuel 700.00, Service -150.00]", "11 400.00 = 400.00 + []"),
                 flow.spending().stream().map(CashFlowServiceTest::line).toList());
@@ -525,11 +525,11 @@ class CashFlowServiceTest {
     void testWhatChangedIsOfWholeCategories() {
         when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-10-01", "2026-12-14")));
         Category fuel = subcategory(21, "Fuel", health);
-        Category service = subcategory(22, "Service", health);
+        Category repairs = subcategory(22, "Service", health);
 
         // health 100 and 110, of which only a part moved from one subcategory to another. Groceries 50 and 20
         CashFlowDto flow = november(transaction(everyday, "2026-10-02", "-100", "0", fuel), transaction(everyday, "2026-10-03", "-50", "0", groceries),
-                transaction(everyday, "2026-11-02", "-90", "0", service), transaction(everyday, "2026-11-02", "-20", "0", health),
+                transaction(everyday, "2026-11-02", "-90", "0", repairs), transaction(everyday, "2026-11-02", "-20", "0", health),
                 transaction(everyday, "2026-11-03", "-20", "0", groceries));
 
         assertEquals(List.of("11 20.00 50.00", "12 110.00 100.00"), flow.changes().categories().stream()
