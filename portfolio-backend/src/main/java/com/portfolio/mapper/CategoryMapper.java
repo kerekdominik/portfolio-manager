@@ -5,11 +5,13 @@ import com.portfolio.dto.CashFlowDto.CategoryChangeDto;
 import com.portfolio.dto.category.CategoryDto;
 import com.portfolio.entity.Category;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 import java.math.BigDecimal;
 
 @Mapper(componentModel = "spring")
 public interface CategoryMapper {
+    @Mapping(target = "parentId", source = "category.parent.id")
     CategoryDto toDto(Category category, long transactions);
 
     CategoryAmountDto toAmount(Category category, BigDecimal amount);

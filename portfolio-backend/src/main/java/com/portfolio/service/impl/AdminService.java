@@ -106,7 +106,8 @@ public class AdminService {
         manualSaleRepository.deleteByUser(user);
         bankTransactionRepository.deleteByUser(user);
         categoryRuleRepository.deleteByUser(user);
-        categoryRepository.deleteByUser(user);
+        categoryRepository.deleteSubcategoriesByUser(user);
+        categoryRepository.deleteWholeByUser(user);
         pocketRepository.deleteByUser(user);
         confirmedBalanceRepository.deleteByUser(user);
         statementImportRepository.deleteByUser(user);

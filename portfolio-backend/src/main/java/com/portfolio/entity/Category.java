@@ -13,7 +13,8 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Table(name = "category", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_category_name", columnNames = {"user_id", "name"}),
+        // the migration also has one for the names of categories without a parent, which cannot be written here
+        @UniqueConstraint(name = "uk_subcategory_name", columnNames = {"user_id", "parent_id", "name"}),
         @UniqueConstraint(name = "uk_category_standard", columnNames = "standard_key")})
 public class Category {
     @Id
@@ -24,6 +25,11 @@ public class Category {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
     private User user;
+
+    /** The category that this one is a subcategory of, otherwise null. It has the same type and no parent itself. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parent_id")
+    private Category parent;
 
     /** Null for a default category. */
     @Column(length = 50)
@@ -53,5 +59,19 @@ public class Category {
         this.standard = standard;
         this.type = standard.getType();
         this.fixed = standard.isFixed();
+    }
+
+    public boolean isSubcategory() {
+        return parent != null;
+    }
+
+    /** The one that its figures are part of: the category of a subcategory, otherwise itself. */
+    public Category whole() {
+        return parent == null ? this : parent;
+    }
+
+    /** @return whether it is the category with this id or one of its subcategories */
+    public boolean isPartOf(long categoryId) {
+        return id == categoryId || parent != null && parent.getId() == categoryId;
     }
 }

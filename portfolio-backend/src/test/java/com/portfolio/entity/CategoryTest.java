@@ -6,6 +6,7 @@ import com.portfolio.entity.enums.StandardCategory;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,5 +37,23 @@ class CategoryTest {
         assertEquals(RememberedBy.SHOP, rule.getRememberedBy());
         assertEquals("Pet Shop", rule.getRememberedValue());
         assertSame(pets, rule.getCategory());
+    }
+
+    @Test
+    void testASubcategoryIsPartOfItsCategoryButNotTheOtherWayRound() {
+        Category transport = new Category(StandardCategory.TRANSPORT);
+        transport.setId(1L);
+        Category fuel = new Category(user, "Fuel", CategoryType.SPENDING, false);
+        fuel.setId(2L);
+        fuel.setParent(transport);
+
+        assertTrue(fuel.isSubcategory());
+        assertFalse(transport.isSubcategory());
+        assertSame(transport, fuel.whole());
+        assertSame(transport, transport.whole());
+        assertTrue(fuel.isPartOf(1));
+        assertTrue(fuel.isPartOf(2));
+        assertTrue(transport.isPartOf(1));
+        assertFalse(transport.isPartOf(2));
     }
 }

@@ -1,5 +1,10 @@
 package com.portfolio;
 
+import com.portfolio.entity.Category;
+import com.portfolio.entity.User;
+import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.StandardCategory;
+import com.portfolio.repository.CategoryRepository;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -7,6 +12,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,6 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -41,6 +50,10 @@ class DatabaseMigrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private TestEntityManager entities;
+    @Autowired
+    private CategoryRepository categories;
 
     @Test
     void migrationsApplyCleanlyAndMatchTheEntities() {
@@ -184,6 +197,52 @@ class DatabaseMigrationTest {
                 insert into older.bank_transaction (id, account_id, import_id, kind, started_at, completed_at, amount, fee, fingerprint, paid_back_for_id)
                 values (4002, 4000, 4000, 'CARD', '2026-12-01', '2026-12-01', -100, 0, 'x', null), (4003, 4000, 4000, 'TRANSFER', '2026-12-09', '2026-12-09', 50, 0, 'z', 4002)""");
         assertEquals(3, jdbcTemplate.update("delete from older.bank_transaction where account_id = 4000"));
+    }
+
+    /** As the app writes them. The unique constraint for the tests with H2 does not have the first rule. */
+    private int addCategory(String name, Long parent) {
+        return jdbcTemplate.update("insert into older.category (name, type, fixed, user_id, parent_id) values (?, 'SPENDING', false, 5, ?)", name, parent);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void categoriesFromBeforeHaveNoParentAndNamesAreUniqueWithinTheirCategory() {
+        migrate("19");
+        jdbcTemplate.update("""
+                insert into older.users (id, username, email, password, first_name, last_name) values (5, 'e', 'e@example.com', 'x', 'E', 'B')""");
+        jdbcTemplate.update("""
+                insert into older.category (id, name, standard_key, type, fixed, user_id)
+                values (5000, 'Car', null, 'SPENDING', true, 5), (5001, null, 'TRANSPORT', 'SPENDING', false, null), (5002, null, 'HEALTH', 'SPENDING', false, null)""");
+
+        migrate("20");
+
+        assertEquals(List.of("Car true", "TRANSPORT false", "HEALTH false"), jdbcTemplate.queryForList("""
+                select coalesce(name, standard_key) || ' ' || fixed from older.category where parent_id is null order by id""", String.class));
+        assertThrows(DuplicateKeyException.class, () -> addCategory("Car", null));
+        assertEquals(1, addCategory("Fuel", null));
+        assertEquals(1, addCategory("Fuel", 5000L));
+        assertEquals(1, addCategory("Fuel", 5001L));
+        assertThrows(DuplicateKeyException.class, () -> addCategory("Fuel", 5001L));
+        assertThrows(DataIntegrityViolationException.class, () -> addCategory("Lost", 9999L));
+        assertEquals(List.of("ix_category_parent", "uk_category_name", "uk_subcategory_name"), jdbcTemplate.queryForList("""
+                select indexname from pg_indexes where schemaname = 'older' and tablename = 'category'
+                and (indexdef like '%parent_id%') order by indexname""", String.class));
+    }
+
+    @Test
+    void theCategoriesOfAUserCanBeDeletedWithTheirSubcategories() {
+        User user = entities.persist(User.builder().username("f").email("f@example.com").password("x").firstName("F").lastName("B").build());
+        Category transport = entities.persist(new Category(StandardCategory.TRANSPORT));
+        Category moved = entities.persist(new Category(user, "Moved", CategoryType.SPENDING, false));
+        moved.setParent(entities.persist(new Category(user, "Later", CategoryType.SPENDING, false)));
+        Category fuel = new Category(user, "Fuel", CategoryType.SPENDING, false);
+        fuel.setParent(transport);
+        entities.persistAndFlush(fuel);
+
+        categories.deleteSubcategoriesByUser(user);
+        categories.deleteWholeByUser(user);
+
+        assertEquals(List.of(transport), categories.findAll());
     }
 
     /** In a schema of its own, next to the one that is up to date. */
