@@ -570,6 +570,123 @@ describe('CashFlowComponent', () => {
       expect(page.querySelector('.spending .subcategories')!.getAttribute('aria-label')).toBe('Alkategóriák: Car');
       expect(text('.spending li li:last-child')).toContain('Alkategória nélkül');
     });
+
+    describe('in the way of the money', () => {
+      const toggle = () => page.querySelector<HTMLButtonElement>('.way button');
+
+      it('shows them after the press of a button, and whole categories again after another', async () => {
+        respond(withCar);
+        const whole = all('.way li');
+        expect(whole).toEqual(['Salary Ft 600,000', 'Pets Ft 500', 'Groceries Ft 300,000', 'Car Ft 65,000', 'Other and fees Ft 120', 'Invested Ft 80,000', 'Kept as cash Ft 70,000']);
+        expect(text('.way button')).toBe('Show subcategories');
+        expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
+        expect(toggle()!.offsetHeight).toBeGreaterThanOrEqual(44);
+        expect(page.querySelector('.parts')).toBeNull();
+
+        await press('.way button');
+        expect(toggle()!.getAttribute('aria-pressed')).toBe('true');
+        expect(all('.way li')).toEqual([...whole, 'Car › Leasing Ft 40,000', 'Car › Fuel Ft 20,000', 'Car › Without a subcategory Ft 5,000']);
+        expect(page.querySelectorAll('.way path')).toHaveSize(10);
+
+        await press('.way button');
+        expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
+        expect(all('.way li')).toEqual(whole);
+        expect(page.querySelectorAll('.way path')).toHaveSize(7);
+      });
+
+      it('has the button only if a category can be split', () => {
+        respond({income: [salary], spending: [food, {...car, own: -5000, amount: 55000}] as unknown as typeof december.spending});
+
+        expect(page.querySelector('.way')).not.toBeNull();
+        expect(toggle()).toBeNull();
+      });
+
+      it('opens the payments of each subcategory, in the colour of its category', async () => {
+        respond(withCar);
+        await press('.way button');
+
+        expect(links('.parts')).toEqual([`Car › Leasing Ft 40,000 /cash-flow/category/42?${DECEMBER}`, `Car › Fuel Ft 20,000 /cash-flow/category/41?${DECEMBER}`]);
+        const colours = Array.from(page.querySelectorAll<SVGPathElement>('.way path'), path => `${path.style.getPropertyValue('--hue')} ${path.style.getPropertyValue('--saturation')}`);
+        // after the two sources and Groceries: Car, and its parts at the end
+        expect([colours[3], ...colours.slice(7)]).toEqual(['100 60%', '100 60%', '100 60%', '100 60%']);
+      });
+
+      it('goes on showing them in another period, until the screen is left', async () => {
+        respond(withCar);
+        await press('.way button');
+        await press('.previous');
+        respond({}, '?from=2026-11-01&to=2026-11-30');
+        expect(toggle()).toBeNull();
+        expect(page.querySelector('.parts')).toBeNull();
+        await press('.previous');
+        respond(withCar, '?from=2026-10-01&to=2026-10-31');
+        expect(all('.parts li')).toHaveSize(3);
+
+        await open();
+        respond(withCar);
+        expect(page.querySelector('.parts')).toBeNull();
+      });
+
+      it('hides their amounts too', async () => {
+        respond(withCar);
+        await press('.way button');
+        await press('.hide');
+
+        expect(all('.parts li')).toEqual(['Car › Leasing•••Hidden', 'Car › Fuel•••Hidden', 'Car › Without a subcategory•••Hidden']);
+        expect(page.querySelector('.way')!.outerHTML.replace(/<svg.*?<\/svg>|ng-reflect-\S+|style="[^"]*"/gs, '')).not.toMatch(/Ft|40,?000/);
+      });
+
+      it('does not move the page', async () => {
+        respond(withCar);
+        toggle()!.scrollIntoView({block: 'start'});
+        const scrolled = window.scrollY;
+        const top = toggle()!.getBoundingClientRect().top;
+        expect(scrolled).toBeGreaterThan(0);
+
+        await press('.way button');
+        expect(window.scrollY).toBe(scrolled);
+        expect(toggle()!.getBoundingClientRect().top).toBe(top);
+        await press('.way button');
+        expect(window.scrollY).toBe(scrolled);
+      });
+
+      it('fits from 600 px on, with the full name of what is cut', async () => {
+        const names = ['L', 'M', 'N', 'O', 'P', 'Q', 'R'].map(letter => letter.repeat(50));
+        const long = {...car, name: 'C'.repeat(50), amount: 7 * 123456789, own: 0, subcategories: names.map((name, index) => ({id: 50 + index, name, fixed: false, amount: 123456789}))};
+        for (const width of [600, 768, 1400]) {
+          page.style.cssText = `display: block; width: ${width}px`;
+          respond({income: [{...salary, name: 'S'.repeat(50), standard: null, amount: 7 * 123456789}] as unknown as typeof december.income, spending: [long, {...pets, name: 'P'.repeat(50), amount: 123456789}] as unknown as typeof december.spending});
+          await press('.way button');
+
+          expect(page.scrollWidth).toBeLessThanOrEqual(width);
+          expect(getComputedStyle(page.querySelector('.way')!).display).toBe('block');
+          const labels = Array.from(page.querySelectorAll<HTMLElement>('.way li'));
+          expect(labels.filter(label => label.scrollWidth > label.clientWidth)).toEqual([]);
+          const rows = Array.from(page.querySelectorAll('.parts li'), row => row.getBoundingClientRect());
+          expect(rows).toHaveSize(6);
+          expect(rows.slice(1).filter((row, index) => row.top < rows[index].bottom - 0.1)).toEqual([]);
+          expect(rows.filter(({height}) => height > 44.1)).toEqual([]);
+          const way = page.querySelector('app-sankey')!.getBoundingClientRect();
+          expect(rows[0].top).toBeGreaterThanOrEqual(way.top - 0.1);
+          expect(rows[5].bottom).toBeLessThanOrEqual(way.bottom + 0.1);
+          expect(page.querySelector('.uses .name')!.getAttribute('title')).toBe('C'.repeat(50));
+          expect(page.querySelector('.parts .name')!.getAttribute('title')).toBe(`${'C'.repeat(50)} › ${'L'.repeat(50)}`);
+          await open();
+        }
+        respond();
+      });
+
+      it('speaks Hungarian', async () => {
+        const many = [70, 60, 50, 40, 30, 20, 10].map(amount => ({id: 50 + amount, name: `S${amount}`, fixed: false, amount}));
+        respond({...withCar, spending: [{...car, amount: 280, own: 0, subcategories: many}] as unknown as typeof december.spending});
+        await press('.way button');
+        setLanguage('hu');
+        harness.detectChanges();
+
+        expect(text('.way button')).toBe('Alkategóriák mutatása');
+        expect(text('.parts li:last-child .name')).toBe('Car › Kisebb alkategóriák');
+      });
+    });
   });
 
   it('fits a phone of 360 px', async () => {
@@ -779,6 +896,15 @@ describe('CashFlowComponent', () => {
       respond(foreign, `?${DECEMBER}&account=4&joint=true`);
       expect(text('.balance .amount')).toBe('Ft 36,200');
       expect(all('.balance li')).toEqual(['Holiday · Dec 10, 2026 €90.50 Ft 36,200']);
+    });
+
+    it('shows the subcategories in the way of the money, with links to the payments of the joint account', async () => {
+      const home = {id: 40, name: 'Home', standard: null, fixed: false, amount: 300000, own: 100000, subcategories: [{id: 41, name: 'Garden', fixed: false, amount: 200000}]};
+      await openJoint(undefined, {...joint, spending: [home] as unknown as typeof december.spending});
+      await press('.way button');
+
+      expect(all('.parts li')).toEqual(['Home › Garden Ft 200,000', 'Home › Without a subcategory Ft 100,000']);
+      expect(links('.parts')).toEqual([`Home › Garden Ft 200,000 /cash-flow/category/41?${DECEMBER}&view=joint`]);
     });
 
     it('links to payments and transactions of the joint account', async () => {

@@ -47,7 +47,8 @@ button,
   border: 0;
 }
 
-.views .primary {
+.views .primary,
+.way .primary {
   color: var(--app-surface);
 }
 
