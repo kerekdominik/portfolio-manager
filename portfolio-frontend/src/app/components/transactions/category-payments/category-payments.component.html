@@ -1,17 +1,32 @@
-<main class="page">
+<main class="page" [appKeepHeight]="state === 'loading'">
   <div class="heading">
     <h1>
-      @if (found) {
-        <app-category-label [category]="found.category">{{ categoryName(found.category) }}</app-category-label>
+      @if (category; as shown) {
+        <app-category-label [category]="wholeOf(shown, categories)">{{ fullName(shown, categories) }}</app-category-label>
       } @else {
         {{ 'payments.title' | t }}
       }
     </h1>
     <span class="links">
-      <a class="button back" routerLink="/cash-flow" [queryParams]="backParams">{{ 'sortOut.backToCashFlow' | t }}</a>
+      <a class="button back" routerLink="/cash-flow" [queryParams]="params">{{ 'sortOut.backToCashFlow' | t }}</a>
       <button type="button" class="hide" (click)="toggleHidden()">{{ (hidden ? 'cashFlow.show' : 'cashFlow.hide') | t }}</button>
     </span>
   </div>
+
+  @if (found && subcategoriesOf(found); as subcategories) {
+    @if (subcategories.length) {
+      <nav class="parts" [attr.aria-label]="'payments.subcategories' | t">
+        <a class="button" [routerLink]="['..', found.category.id]" [queryParams]="params"
+           [class.primary]="categoryId === found.category.id" [attr.aria-current]="categoryId === found.category.id ? 'page' : null">
+          {{ 'payments.wholeCategory' | t }} <app-figure [value]="found.category.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></a>
+        @for (subcategory of subcategories; track subcategory.id) {
+          <a class="button" [routerLink]="['..', subcategory.id]" [queryParams]="params"
+             [class.primary]="categoryId === subcategory.id" [attr.aria-current]="categoryId === subcategory.id ? 'page' : null">
+            {{ categoryName(subcategory) }} <app-figure [value]="subcategory.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></a>
+        }
+      </nav>
+    }
+  }
 
   @switch (state) {
     @case ('loading') {
@@ -26,11 +41,12 @@
     @case ('ready') {
       @if (found) {
         <h2>{{ periodName(periodOf(found)) }} · {{ found.accountName ?? ((joint ? 'cashFlow.allJointAccounts' : 'cashFlow.allAccounts') | t) }}</h2>
+        @let amount = (found.subcategory ?? found.category).amount;
         <section class="card">
           <h3>{{ 'payments.total' | t }}</h3>
-          <p class="total" [class.spent]="!isIncome"><app-figure [value]="found.category.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
+          <p class="total" [class.spent]="!isIncome"><app-figure [value]="amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
           @if (found.usual; as usual) {
-            <p class="difference"><b><app-figure [value]="found.category.amount - usual.amount" [currency]="found.currency" [hidden]="hidden" [signed]="true"></app-figure></b> ·
+            <p class="difference"><b><app-figure [value]="amount - usual.amount" [currency]="found.currency" [hidden]="hidden" [signed]="true"></app-figure></b> ·
               {{ 'cashFlow.usually' | t }} <app-figure [value]="usual.amount" [currency]="found.currency" [hidden]="hidden"></app-figure></p>
             <p class="compared">{{ (usual.months.length === 1 ? 'cashFlow.comparedWithOne' : 'cashFlow.comparedWith') | t:{months: monthNames(usual.months)} }}</p>
           } @else {

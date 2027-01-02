@@ -3,7 +3,7 @@ import './texts';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { ActivatedRoute, Params, RouterLink } from '@angular/router';
+import { ActivatedRoute, ActivatedRouteSnapshot, Params, RouterLink } from '@angular/router';
 import { forkJoin, Observable, Subscription } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { DayPipe, TranslatePipe } from '../../../core/i18n/i18n.pipes';
@@ -13,33 +13,36 @@ import { MonthBars, MonthsComponent } from '../../../shared/cash-flow/months.com
 import { monthNames, Period, periodBetween, periodName } from '../../../shared/cash-flow/period';
 import { isJointView, viewParam } from '../../../shared/cash-flow/view';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
-import { categoryName } from '../../../shared/category-name/category-name';
-import { CashFlowService, CategoryPayments, Days, Payment } from '../../services/cash-flow.service';
+import { categoryName, fullName, wholeOf } from '../../../shared/category-name/category-name';
+import { CashFlowService, CategoryPayments, Days, Payment, SubcategoryAmount } from '../../services/cash-flow.service';
 import { Category, CategoryService } from '../../services/category.service';
+import { KeepHeightDirective } from '../../../shared/keep-height/keep-height.directive';
 import { reason } from '../../services/reason';
 import { StatementService, Transaction } from '../../services/statement.service';
 import { CategoryChoice, CategoryFormComponent } from '../categories/category-form.component';
 import { PaidBackComponent } from '../paid-back/paid-back.component';
 import { TransactionTextComponent } from '../transaction-text.component';
 
-/** What makes up the figure of a category in the cash flow of a period. */
+/** What makes up the figure of a category, or of one of its subcategories, in the cash flow of a period. */
 @Component({
   selector: 'app-category-payments',
   standalone: true,
   imports: [
-    CategoryFormComponent, CategoryLabelComponent, DayPipe, FigureComponent, MatProgressSpinner, MonthsComponent, PaidBackComponent, RouterLink, TransactionTextComponent, TranslatePipe
+    CategoryFormComponent, CategoryLabelComponent, DayPipe, FigureComponent, KeepHeightDirective, MatProgressSpinner, MonthsComponent, PaidBackComponent, RouterLink, TransactionTextComponent, TranslatePipe
   ],
   templateUrl: './category-payments.component.html',
   styleUrls: ['../transactions.component.css', './category-payments.component.css']
 })
 export class CategoryPaymentsComponent implements OnInit {
   readonly categoryName = categoryName;
+  readonly fullName = fullName;
+  readonly wholeOf = wholeOf;
   readonly monthNames = monthNames;
   readonly periodName = periodName;
 
   state: 'loading' | 'error' | 'ready' = 'loading';
   hidden = amountsHidden();
-  /** the figures, with the first page */
+  /** the figures, with the first page. They stay for the links while those of another subcategory are loaded */
   found?: CategoryPayments;
   payments: Payment[] = [];
   more = false;
@@ -53,7 +56,8 @@ export class CategoryPaymentsComponent implements OnInit {
   /** the transaction that could not be excluded or included again, and why */
   exclusionError: { id: number; reason: string } | null = null;
 
-  private categoryId = 0;
+  /** what the address asks for, which can be a subcategory */
+  categoryId = 0;
   private days: Days = null;
   /** null for all accounts */
   private account: number | null = null;
@@ -68,20 +72,31 @@ export class CategoryPaymentsComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   ngOnInit(): void {
-    const {paramMap, queryParamMap} = this.route.snapshot;
+    // the same screen stays when the user narrows the payments to a subcategory
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.follow(this.route.snapshot));
+  }
+
+  private follow({paramMap, queryParamMap}: ActivatedRouteSnapshot): void {
     const from = queryParamMap.get('from');
     const to = queryParamMap.get('to');
     this.categoryId = Number(paramMap.get('id'));
     this.days = from && to ? {from, to} : null;
     this.account = Number(queryParamMap.get('account')) || null;
     this.joint = isJointView(queryParamMap);
+    this.exclusionError = null;
+    if (this.found && !this.idsOf(this.found).includes(this.categoryId)) {
+      this.found = undefined;
+    }
     this.load();
   }
 
   load(): void {
+    // an answer that is still on its way belongs to the previous choice
+    this.request?.unsubscribe();
+    this.loadingMore = false;
     this.state = 'loading';
     this.pages = 1;
-    forkJoin([this.categoryService.list(), this.page(0)]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = forkJoin([this.categoryService.list(), this.page(0)]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ([categories, first]) => {
         this.categories = categories;
         this.show([first]);
@@ -152,7 +167,7 @@ export class CategoryPaymentsComponent implements OnInit {
     // a page that is still on its way is from before the correction
     this.request?.unsubscribe();
     this.loadingMore = false;
-    forkJoin(Array.from({length: this.pages}, (_, page) => this.page(page))).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.request = forkJoin(Array.from({length: this.pages}, (_, page) => this.page(page))).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: pages => this.show(pages),
       error: err => this.fail(err)
     });
@@ -187,18 +202,32 @@ export class CategoryPaymentsComponent implements OnInit {
     rememberAmountsHidden(this.hidden);
   }
 
+  /** What the links narrow the payments to: those with payments in the period, and the chosen one in any case. */
+  subcategoriesOf({category: {subcategories}, subcategory}: CategoryPayments): SubcategoryAmount[] {
+    return !subcategory || subcategories.some(({id}) => id === subcategory.id) ? subcategories : [...subcategories, subcategory];
+  }
+
+  private idsOf(found: CategoryPayments): number[] {
+    return [found.category, ...this.subcategoriesOf(found)].map(({id}) => id);
+  }
+
+  /** The category or subcategory the payments are of, undefined until the categories are loaded. */
+  get category(): Category | undefined {
+    return this.categories.find(({id}) => id === this.categoryId);
+  }
+
   periodOf({from, to}: CategoryPayments): Period {
     return periodBetween(from, to);
   }
 
-  /** The cash flow the user came from. */
-  get backParams(): Params {
+  /** The days, account and view that are shown, for the cash flow the user came from and for the other payments of the category. */
+  get params(): Params {
     const {from, to} = this.found ?? this.days ?? {};
     return {from, to, account: this.account, view: viewParam(this.joint)};
   }
 
   get isIncome(): boolean {
-    return this.categories.some(({id, type}) => id === this.categoryId && type === 'INCOME');
+    return this.category?.type === 'INCOME';
   }
 
   bars({months}: CategoryPayments): MonthBars[] {

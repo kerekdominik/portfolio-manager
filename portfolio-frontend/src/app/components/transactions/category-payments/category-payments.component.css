@@ -18,6 +18,24 @@ button,
   color: var(--app-accent);
 }
 
+/* below each other if there is no room, with long names on several lines */
+.parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.parts .button {
+  min-width: 0;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.parts .primary {
+  color: var(--app-surface);
+}
+
 .card p {
   margin: 4px 0 0;
 }

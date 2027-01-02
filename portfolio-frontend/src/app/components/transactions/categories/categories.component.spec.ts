@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { setLanguage } from '../../../core/i18n/i18n';
 import { CategoriesComponent } from './categories.component';
 
 describe('CategoriesComponent', () => {
@@ -29,7 +30,11 @@ describe('CategoriesComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    setLanguage('en');
+    localStorage.removeItem('language');
+    http.verify();
+  });
 
   function respond(...categories: object[]) {
     http.expectOne('/api/categories').flush(categories);
@@ -303,6 +308,19 @@ describe('CategoriesComponent', () => {
       click('.confirm');
       http.expectOne('/api/categories/42').flush(null);
       respond(housing, car);
+    });
+
+    it('says in Hungarian why one could not be saved', () => {
+      setLanguage('hu');
+      respond(housing, car, fuel);
+      expect(buttons('Car')).toEqual(['Új alkategória: Car', 'Car szerkesztése', 'Car törlése']);
+      press('Car', '.add-subcategory');
+      fill('fuel');
+      click('.save');
+      http.expectOne('/api/categories').flush({error: 'The category already has a subcategory with this name'}, {status: 409, statusText: 'x'});
+      fixture.detectChanges();
+      expect(page.querySelector('[role=alert]')!.textContent).toBe('A kategóriának már van ilyen nevű alkategóriája');
+      expect(page.querySelector<HTMLInputElement>('.name')!.value).toBe('fuel');
     });
 
     it('fits a phone of 360 px', () => {
