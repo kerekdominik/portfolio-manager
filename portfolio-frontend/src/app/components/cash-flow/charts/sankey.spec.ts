@@ -104,6 +104,12 @@ describe('Sankey', () => {
       expect(parts[5].hue).toBe(100);
     });
 
+    it('never puts what is without a subcategory among the smaller subcategories', () => {
+      const subcategories = [70, 60, 50, 40, 30, 20].map((amount, index) => ({id: 50 + index, name: `S${amount}`, fixed: false, amount}));
+      const {uses} = partsOf(flow({spending: [{...own('Car', 275), own: 5, subcategories}], saved: -275}));
+      expect(lines(uses[0].parts!)).toEqual(['S70 70', 'S60 60', 'S50 50', 'S40 40', 'Without a subcategory 5', 'Smaller subcategories 50']);
+    });
+
     it('does not split a category with a negative part, or without subcategories', () => {
       expect(partsOfFirst(split('Car', 50, 300, -10))).toBeUndefined();
       expect(partsOfFirst(split('Car', -10, 300))).toBeUndefined();

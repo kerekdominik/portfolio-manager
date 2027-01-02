@@ -89,7 +89,7 @@ function ofCategory(category: CategoryAmount, sign = 1): Part {
 }
 
 /**
- * Its subcategories and what is in the category itself. Too many are put together.
+ * Its subcategories, the largest first, and what is in the category itself. Of too many, the smallest are put together.
  * @return undefined if there is nothing to split, or a part is negative, because it could not be drawn
  */
 function splitOf(category: CategoryAmount): Part[] | undefined {
@@ -99,13 +99,14 @@ function splitOf(category: CategoryAmount): Part[] | undefined {
   if (!inSubcategories.length || own < 0 || subcategories.some(({amount}) => amount < 0)) {
     return undefined;
   }
-  const parts = [...inSubcategories, ...real([{...ofWhole, name: t('cashFlow.withoutSubcategory'), amount: own}])]
-    .sort((one, other) => other.amount - one.amount);
-  if (parts.length <= MOST_PARTS) {
-    return parts;
-  }
-  const smaller = parts.splice(MOST_PARTS - 1);
-  return [...parts, {...ofWhole, name: t('cashFlow.smallerSubcategories'), amount: sum(smaller)}];
+  const itself = real([{...ofWhole, name: t('cashFlow.withoutSubcategory'), amount: own}]);
+  const most = MOST_PARTS - itself.length;
+  const named = inSubcategories.length > most ? inSubcategories.slice(0, most - 1) : inSubcategories;
+  const smaller = inSubcategories.slice(named.length);
+  return [
+    ...[...named, ...itself].sort((one, other) => other.amount - one.amount),
+    ...real([{...ofWhole, name: t('cashFlow.smallerSubcategories'), amount: sum(smaller)}])
+  ];
 }
 
 function real(parts: Part[]): Part[] {
