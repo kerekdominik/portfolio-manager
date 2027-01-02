@@ -17,7 +17,7 @@ import { Sankey } from './sankey';
       <svg class="on" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 100 ' + sankey.height" [style.height.px]="sankey.height">
         @for (band of sankey.uses; track $index) {
           @if (band.goesOn) {
-            <rect width="100" [attr.y]="band.top" [attr.height]="band.thickness" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></rect>
+            <rect width="100" [class.thin]="band.thickness < thin" [attr.y]="band.top" [attr.height]="band.thickness" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></rect>
           }
         }
       </svg>
@@ -32,7 +32,7 @@ import { Sankey } from './sankey';
     <ng-template #drawing let-bands let-money="money">
       <svg aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 100 ' + sankey.height" [style.height.px]="sankey.height">
         @for (band of bands; track $index) {
-          <path [attr.d]="band.path" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></path>
+          <path [attr.d]="band.path" [class.thin]="band.thickness < thin" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></path>
           @if (detailed) {
             <line [attr.x1]="band.outerX" [attr.x2]="band.outerX" [attr.y1]="band.top" [attr.y2]="band.top + Math.max(band.thickness, 2)"
                   [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></line>
@@ -87,6 +87,13 @@ import { Sankey } from './sankey';
     :host(.detailed) path,
     .on rect {
       fill: color-mix(in srgb, hsl(var(--hue) var(--saturation) 50%) 45%, var(--app-surface));
+    }
+
+    /* pale ones could hardly be seen */
+    path.thin,
+    :host(.detailed) path.thin,
+    .on .thin {
+      fill: color-mix(in srgb, hsl(var(--hue) var(--saturation) 50%) 70%, var(--app-surface));
     }
 
     /* the end of a band, where its label is */
@@ -156,6 +163,8 @@ import { Sankey } from './sankey';
 export class SankeyComponent {
   readonly paymentsPath = paymentsPath;
   readonly Math = Math;
+  /** in pixels */
+  readonly thin = 4;
   @Input({required: true}) sankey!: Sankey;
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;

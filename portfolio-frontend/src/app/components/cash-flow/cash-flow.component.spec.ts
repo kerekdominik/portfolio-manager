@@ -624,6 +624,17 @@ describe('CashFlowComponent', () => {
         expect(name.bottom).toBeLessThanOrEqual(bands[0].top + 0.1);
       });
 
+      it('draws thin bands in a stronger colour', async () => {
+        respond({...withCar, spending: [{...car, amount: 65010, subcategories: [...car.subcategories, {id: 43, name: 'Parking', fixed: false, amount: 10}]}] as unknown as typeof december.spending});
+        await press('.way button');
+
+        const parts = Array.from(page.querySelectorAll('.way svg:last-of-type path'));
+        const [large, thin] = [parts[0], parts.at(-1)!].map(band => getComputedStyle(band).fill);
+        expect(parts.at(-1)!.classList).toContain('thin');
+        expect(parts[0].classList).not.toContain('thin');
+        expect(thin).not.toBe(large);
+      });
+
       it('goes on showing them in another period, until the screen is left', async () => {
         respond(withCar);
         await press('.way button');

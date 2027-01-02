@@ -8,6 +8,8 @@ const LARGEST = 8;
 const MOST_PARTS = 6;
 /** of all the money together, in pixels */
 const MONEY_HEIGHT = 220;
+/** of a band, so that it can be seen */
+const THINNEST = 2;
 /** room for a name and an amount */
 const LABEL_HEIGHT = 44;
 /** between bands in the detailed view */
@@ -137,9 +139,8 @@ export function sankeyOf(flow: CashFlow, detailed = false): Sankey | null {
   if (!total) {
     return null;
   }
-  const scale = MONEY_HEIGHT / total;
-  const left = columnOf(sources, scale, detailed);
-  const right = columnOf(uses, scale, detailed);
+  const left = columnOf(sources, detailed);
+  const right = columnOf(uses, detailed);
   const height = Math.max(left.height, right.height);
   const moneyTop = (height - MONEY_HEIGHT) / 2;
   const leftTop = (height - left.height) / 2;
@@ -171,20 +172,39 @@ interface Column {
   height: number;
 }
 
+/** All bands on one side of the money. */
+function columnOf(parts: Part[], detailed: boolean): Column {
+  const thicknesses = thicknessesOf(parts.flatMap(part => detailed && part.parts ? part.parts : [part]));
+  return stack(parts, part => thicknesses.get(part) ?? 0, detailed);
+}
+
+/** In proportion to the amounts, but none too thin to be seen. Together they are as high as the money. */
+function thicknessesOf(parts: Part[]): Map<Part, number> {
+  const thinnest = Math.min(THINNEST, MONEY_HEIGHT / parts.length);
+  let thick = parts;
+  let scale = MONEY_HEIGHT / sum(parts);
+  // what the thin ones get is missing for the others, which can make the next one too thin
+  while (thick.some(({amount}) => amount * scale < thinnest)) {
+    thick = thick.filter(({amount}) => amount * scale >= thinnest);
+    scale = (MONEY_HEIGHT - (parts.length - thick.length) * thinnest) / sum(thick);
+  }
+  return new Map(parts.map(part => [part, thick.includes(part) ? part.amount * scale : thinnest]));
+}
+
 /**
  * One below the other, with room for each label. What is split has its label above the band, so that the band can go on
  * to the parts. They are next to it and also use the room beside what is not split.
+ * @param thicknessOf a band that is not split. One that is has the thickness of its parts together
  */
-function columnOf(parts: Part[], scale: number, detailed: boolean): Column {
+function stack(parts: Part[], thicknessOf: (part: Part) => number, detailed: boolean): Column {
   const gap = detailed ? GAP : 0;
   let bottom = 0;
   let nextSplit = 0;
   let height = 0;
   const rows = parts.map((part): Row => {
-    const thickness = part.amount * scale;
     if (detailed && part.parts) {
-      // of their own sum, which can differ from the category by a cent
-      const split = columnOf(part.parts, thickness / sum(part.parts), detailed);
+      const split = stack(part.parts, thicknessOf, detailed);
+      const thickness = split.rows.reduce((all, row) => all + row.thickness, 0);
       const top = Math.max(bottom + LABEL_HEIGHT, nextSplit + (split.height - thickness) / 2);
       const bottomOfSplit = top + (thickness + split.height) / 2;
       bottom = top + thickness + gap;
@@ -192,6 +212,7 @@ function columnOf(parts: Part[], scale: number, detailed: boolean): Column {
       height = Math.max(height, bottom, bottomOfSplit);
       return {part, top, thickness, middle: top - LABEL_HEIGHT / 2, split};
     }
+    const thickness = thicknessOf(part);
     const room = Math.max(thickness + gap, LABEL_HEIGHT);
     const middle = bottom + room / 2;
     bottom += room;
