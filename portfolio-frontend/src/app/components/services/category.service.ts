@@ -20,14 +20,18 @@ export interface Category {
   type: CategoryType;
   /** for spending only */
   fixed: boolean;
-  /** how many transactions have it */
+  /** how many transactions have it, without those of its subcategories */
   transactions: number;
+  /** the category it is a subcategory of, null for a category */
+  parentId: number | null;
 }
 
 export interface CategoryRequest {
   name: string;
   type: CategoryType;
   fixed: boolean;
+  /** the category it belongs to, null for a category of its own */
+  parentId: number | null;
 }
 
 @Injectable({
@@ -38,6 +42,7 @@ export class CategoryService {
 
   constructor(private readonly http: HttpClient) {}
 
+  /** Each category is followed by its subcategories. */
   list(): Observable<Category[]> {
     return this.http.get<Category[]>(`${this.url}/categories`);
   }

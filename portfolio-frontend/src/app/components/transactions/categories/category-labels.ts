@@ -1,6 +1,6 @@
 import '../texts';
 import { Key, t } from '../../../core/i18n/i18n';
-import { categoryName } from '../../../shared/category-name/category-name';
+import { fullName } from '../../../shared/category-name/category-name';
 import { Category, CategoryType, InvestmentAccount } from '../../services/category.service';
 import { RememberedBy, Transaction, TransferPair } from '../../services/statement.service';
 
@@ -43,6 +43,7 @@ export function pairLabel({type, accountName}: TransferPair, amount: number): st
   return t(PAIRS[type][amount < 0 ? 'out' : 'in'], {name: accountName});
 }
 
-export function choiceName(category: Category, investedIn: InvestmentAccount | null): string {
-  return investedIn ? `${categoryName(category)} · ${t(INVESTMENT_NAMES[investedIn])}` : categoryName(category);
+export function choiceName(category: Category, categories: Category[], investedIn: InvestmentAccount | null): string {
+  const name = fullName(category, categories);
+  return investedIn ? `${name} · ${t(INVESTMENT_NAMES[investedIn])}` : name;
 }

@@ -18,7 +18,7 @@
             <b>{{ sameName(one) }}</b>
             <small>
               @if (categoryOf(one); as category) {
-                <app-category-label [category]="category">{{ choiceName(category, one.investedIn) }}</app-category-label>
+                <app-category-label [category]="wholeOf(category, categories)">{{ choiceName(category, categories, one.investedIn) }}</app-category-label>
               } @else {
                 {{ 'sortOut.decideEachTime' | t }}
               }

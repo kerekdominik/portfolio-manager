@@ -3,7 +3,7 @@ import { Component, Input } from '@angular/core';
 import { Key, t } from '../../core/i18n/i18n';
 import { amount, DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
 import { CategoryLabelComponent } from '../../shared/category-name/category-label.component';
-import { categoryName } from '../../shared/category-name/category-name';
+import { fullName, wholeOf } from '../../shared/category-name/category-name';
 import { Category } from '../services/category.service';
 import { Transaction } from '../services/statement.service';
 import { choiceName, KIND_NAMES, pairLabel } from './categories/category-labels';
@@ -29,6 +29,7 @@ export class TransactionTextComponent {
   @Input() hidden = false;
   readonly pairLabel = pairLabel;
   readonly paymentText = paymentText;
+  readonly wholeOf = wholeOf;
 
   get label(): string {
     const {move, shop, partner, kind} = this.transaction;
@@ -54,7 +55,7 @@ export class TransactionTextComponent {
   }
 
   categoryText(category: Category): string {
-    return this.lacksPlace ? `${categoryName(category)} · ${t('categories.investedIn')}` : choiceName(category, this.transaction.investedIn);
+    return this.lacksPlace ? `${fullName(category, this.categories)} · ${t('categories.investedIn')}` : choiceName(category, this.categories, this.transaction.investedIn);
   }
 
   /** The place of an investment matters for the net worth, so it is needed for an excluded one too. */

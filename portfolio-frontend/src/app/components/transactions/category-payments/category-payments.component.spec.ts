@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { setLanguage } from '../../../core/i18n/i18n';
-import { CategoryPayments } from '../../services/cash-flow.service';
+import { CategoryPayments, SubcategoryAmount } from '../../services/cash-flow.service';
 import { CategoryPaymentsComponent } from './category-payments.component';
 
 @Component({standalone: true, template: ''})
@@ -17,8 +17,8 @@ describe('CategoryPaymentsComponent', () => {
   let page: HTMLElement;
 
   const DECEMBER = 'from=2026-12-01&to=2026-12-31';
-  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
-  const shopping = {id: 22, name: null, standard: 'SHOPPING', type: 'SPENDING', fixed: false, transactions: 0};
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const shopping = {id: 22, name: null, standard: 'SHOPPING', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
   const market = {
     converted: -2500 as number | null,
     transaction: {
@@ -31,7 +31,8 @@ describe('CategoryPaymentsComponent', () => {
   const abroad = {converted: -4000, transaction: {...market.transaction, id: 11, shop: 'Night Market', amount: -10.5, fee: 0, currency: 'EUR', accountName: 'Euros'}};
   const december = {
     from: '2026-12-01', to: '2026-12-31', currency: 'HUF', accountName: null as string | null,
-    category: {id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 6500},
+    category: {id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 6500, own: 6500, subcategories: [] as SubcategoryAmount[]},
+    subcategory: null as SubcategoryAmount | null,
     usual: {months: ['2026-09', '2026-11'], amount: 5000} as CategoryPayments['usual'],
     months: [{month: '2026-11', amount: 13000, complete: true, leftOut: 0}, {month: '2026-12', amount: 6500, complete: false, leftOut: 1}],
     incomplete: [] as CategoryPayments['incomplete'], withoutRate: 0, oldRateDay: null as string | null, payments: [abroad, market], more: false

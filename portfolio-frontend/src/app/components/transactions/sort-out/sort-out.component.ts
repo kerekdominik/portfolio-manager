@@ -212,7 +212,7 @@ export class SortOutComponent implements OnInit {
       return t('sortOut.decideEachTime');
     }
     const category = this.categories.find(({id}) => id === choice.categoryId);
-    return category ? choiceName(category, choice.investedIn) : '';
+    return category ? choiceName(category, this.categories, choice.investedIn) : '';
   }
 
   /** The list is loaded again after each change, because the server knows what is left. */

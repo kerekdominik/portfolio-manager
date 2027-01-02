@@ -1,5 +1,5 @@
 import { ParamMap } from '@angular/router';
-import { categoryName } from '../../../shared/category-name/category-name';
+import { fullName } from '../../../shared/category-name/category-name';
 import { FIRST_DAY, isValid } from '../../../shared/cash-flow/period';
 import { Category } from '../../services/category.service';
 import { paramsOf, SearchText, TransactionFilter, TRANSACTION_ORDERS, TransactionOrder } from '../../services/statement.service';
@@ -60,7 +60,7 @@ export function filtersInUse(filter: TransactionFilter): string[] {
 export function searchOf(typed: string, categories: Category[]): SearchText | null {
   const text = typed.trim();
   const simple = simplified(text);
-  return text ? {text, categories: categories.filter(category => simplified(categoryName(category)).includes(simple)).map(({id}) => id)} : null;
+  return text ? {text, categories: categories.filter(category => simplified(fullName(category, categories)).includes(simple)).map(({id}) => id)} : null;
 }
 
 /** Without accents and capital letters. TransactionSearchService does the same with the other names. */

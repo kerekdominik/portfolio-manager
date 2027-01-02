@@ -138,7 +138,15 @@ export interface CategoryChange extends Pick<Category, 'id' | 'name' | 'standard
 }
 
 export interface CategoryAmount extends Pick<Category, 'id' | 'name' | 'standard' | 'fixed'> {
-  /** negative if more was given back than spent, or than came in */
+  /** with its subcategories. Negative if more was given back than spent, or than came in */
+  amount: number;
+  /** what is in the category itself. Only for this part is the category fixed or flexible */
+  own: number;
+  /** those with transactions, the largest first */
+  subcategories: SubcategoryAmount[];
+}
+
+export interface SubcategoryAmount extends Pick<Category, 'id' | 'name' | 'fixed'> {
   amount: number;
 }
 
@@ -158,8 +166,10 @@ export interface CategoryPayments {
   currency: string;
   /** null for all accounts of the view */
   accountName: string | null;
-  /** its amount is of all payments, not only of those on this page */
+  /** the whole one, also if the payments are of one of its subcategories. Amounts are of all payments, not only of those on this page */
   category: CategoryAmount;
+  /** the one the payments are of, also if it has none. Null if they are of the whole category */
+  subcategory: SubcategoryAmount | null;
   /** the average of the complete ones of the three months before. Null if there is nothing to compare with */
   usual: { months: string[]; amount: number } | null;
   /** up to six until the end of the period, the oldest first */

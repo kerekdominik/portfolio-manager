@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationCancel, NavigationEnd, NavigationError, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
-import { Changes, NetWorth } from '../services/cash-flow.service';
+import { Changes, NetWorth, SubcategoryAmount } from '../services/cash-flow.service';
 import { setLanguage } from '../../core/i18n/i18n';
 import { routes } from '../../app-routing.module';
 
@@ -24,8 +24,8 @@ describe('CashFlowComponent', () => {
   const december = {
     from: '2026-12-01', to: '2026-12-31', currency: 'HUF', transactions: 8, moneyIn: 600000, moneyOut: 450000.4, saved: 149999.6,
     savingsRate: 0.25 as number | null, invested: 80000, fees: 120,
-    spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500}],
-    income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000}],
+    spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000, own: 300000, subcategories: [] as SubcategoryAmount[]}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500, own: -500, subcategories: [] as SubcategoryAmount[]}],
+    income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000, own: 600000, subcategories: [] as SubcategoryAmount[]}],
     withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, excluded: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
     incomplete: [] as { accountId: number; months: string[] }[],
     months: [{month: '2026-11', moneyIn: 500000, moneyOut: 1000000, complete: true, leftOut: 0}, {month: '2026-12', moneyIn: 600000, moneyOut: 450000.4, complete: false, leftOut: 2}],
@@ -593,7 +593,7 @@ describe('CashFlowComponent', () => {
     const joint = {
       hasJointAccount: true, accounts: [ours], savingsRate: null, invested: 0, moneyIn: 700000, saved: 249999.6,
       contributions: {byUser: 400000, byOthers: 200000}, balance: {amount: 1234567.4, accounts: [{accountId: 3, day: '2026-12-14', amount: 1234567.4, converted: 1234567.4}]},
-      income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 100000}],
+      income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 100000, own: 100000, subcategories: [] as SubcategoryAmount[]}],
       months: [{month: '2026-11', moneyIn: 0, moneyOut: 0, complete: false, leftOut: 0, contributions: {byUser: -50, byOthers: 100}},
         {month: '2026-12', moneyIn: 700000, moneyOut: 450000.4, complete: true, leftOut: 0, contributions: {byUser: 400000, byOthers: 200000}}]
     } as unknown as Partial<typeof december>;
