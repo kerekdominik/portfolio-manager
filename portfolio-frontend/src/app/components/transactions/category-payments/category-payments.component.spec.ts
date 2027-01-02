@@ -464,8 +464,16 @@ describe('CategoryPaymentsComponent', () => {
       expect(text('h1')).toBe('Car › Fuel');
       expect(text('.total')).toBe('Ft 0');
       expect(text('.empty')).toBe('There are no payments of this category in this period.');
-      expect(parts()).toEqual(['Whole category Ft 43,000', 'Fuel Ft 0']);
+      expect(parts()).toEqual(['Whole category Ft 43,000', 'Fuel Ft 0', 'Leasing Ft 0']);
       expect(links()[0]).toBe(`/cash-flow/category/40?${DECEMBER}`);
+    });
+
+    it('also links to one without a figure in the period, whose payments can be excluded or of other months', async () => {
+      await start(40, {...whole, category: {...whole.category, subcategories: [amounts.leasing]}});
+      expect(parts()).toEqual(['Whole category Ft 43,000', 'Leasing Ft 40,000', 'Fuel Ft 0']);
+      await narrow('Fuel');
+      flush(41, {...ofFuel, subcategory: {...amounts.fuel, amount: 0}});
+      expect(text('h1')).toBe('Car › Fuel');
     });
 
     it('can be left again after an error', async () => {

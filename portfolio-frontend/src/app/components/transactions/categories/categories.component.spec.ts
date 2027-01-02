@@ -306,7 +306,8 @@ describe('CategoriesComponent', () => {
       press('Leasing', '.delete');
       expect(page.querySelector('.deletion')!.textContent).toContain('Delete the category Car › Leasing?');
       click('.confirm');
-      http.expectOne('/api/categories/42').flush(null);
+      // no transactions, but shops can be remembered for it
+      http.expectOne('/api/categories/42?moveTo=40').flush(null);
       respond(housing, car);
     });
 

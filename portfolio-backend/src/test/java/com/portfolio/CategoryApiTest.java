@@ -280,13 +280,6 @@ class CategoryApiTest extends StatementApiSupport {
         return "{\"name\":\"%s\",\"type\":\"%s\",\"fixed\":%b,\"parentId\":%d}".formatted(name, type, fixed, parent);
     }
 
-    private long createIn(long parent, String name, String token) throws Exception {
-        HttpResponse<String> response = post(category(name, "SPENDING", false, parent), token);
-        assertEquals(201, response.statusCode(), response.body());
-        assertEquals(parent, json.readTree(response.body()).path("parentId").asLong());
-        return json.readTree(response.body()).path("id").asLong();
-    }
-
     private HttpResponse<String> change(long id, String body, String token) throws Exception {
         return put("/api/categories/" + id, body, token);
     }
@@ -307,9 +300,9 @@ class CategoryApiTest extends StatementApiSupport {
         long transport = standard("TRANSPORT", token);
         long car = create("Car", token);
         create("Zoo", token);
-        createIn(car, "service", token);
-        createIn(car, "Fuel", token);
-        createIn(transport, "Fuel", token);
+        subcategory("service", car, token);
+        subcategory("Fuel", car, token);
+        subcategory("Fuel", transport, token);
         create("Fuel", token);
 
         JsonNode list = get("/api/categories", token);
@@ -328,9 +321,9 @@ class CategoryApiTest extends StatementApiSupport {
     void aSubcategoryGoesOnlyWhereItFits() throws Exception {
         String token = signUp();
         long car = create("Car", token);
-        long fuel = createIn(car, "Fuel", token);
+        long fuel = subcategory("Fuel", car, token);
         long travel = create("Travel", token);
-        createIn(travel, "fuel", token);
+        subcategory("fuel", travel, token);
         create("Service", token);
         long foreign = create("Theirs", signUp());
 
@@ -352,7 +345,7 @@ class CategoryApiTest extends StatementApiSupport {
     @Test
     void subcategoriesOfSomeoneElseCannotBeUsed() throws Exception {
         String token = signUp();
-        long fuel = createIn(standard("TRANSPORT", token), "Fuel", token);
+        long fuel = subcategory("Fuel", standard("TRANSPORT", token), token);
         String stranger = signUp();
         saveConfirmed(HEADER + COFFEE, NEW_CURRENT, stranger);
         long pets = create("Pets", stranger);
@@ -363,7 +356,7 @@ class CategoryApiTest extends StatementApiSupport {
         assertEquals(404, correct(transactions(stranger).get(0), fuel, true, stranger).statusCode());
         assertEquals(404, delete("/api/categories/" + pets + "?moveTo=" + fuel, stranger).statusCode());
         // the name is free for them too
-        createIn(standard("TRANSPORT", stranger), "Fuel", stranger);
+        subcategory("Fuel", standard("TRANSPORT", stranger), stranger);
     }
 
     @Test
@@ -394,7 +387,7 @@ class CategoryApiTest extends StatementApiSupport {
     void aShopIsRememberedForASubcategory() throws Exception {
         String token = signUp();
         saveConfirmed(HEADER + COFFEE, NEW_CURRENT, token);
-        long coffee = createIn(standard("EATING_OUT", token), "Coffee", token);
+        long coffee = subcategory("Coffee", standard("EATING_OUT", token), token);
         assertEquals(200, correct(transactions(token).get(0), coffee, true, token).statusCode());
 
         assertEquals(coffee, part(preview(HEADER + COFFEE_AGAIN, null, token), 0).path("rows").get(0).path("categoryId").asLong());
@@ -422,7 +415,7 @@ class CategoryApiTest extends StatementApiSupport {
         String token = signUp();
         saveConfirmed(HEADER + COFFEE + TEA, NEW_CURRENT, token);
         long car = create("Car", token);
-        long fuel = createIn(car, "Fuel", token);
+        long fuel = subcategory("Fuel", car, token);
         long groceries = standard("GROCERIES", token);
         correct(transactions(token).get(0), fuel, true, token);
 
@@ -437,7 +430,7 @@ class CategoryApiTest extends StatementApiSupport {
         assertEquals(car, get("/api/remembered-categories", token).get(0).path("categoryId").asLong());
 
         // the other way round a subcategory can be chosen for the transactions of a category
-        long snacks = createIn(groceries, "Snacks", token);
+        long snacks = subcategory("Snacks", groceries, token);
         assertEquals(204, delete("/api/categories/" + car + "?moveTo=" + snacks, token).statusCode());
         assertEquals(Arrays.asList(snacks, null), categories(transactions(token)));
     }

@@ -202,9 +202,10 @@ export class CategoryPaymentsComponent implements OnInit {
     rememberAmountsHidden(this.hidden);
   }
 
-  /** What the links narrow the payments to: those with payments in the period, and the chosen one in any case. */
-  subcategoriesOf({category: {subcategories}, subcategory}: CategoryPayments): SubcategoryAmount[] {
-    return !subcategory || subcategories.some(({id}) => id === subcategory.id) ? subcategories : [...subcategories, subcategory];
+  /** What the links narrow the payments to. Those without a figure in the period come last, as their payments can be excluded. */
+  subcategoriesOf({category: {id: categoryId, subcategories}}: CategoryPayments): SubcategoryAmount[] {
+    const others = this.categories.filter(({id, parentId}) => parentId === categoryId && !subcategories.some(one => one.id === id));
+    return [...subcategories, ...others.map(({id, name, fixed}) => ({id, name, fixed, amount: 0}))];
   }
 
   private idsOf(found: CategoryPayments): number[] {

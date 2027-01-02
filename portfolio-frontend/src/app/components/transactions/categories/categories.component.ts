@@ -119,7 +119,8 @@ export class CategoriesComponent implements OnInit {
   askToDelete(category: Category): void {
     this.close();
     this.deleted = category;
-    this.moveTo = category.transactions ? category.parentId : null;
+    // also without transactions, so that what is remembered for a subcategory is kept
+    this.moveTo = category.parentId;
   }
 
   close(): void {

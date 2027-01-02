@@ -403,9 +403,9 @@ describe('UploadComponent', () => {
 
   it('marks the rows that need a category', () => {
     choose();
-    preview(current(1, shop(0, 'Bean Cafe', 0), shop(1, 'Pet Shop', 1, 24), row('Old Shop', 'SAVED')));
+    preview(current(1, shop(0, 'Bean Cafe', 0), shop(1, 'Pet Shop', 1, 22), shop(2, 'Feed Shop', 2, 24), row('Old Shop', 'SAVED')));
 
-    expect(categories()).toEqual(['', '24']);
+    expect(categories()).toEqual(['', '22', '24']);
     expect(text('.uncategorised')).toContain('1 row needs a category');
     expect(page.querySelectorAll('.needs-category')).toHaveSize(1);
     expect(Array.from(page.querySelectorAll('.category optgroup option'), option => option.textContent!.trim()).slice(0, 3)).toEqual(['Groceries', 'Pets', 'Pets › Food']);

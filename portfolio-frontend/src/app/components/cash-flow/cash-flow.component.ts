@@ -229,7 +229,7 @@ export class CashFlowComponent implements OnInit {
     }));
   }
 
-  /** What is fixed or what is flexible. A category says it only for its own part, its subcategories for theirs. The fees are neither. */
+  /** What is fixed or what is flexible. A category says it only for what is in the category itself, each subcategory for itself. The fees are neither. */
   spent(flow: CashFlow, fixed: boolean): number {
     return flow.spending.flatMap(category => [{fixed: category.fixed, amount: category.own}, ...category.subcategories])
       .filter(part => part.fixed === fixed).reduce((total, {amount}) => total + amount, 0);
