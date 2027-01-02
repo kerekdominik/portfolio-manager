@@ -1,6 +1,7 @@
 package com.portfolio.dto;
 
 import com.portfolio.dto.CashFlowDto.CategoryAmountDto;
+import com.portfolio.dto.CashFlowDto.SubcategoryAmountDto;
 import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.entity.enums.MainCurrency;
 
@@ -10,11 +11,12 @@ import java.time.YearMonth;
 import java.util.List;
 
 /**
- * The transactions that make up the figure of a category in the cash flow of a period.
+ * The transactions that make up the figure of a category or a subcategory in the cash flow of a period.
  *
  * @param currency    the main currency, which all amounts but those of the transactions are in
  * @param accountName the account the figures are of, null for all of the view
- * @param category    with its figure, which is of all payments and not only of those on this page
+ * @param category    the whole one with its figure, which is of all payments and not only of those on this page
+ * @param subcategory with its figure if the payments are only those of a subcategory, otherwise null. All that follows is then of it alone
  * @param usual       null unless the period is one month of the calendar and there are complete ones to compare it with
  * @param months      up to six until the end of the period or of the data, the oldest first
  * @param incomplete  the months of the period for which the data of an account is missing or ends early
@@ -24,6 +26,7 @@ import java.util.List;
  * @param more        whether there is another page
  */
 public record CategoryPaymentsDto(LocalDate from, LocalDate to, MainCurrency currency, String accountName, CategoryAmountDto category,
+                                  SubcategoryAmountDto subcategory,
                                   UsualDto usual, List<CategoryMonthDto> months, List<IncompleteAccountDto> incomplete, int withoutRate,
                                   LocalDate oldRateDay, List<PaymentDto> payments, boolean more) {
 

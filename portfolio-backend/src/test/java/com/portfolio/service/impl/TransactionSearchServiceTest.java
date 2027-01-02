@@ -7,12 +7,15 @@ import com.portfolio.dto.statement.TransactionFilterDto.Sort;
 import com.portfolio.dto.statement.TransactionPageDto;
 import com.portfolio.entity.BankAccount;
 import com.portfolio.entity.BankTransaction;
+import com.portfolio.entity.Category;
 import com.portfolio.entity.StatementImport;
 import com.portfolio.entity.User;
 import com.portfolio.entity.enums.Bank;
+import com.portfolio.entity.enums.CategoryType;
 import com.portfolio.entity.enums.MainCurrency;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.mapper.BankMapper;
+import com.portfolio.mapper.BankMapper.CategoryOfTransaction;
 import com.portfolio.repository.CategoryRepository;
 import com.portfolio.service.impl.ExchangeRateService.DayRate;
 import org.junit.jupiter.api.BeforeEach;
@@ -73,6 +76,10 @@ class TransactionSearchServiceTest {
 
     /** Each one is a day older than the one before. */
     private TransactionDto transaction(String shop, String amount, String currency) {
+        return MAPPER.toDto(bankTransaction(shop, amount, currency), null, null, null, null, null);
+    }
+
+    private BankTransaction bankTransaction(String shop, String amount, String currency) {
         BankAccount account = new BankAccount(user, Bank.REVOLUT, currency, currency, false);
         LocalDate day = LAST_DAY.minusDays(lastId);
         BankTransaction transaction = new BankTransaction(new StatementImport(account, Instant.EPOCH, day, day, 1), "fingerprint");
@@ -81,7 +88,7 @@ class TransactionSearchServiceTest {
         transaction.setAmount(new BigDecimal(amount));
         transaction.setStartedAt(day.atStartOfDay());
         transaction.setCompletedAt(day.atStartOfDay());
-        return MAPPER.toDto(transaction, null, null, null, null, null);
+        return transaction;
     }
 
     private void saved(List<TransactionDto> newestFirst) {
@@ -145,9 +152,37 @@ class TransactionSearchServiceTest {
 
     @Test
     void aCategoryOfSomeoneElseIsNotFound() {
-        when(categories.findAvailable(7L, user)).thenReturn(Optional.empty());
+        when(categories.findAvailable(user)).thenReturn(List.of(category(6, null)));
         TransactionFilterDto filter = new TransactionFilterDto(null, null, null, null, 7L, null, null, null, null, null);
 
         assertThrows(NotFoundException.class, () -> service.search(user, filter, SearchTextDto.NONE, 0));
+    }
+
+    private Category category(long id, Category parent) {
+        Category category = new Category(user, "Category " + id, CategoryType.SPENDING, false);
+        category.setId(id);
+        category.setParent(parent);
+        return category;
+    }
+
+    private TransactionDto inCategory(String shop, long categoryId) {
+        BankTransaction transaction = bankTransaction(shop, "-1", "HUF");
+        return MAPPER.toDto(transaction, null, new CategoryOfTransaction(categoryId, null, null, false, null), null, null, null);
+    }
+
+    private List<String> shopsOf(long categoryId) {
+        TransactionFilterDto filter = new TransactionFilterDto(null, null, null, null, categoryId, null, null, null, null, null);
+        return service.search(user, filter, SearchTextDto.NONE, 0).transactions().stream().map(TransactionDto::shop).toList();
+    }
+
+    @Test
+    void aCategoryFindsThoseOfItsSubcategoriesToo() {
+        Category car = category(5, null);
+        when(categories.findAvailable(user)).thenReturn(List.of(car, category(6, car), category(7, car), category(8, null)));
+        saved(List.of(inCategory("car", 5), inCategory("fuel", 6), inCategory("service", 7), inCategory("pets", 8), transaction("none", "-1", "HUF")));
+
+        assertEquals(List.of("car", "fuel", "service"), shopsOf(5));
+        assertEquals(List.of("fuel"), shopsOf(6));
+        assertEquals(List.of("pets"), shopsOf(8));
     }
 }

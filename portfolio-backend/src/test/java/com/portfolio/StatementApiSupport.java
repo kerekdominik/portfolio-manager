@@ -171,6 +171,14 @@ abstract class StatementApiSupport {
         return json.readTree(send(to(path).GET(), token).body());
     }
 
+    /** @return the id of a new subcategory of a spending category */
+    protected long subcategory(String name, long parent, String token) throws Exception {
+        HttpResponse<String> response = send(to("/api/categories").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(
+                "{\"name\":\"%s\",\"type\":\"SPENDING\",\"fixed\":false,\"parentId\":%d}".formatted(name, parent))), token);
+        assertEquals(201, response.statusCode(), response.body());
+        return json.readTree(response.body()).path("id").asLong();
+    }
+
     protected long onlyAccount(String token) throws Exception {
         JsonNode list = get("/api/bank-accounts", token);
         assertEquals(1, list.size());

@@ -6,6 +6,7 @@ import com.portfolio.dto.statement.TransactionDto;
 import com.portfolio.dto.statement.TransactionFilterDto;
 import com.portfolio.dto.statement.TransactionFilterDto.Direction;
 import com.portfolio.dto.statement.TransactionPageDto;
+import com.portfolio.entity.Category;
 import com.portfolio.entity.User;
 import com.portfolio.exception.NotFoundException;
 import com.portfolio.repository.CategoryRepository;
@@ -55,38 +56,49 @@ public class TransactionSearchService {
     private final PaidBackService paidBack;
 
     public TransactionPageDto search(User user, TransactionFilterDto filter, SearchTextDto search, int page) {
-        check(user, filter);
+        check(filter);
         // not by an annotation, whose exception has the text and is logged
         if (search.text().length() > LONGEST_TEXT) {
             throw refused("The text is too long");
         }
+        Predicate<TransactionDto> fitting = isIn(user, filter.category()).and(fits(filter)).and(has(search));
         List<TransactionDto> found = sorted(user, filter.sort(),
-                transactions.listed(user, filter.account(), filter.withoutCategory()).stream().filter(fits(filter).and(has(search))).toList());
+                transactions.listed(user, filter.account(), filter.withoutCategory()).stream().filter(fitting).toList());
         long before = (long) page * PAGE_SIZE;
         List<TransactionDto> shown = found.stream().skip(before).limit(PAGE_SIZE).toList();
         return new TransactionPageDto(shown, found.size() > before + PAGE_SIZE, found.size(), paidBack.suggestions(user, shown));
     }
 
-    private void check(User user, TransactionFilterDto filter) {
+    private static void check(TransactionFilterDto filter) {
         if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
             throw refused("The first day must not be after the last day");
         }
         if (filter.smallest() != null && filter.largest() != null && filter.smallest().compareTo(filter.largest()) > 0) {
             throw refused("The smallest amount must not be more than the largest one");
         }
-        if (filter.category() != null && categories.findAvailable(filter.category(), user).isEmpty()) {
+    }
+
+    /** @param chosen a category, which has its subcategories too, or a subcategory. Null if everything fits */
+    private Predicate<TransactionDto> isIn(User user, Long chosen) {
+        if (chosen == null) {
+            return one -> true;
+        }
+        Set<Long> among = categories.findAvailable(user).stream().filter(category -> category.isPartOf(chosen)).map(Category::getId)
+                .collect(Collectors.toSet());
+        if (among.isEmpty()) {
             throw new NotFoundException("Category not found");
         }
+        return one -> one.categoryId() != null && among.contains(one.categoryId());
     }
 
     private static ResponseStatusException refused(String reason) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
     }
 
+    /** Without the category. */
     private static Predicate<TransactionDto> fits(TransactionFilterDto filter) {
         return when(filter.from(), (one, from) -> !one.day().isBefore(from))
                 .and(when(filter.to(), (one, to) -> !one.day().isAfter(to)))
-                .and(when(filter.category(), (one, category) -> category.equals(one.categoryId())))
                 .and(one -> !filter.excluded() || one.excluded())
                 .and(when(filter.direction(), (one, direction) -> one.amount().signum() == (direction == Direction.IN ? 1 : -1)))
                 .and(when(filter.smallest(), (one, smallest) -> one.amount().abs().compareTo(smallest) >= 0))

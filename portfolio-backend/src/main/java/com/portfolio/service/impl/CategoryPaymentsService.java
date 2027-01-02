@@ -25,7 +25,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/** The transactions behind the figure of a category in the cash flow. */
+/** The transactions behind the figure of a category in the cash flow, or of one of its subcategories only. */
 @Service
 @RequiredArgsConstructor
 public class CategoryPaymentsService {
@@ -63,6 +63,7 @@ public class CategoryPaymentsService {
                 .orElseThrow(() -> new NotFoundException("Category not found"));
     }
 
+    /** @param category whose payments are listed. The figure of its whole category is given too if it is a subcategory */
     private CategoryPaymentsDto payments(User user, Category category, CashFlowData data, Long accountId, int page) {
         long categoryId = category.getId();
         Period period = data.period();
@@ -71,7 +72,9 @@ public class CategoryPaymentsService {
         List<BankTransaction> found = entries.newestFirst(period);
         return new CategoryPaymentsDto(period.from(), period.to(), user.getMainCurrency(),
                 accountId == null ? null : data.chosen().get(0).getName(),
-                mapper.toAmount(category, rounded(totals.amount(categoryId))), usual(entries, data.compared(), categoryId),
+                data.entries().totals(period).whole(category.whole()).toDto(mapper),
+                category.isSubcategory() ? mapper.toSubcategoryAmount(category, rounded(totals.amount(categoryId))) : null,
+                usual(entries, data.compared(), categoryId),
                 data.shown().stream().map(month -> month(entries.totals(Period.of(month)), month, data.isComplete(month), categoryId)).toList(),
                 incomplete(data), totals.withoutRate(), totals.oldRateDay(), page(user, entries, found, page),
                 found.size() > (page + 1L) * PAGE_SIZE);

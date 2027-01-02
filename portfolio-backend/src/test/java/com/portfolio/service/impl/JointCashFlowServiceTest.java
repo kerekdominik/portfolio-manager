@@ -290,4 +290,32 @@ class JointCashFlowServiceTest {
         assertEquals(new BigDecimal("500.00"), balance().amount());
         assertNull(balance().accounts().get(1).day());
     }
+
+    private BankTransaction inSubcategoryOf(StandardCategory parent, String amount) {
+        BankTransaction transaction = transaction(TransactionKind.TRANSFER, "2026-11-05", amount, null);
+        Category whole = category(parent);
+        Category subcategory = new Category(user, "Part", whole.getType(), false);
+        subcategory.setId(100L + parent.ordinal());
+        subcategory.setParent(whole);
+        transaction.setCategory(subcategory);
+        return transaction;
+    }
+
+    @Test
+    void testASubcategoryCountsOnAJointAccountLikeItsCategory() {
+        CashFlowDto flow = november(
+                // paid in by others, whatever part of these it is called
+                inSubcategoryOf(StandardCategory.JOINT_ACCOUNT, "2"), inSubcategoryOf(StandardCategory.OWN_TRANSFER, "10"),
+                // went back to the user
+                inSubcategoryOf(StandardCategory.OWN_TRANSFER, "-30"),
+                inSubcategoryOf(StandardCategory.SALARY, "100"), inSubcategoryOf(StandardCategory.GROCERIES, "20"),
+                inSubcategoryOf(StandardCategory.INVESTING, "-50"));
+
+        assertEquals(contributions("-30.00", "12.00"), flow.contributions());
+        assertEquals(List.of("SALARY 100.00 0.00"), flow.income().stream().map(one -> one.standard() + " " + one.amount() + " " + one.own()).toList());
+        assertEquals(List.of("INVESTING 50.00 0.00", "GROCERIES -20.00 0.00"),
+                flow.spending().stream().map(one -> one.standard() + " " + one.amount() + " " + one.own()).toList());
+        assertEquals(new BigDecimal("30.00"), flow.moneyOut());
+        assertEquals(new BigDecimal("0.00"), flow.invested());
+    }
 }

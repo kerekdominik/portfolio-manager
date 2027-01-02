@@ -263,4 +263,22 @@ class TransactionSearchApiTest extends StatementApiSupport {
                 .POST(HttpRequest.BodyPublishers.ofString("""
                         {"name":"Pets","type":"SPENDING","fixed":false}""")), token).body()).path("id").asLong();
     }
+
+    @Test
+    void aCategoryFindsItsSubcategoriesToo() throws Exception {
+        String token = withTwoAccounts();
+        long groceries = category("GROCERIES", token);
+        long bakery = subcategory("Bakery", groceries, token);
+        for (String shop : List.of("Corner Market", "Early Bakery")) {
+            put("/api/transactions/" + id(shop, token) + "/category",
+                    "{\"categoryId\":%d,\"all\":false}".formatted(shop.equals("Early Bakery") ? bakery : groceries), token);
+        }
+
+        assertEquals(2, listed("category=" + groceries, token).size());
+        assertEquals(List.of("Early Bakery"), listed("category=" + bakery, token));
+        assertEquals(List.of("Early Bakery"), names(json.readTree(search("category=" + groceries, "{\"text\":\"early\"}", token).body())));
+        String stranger = signUp();
+        assertEquals(404, status("category=" + bakery, stranger));
+        assertEquals(200, status("category=" + groceries, stranger));
+    }
 }

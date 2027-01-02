@@ -2,10 +2,12 @@ package com.portfolio;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.portfolio.entity.BankAccount;
+import com.portfolio.entity.BankTransaction;
 import com.portfolio.entity.ExchangeRate;
 import com.portfolio.entity.HoldingSnapshot;
 import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
+import com.portfolio.entity.enums.StandardCategory;
 import com.portfolio.repository.ExchangeRateRepository;
 import com.portfolio.repository.HoldingSnapshotRepository;
 import com.portfolio.repository.StockRepository;
@@ -18,6 +20,7 @@ import java.math.BigDecimal;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -792,5 +795,79 @@ class CashFlowApiTest extends StatementApiSupport {
         assertEquals("-2000.0 0.0", contributions(flow));
         assertEquals(0, flow.path("moneyOut").asDouble());
         assertEquals(700, flow.at("/balance/amount").asDouble());
+    }
+
+    private void categorise(String shop, long category, String token) throws Exception {
+        for (JsonNode transaction : get("/api/transactions", token).path("transactions")) {
+            if (transaction.path("shop").asText().equals(shop)) {
+                assertEquals(200, put("/api/transactions/" + transaction.path("id").asLong() + "/category",
+                        "{\"categoryId\":%d,\"all\":false}".formatted(category), token).statusCode());
+            }
+        }
+    }
+
+    @Test
+    void aCategoryShowsWhatItIsMadeOf() throws Exception {
+        String token = signUp();
+        long transport = standard("TRANSPORT", token);
+        long fuel = subcategory("Fuel", transport, token);
+        long tickets = subcategory("Tickets", transport, token);
+        long unused = subcategory("Unused", transport, token);
+        saveWith(account("Everyday", "HUF", false), token, List.of(
+                row("Card Payment", "2026-12-01 08:00:00", "Bean Petrol", "-900.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-02 08:00:00", "Bean Tram", "-350.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-03 08:00:00", "Bean Taxi", "-200.00", "0.00", "HUF"),
+                row("Card Payment", "2026-12-04 08:00:00", "Corner Market", "-1000.00", "0.00", "HUF")),
+                "TRANSPORT", "TRANSPORT", "TRANSPORT", "GROCERIES");
+        JsonNode flat = get(DECEMBER, token);
+        assertEquals("[]", flat.at("/spending/0/subcategories").toString());
+        assertEquals(1_450, flat.at("/spending/0/own").asDouble());
+
+        categorise("Bean Petrol", fuel, token);
+        categorise("Bean Tram", tickets, token);
+
+        JsonNode flow = get(DECEMBER, token);
+        assertEquals(2_450, flow.path("moneyOut").asDouble());
+        assertEquals(List.of(transport, standard("GROCERIES", token)), StreamSupport.stream(flow.path("spending").spliterator(), false)
+                .map(one -> one.path("id").asLong()).toList());
+        JsonNode whole = flow.at("/spending/0");
+        assertEquals("1450.0 200.0", whole.path("amount").asDouble() + " " + whole.path("own").asDouble());
+        assertEquals("[{\"id\":%d,\"name\":\"Fuel\",\"fixed\":false,\"amount\":900.0},{\"id\":%d,\"name\":\"Tickets\",\"fixed\":false,\"amount\":350.0}]"
+                .formatted(fuel, tickets), whole.path("subcategories").toString());
+
+        JsonNode all = get(payments(transport, ""), token);
+        assertEquals(whole, all.path("category"));
+        assertTrue(all.path("subcategory").isNull());
+        assertEquals(3, all.path("payments").size());
+        JsonNode narrowed = get(payments(fuel, ""), token);
+        assertEquals(whole, narrowed.path("category"));
+        assertEquals(whole.at("/subcategories/0"), narrowed.path("subcategory"));
+        assertEquals(List.of("2026-12-01 -900.0 HUF -900.0"), amounts(narrowed.path("payments")));
+        assertEquals(0, get(payments(unused, ""), token).at("/subcategory/amount").asDouble());
+        assertEquals(404, status(payments(fuel, ""), signUp()));
+    }
+
+    /** So that nothing is loaded for each transaction. */
+    @Test
+    void theCategoryOfASubcategoryComesWithTheTransaction() throws Exception {
+        String token = signUp();
+        long fuel = subcategory("Fuel", standard("TRANSPORT", token), token);
+        saveWith(account("Everyday", "HUF", false), token, List.of(
+                row("Card Payment", "2026-12-01 08:00:00", "Bean Petrol", "-900.00", "0.00", "HUF"),
+                row("Transfer", "2026-12-02 08:00:00", "Transfer from Invented Person", "450.00", "0.00", "HUF")));
+        categorise("Bean Petrol", fuel, token);
+        List<BankAccount> chosen = List.of(accounts.findById(accountId("Everyday", token)).orElseThrow());
+        LocalDateTime from = LocalDateTime.of(2026, 12, 1, 0, 0);
+        List<BankTransaction> listed = transactions.findListed(chosen, false);
+        assertEquals(204, put("/api/transactions/" + listed.get(0).getId() + "/paid-back-for",
+                "{\"paymentId\":%d}".formatted(listed.get(1).getId()), token).statusCode());
+
+        assertEquals(StandardCategory.TRANSPORT, listed.get(1).getCategory().whole().getStandard());
+        assertEquals(StandardCategory.TRANSPORT, transactions.findCompletedBetween(chosen, from, from.plusDays(1)).get(0).getCategory().whole().getStandard());
+        assertEquals(StandardCategory.TRANSPORT, transactions.findPaidBack(chosen.get(0).getUser()).get(0).getPaidBackFor().getCategory().whole().getStandard());
+        // what was paid back lowers the subcategory and its category
+        JsonNode whole = get(DECEMBER, token).at("/spending/0");
+        assertEquals("450.0 0.0 450.0", whole.path("amount").asDouble() + " " + whole.path("own").asDouble() + " " + whole.at("/subcategories/0/amount").asDouble());
+        assertEquals(2, get(payments(fuel, ""), token).path("payments").size());
     }
 }
