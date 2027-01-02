@@ -146,20 +146,22 @@ describe('Sankey', () => {
       expect(sankeyOf(flow({income: [own('Job', 300)], spending: [own('Rent', 300)]}))!.canBeSplit).toBeFalse();
     });
 
-    it('goes on from a category to its parts, next to it', () => {
+    it('goes on from a category to its parts, below its name', () => {
       const {height, moneyTop, sources, uses, parts} = sankeyOf(carAndRent(), true)!;
 
-      // the parts are 66 + 4, 44 + 4 and 44 high, the category 132
-      expect([height, moneyTop]).toEqual([257, 18.5]);
-      expect(middles(sources)).toEqual([128.5]);
-      expect(middles(uses)).toEqual([81, 180, 235]);
-      expect(uses[0].path).toBe('M100,15.0 C75,15.0 75,18.5 50,18.5 L50,150.5 C75,150.5 75,147.0 100,147.0 Z');
+      // Car: 44 for its name, 132 and 4. Then 66 + 4, and 44 for the name of what is 22
+      expect([height, moneyTop]).toEqual([294, 37]);
+      expect(middles(sources)).toEqual([147]);
+      expect(middles(uses)).toEqual([22, 215, 272]);
+      expect(uses.map(({top, goesOn}) => [Math.round(top), goesOn])).toEqual([[44, true], [182, false], [261, false]]);
+      expect(uses[0].path).toBe('M100,44.0 C75,44.0 75,37.0 50,37.0 L50,169.0 C75,169.0 75,176.0 100,176.0 Z');
+      // the parts are 66 + 4, 44 + 4 and 44 high, and their middle is that of the band
       expect(lines(parts)).toEqual(['S300 300', 'S200 200', 'Without a subcategory 100']);
-      expect(middles(parts)).toEqual([35, 94, 140]);
+      expect(middles(parts)).toEqual([64, 123, 169]);
       expect(parts.map(({path}) => path)).toEqual([
-        'M100,2.0 C50,2.0 50,15.0 0,15.0 L0,81.0 C50,81.0 50,68.0 100,68.0 Z',
-        'M100,72.0 C50,72.0 50,81.0 0,81.0 L0,125.0 C50,125.0 50,116.0 100,116.0 Z',
-        'M100,129.0 C50,129.0 50,125.0 0,125.0 L0,147.0 C50,147.0 50,151.0 100,151.0 Z'
+        'M100,31.0 C50,31.0 50,44.0 0,44.0 L0,110.0 C50,110.0 50,97.0 100,97.0 Z',
+        'M100,101.0 C50,101.0 50,110.0 0,110.0 L0,154.0 C50,154.0 50,145.0 100,145.0 Z',
+        'M100,158.0 C50,158.0 50,154.0 0,154.0 L0,176.0 C50,176.0 50,180.0 100,180.0 Z'
       ]);
     });
 
@@ -168,9 +170,10 @@ describe('Sankey', () => {
         income: [own('Job', 1000)], spending: [own('Rent', 500), split('Car', 0, 100, 60, 40), split('Food', 0, 100, 100)], saved: 100
       }), true)!;
 
-      expect(middles(uses)).toEqual([55, 132, 242, 286]);
-      expect(middles(parts)).toEqual([88, 132, 176, 220, 264]);
-      expect(height).toBe(308);
+      expect(middles(uses)).toEqual([57, 136, 254, 346]);
+      // three beside Rent and Car, then 8 more before those of Food
+      expect(middles(parts)).toEqual([136, 180, 224, 276, 320]);
+      expect(height).toBe(368);
     });
 
     it('fills the category also if the parts are a cent more or less, and shows their real amounts', () => {
@@ -179,10 +182,10 @@ describe('Sankey', () => {
 
       for (const [category, amount] of [[less, 33.33], [more, 33.34]] as const) {
         const {uses, parts} = sankeyOf(flow({income: [own('Job', 100)], spending: [category]}), true)!;
-        // three times 73.3 + 4, and the category 220 in the middle of it
-        expect(middles(uses)).toEqual([116]);
+        // 220 high, below the 44 of its name
+        expect(uses[0].top).toBeCloseTo(44, 6);
         expect(parts.map(part => part.amount)).toEqual([amount, amount, amount]);
-        expect(parts.map(({path}) => / 0,(\S+) L0,(\S+) /.exec(path)!.slice(1))).toEqual([['6.0', '79.3'], ['79.3', '152.7'], ['152.7', '226.0']]);
+        expect(parts.map(({path}) => / 0,(\S+) L0,(\S+) /.exec(path)!.slice(1))).toEqual([['44.0', '117.3'], ['117.3', '190.7'], ['190.7', '264.0']]);
       }
     });
 
@@ -191,11 +194,11 @@ describe('Sankey', () => {
         income: [1, 2, 3, 4, 5, 6, 7].map(amount => own(`Job${amount}`, amount)), spending: [split('Car', 0, 27, 1)]
       }), true)!;
 
-      // sources: 55 and 47.1 are more than 44, the other five are not
-      expect(Math.round(height * 10) / 10).toBe(322.1);
-      // the parts are 212.1 + 4 and 44 high, and in the middle
-      expect(middles(uses)).toEqual([161.1]);
-      expect(middles(parts)).toEqual([139.1, 269.1]);
+      // sources: 55 + 4 and 47.1 + 4 are more than 44, the other five are not
+      expect(Math.round(height * 10) / 10).toBe(330.1);
+      // the parts are 212.1 + 4 and 44 high, and all of them in the middle
+      expect(middles(uses)).toEqual([45]);
+      expect(middles(parts)).toEqual([155, 285.1]);
     });
   });
 });

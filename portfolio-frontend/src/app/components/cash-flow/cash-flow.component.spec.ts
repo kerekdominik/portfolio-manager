@@ -611,6 +611,19 @@ describe('CashFlowComponent', () => {
         expect([colours[3], ...colours.slice(7)]).toEqual(['100 60%', '100 60%', '100 60%', '100 60%']);
       });
 
+      it('leads the band of a category on below its name, without a gap', async () => {
+        respond(withCar);
+        await press('.way button');
+
+        const [on, money, parts] = Array.from(page.querySelectorAll('.way svg'), drawing => drawing.getBoundingClientRect());
+        expect(money.right - on.left).toBeCloseTo(1, 0);
+        expect(on.right - parts.left).toBeCloseTo(1, 0);
+        const bands = Array.from(page.querySelectorAll('.way svg.on rect'), band => band.getBoundingClientRect());
+        expect(bands).toHaveSize(1);
+        const name = Array.from(page.querySelectorAll('.uses a')).find(link => link.textContent!.includes('Car'))!.getBoundingClientRect();
+        expect(name.bottom).toBeLessThanOrEqual(bands[0].top + 0.1);
+      });
+
       it('goes on showing them in another period, until the screen is left', async () => {
         respond(withCar);
         await press('.way button');

@@ -13,6 +13,15 @@ import { Sankey } from './sankey';
   imports: [FigureComponent, NgTemplateOutlet, RouterLink],
   template: `
     <ng-container *ngTemplateOutlet="side; context: {$implicit: sankey.sources, name: 'sources'}"></ng-container>
+    @if (detailed) {
+      <svg class="on" aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 100 ' + sankey.height" [style.height.px]="sankey.height">
+        @for (band of sankey.uses; track $index) {
+          @if (band.goesOn) {
+            <rect width="100" [attr.y]="band.top" [attr.height]="band.thickness" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></rect>
+          }
+        }
+      </svg>
+    }
     <ng-container *ngTemplateOutlet="drawing; context: {$implicit: sankey.sources.concat(sankey.uses), money: true}"></ng-container>
     <ng-container *ngTemplateOutlet="side; context: {$implicit: sankey.uses, name: 'uses'}"></ng-container>
     @if (detailed) {
@@ -24,6 +33,10 @@ import { Sankey } from './sankey';
       <svg aria-hidden="true" preserveAspectRatio="none" [attr.viewBox]="'0 0 100 ' + sankey.height" [style.height.px]="sankey.height">
         @for (band of bands; track $index) {
           <path [attr.d]="band.path" [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></path>
+          @if (detailed) {
+            <line [attr.x1]="band.outerX" [attr.x2]="band.outerX" [attr.y1]="band.top" [attr.y2]="band.top + Math.max(band.thickness, 2)"
+                  [style.--hue]="band.hue ?? 0" [style.--saturation]="band.hue === null ? '0%' : '60%'"></line>
+          }
         }
         @if (money) {
           <rect x="49" width="2" [attr.y]="sankey.moneyTop" [attr.height]="sankey.moneyHeight"></rect>
@@ -59,7 +72,7 @@ import { Sankey } from './sankey';
 
     /* sources, bands, uses, bands, parts */
     :host(.detailed) {
-      grid-template-columns: minmax(0, 150px) minmax(60px, 1fr) minmax(0, 150px) minmax(60px, 1fr) minmax(0, 200px);
+      grid-template-columns: minmax(0, 150px) minmax(60px, 3fr) minmax(0, 150px) minmax(60px, 2fr) minmax(0, 200px);
     }
 
     svg {
@@ -68,6 +81,34 @@ import { Sankey } from './sankey';
 
     path {
       fill: hsl(var(--hue) var(--saturation) 50% / 45%);
+    }
+
+    /* the same colour without letting anything through, so that the drawings can overlap where a band goes on */
+    :host(.detailed) path,
+    .on rect {
+      fill: color-mix(in srgb, hsl(var(--hue) var(--saturation) 50%) 45%, var(--app-surface));
+    }
+
+    /* the end of a band, where its label is */
+    line {
+      stroke: hsl(var(--hue) var(--saturation) 50%);
+      stroke-width: 4px;
+      vector-effect: non-scaling-stroke;
+    }
+
+    :host(.detailed) svg {
+      overflow: visible;
+    }
+
+    /* behind the labels of the uses, over the gaps on both sides and one pixel more, or a line could show there */
+    .on,
+    :host(.detailed) .uses {
+      grid-area: 1 / 3;
+    }
+
+    .on {
+      width: calc(100% + 18px);
+      margin: 0 -9px;
     }
 
     rect {
@@ -114,6 +155,7 @@ import { Sankey } from './sankey';
 })
 export class SankeyComponent {
   readonly paymentsPath = paymentsPath;
+  readonly Math = Math;
   @Input({required: true}) sankey!: Sankey;
   @Input({required: true}) currency = '';
   @Input({required: true}) hidden = false;

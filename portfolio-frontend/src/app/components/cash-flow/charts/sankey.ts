@@ -10,8 +10,10 @@ const MOST_PARTS = 6;
 const MONEY_HEIGHT = 220;
 /** room for a name and an amount */
 const LABEL_HEIGHT = 44;
-/** between parts of a category, which have the same colour */
-const PART_GAP = 4;
+/** between bands in the detailed view */
+const GAP = 4;
+/** between the parts of two categories */
+const GROUP_GAP = 8;
 /** Smaller amounts come from adding up decimals. */
 const NOTHING = 0.005;
 /** of what was paid into a joint account */
@@ -32,10 +34,18 @@ export interface Part {
   whole?: string;
 }
 
-/** @param middle the pixels from the top to the middle of its label, path the outline of its band, 100 wide */
+/** In pixels from the top. */
 export interface Band extends Part {
+  /** of its label */
   middle: number;
+  /** the outline, 100 wide */
   path: string;
+  /** where it ends next to its label */
+  outerX: number;
+  top: number;
+  thickness: number;
+  /** below its label, to its parts */
+  goesOn: boolean;
 }
 
 export interface Sankey {
@@ -128,7 +138,7 @@ export function sankeyOf(flow: CashFlow, detailed = false): Sankey | null {
     return null;
   }
   const scale = MONEY_HEIGHT / total;
-  const left = columnOf(sources, scale);
+  const left = columnOf(sources, scale, detailed);
   const right = columnOf(uses, scale, detailed);
   const height = Math.max(left.height, right.height);
   const moneyTop = (height - MONEY_HEIGHT) / 2;
@@ -138,8 +148,8 @@ export function sankeyOf(flow: CashFlow, detailed = false): Sankey | null {
     height, moneyTop, moneyHeight: MONEY_HEIGHT,
     sources: bandsOf(left, leftTop, moneyTop, 50, 0),
     uses: bandsOf(right, rightTop, moneyTop, 50, 100),
-    parts: right.rows.flatMap(({split, middle, thickness}) =>
-      split ? bandsOf(split, rightTop + middle - split.height / 2, rightTop + middle - thickness / 2, 0, 100) : []),
+    parts: right.rows.flatMap(({split, top, thickness}) =>
+      split ? bandsOf(split, rightTop + top + (thickness - split.height) / 2, rightTop + top, 0, 100) : []),
     canBeSplit: uses.some(({parts}) => parts)
   };
 }
@@ -147,8 +157,10 @@ export function sankeyOf(flow: CashFlow, detailed = false): Sankey | null {
 /** In pixels, from the top of its column. */
 interface Row {
   part: Part;
-  /** of its band */
+  /** of its band, likewise the thickness */
+  top: number;
   thickness: number;
+  /** the middle of its label */
   middle: number;
   /** its parts, if they are shown */
   split?: Column;
@@ -160,36 +172,43 @@ interface Column {
 }
 
 /**
- * One below the other, with room for each label. What is split is next to the middle of its parts, which also use the
- * room beside what is not.
+ * One below the other, with room for each label. What is split has its label above the band, so that the band can go on
+ * to the parts. They are next to it and also use the room beside what is not split.
  */
-function columnOf(parts: Part[], scale: number, detailed = false, gap = 0): Column {
+function columnOf(parts: Part[], scale: number, detailed: boolean): Column {
+  const gap = detailed ? GAP : 0;
   let bottom = 0;
-  let bottomOfSplit = 0;
+  let nextSplit = 0;
+  let height = 0;
   const rows = parts.map((part): Row => {
     const thickness = part.amount * scale;
-    const half = Math.max(thickness + gap, LABEL_HEIGHT) / 2;
-    let middle = bottom + half;
-    let split: Column | undefined;
     if (detailed && part.parts) {
       // of their own sum, which can differ from the category by a cent
-      split = columnOf(part.parts, thickness / sum(part.parts), false, PART_GAP);
-      middle = Math.max(middle, bottomOfSplit + split.height / 2);
-      bottomOfSplit = middle + split.height / 2;
+      const split = columnOf(part.parts, thickness / sum(part.parts), detailed);
+      const top = Math.max(bottom + LABEL_HEIGHT, nextSplit + (split.height - thickness) / 2);
+      const bottomOfSplit = top + (thickness + split.height) / 2;
+      bottom = top + thickness + gap;
+      nextSplit = bottomOfSplit + GROUP_GAP;
+      height = Math.max(height, bottom, bottomOfSplit);
+      return {part, top, thickness, middle: top - LABEL_HEIGHT / 2, split};
     }
-    bottom = middle + half;
-    return {part, thickness, middle, split};
+    const room = Math.max(thickness + gap, LABEL_HEIGHT);
+    const middle = bottom + room / 2;
+    bottom += room;
+    height = Math.max(height, bottom);
+    return {part, top: middle - thickness / 2, thickness, middle};
   });
-  return {rows, height: Math.max(bottom, bottomOfSplit)};
+  return {rows, height};
 }
 
-/** @param top of the column, inner where the first band starts on the inner side, where they have no room between them */
-function bandsOf({rows}: Column, top: number, inner: number, innerX: number, outerX: number): Band[] {
+/** @param columnTop where the column starts, inner where the first band starts on the inner side, where they have no room between them */
+function bandsOf({rows}: Column, columnTop: number, inner: number, innerX: number, outerX: number): Band[] {
   let innerTop = inner;
-  return rows.map(({part, thickness, middle}) => {
-    const path = bandPath([innerX, innerTop], [outerX, top + middle - thickness / 2], thickness);
+  return rows.map(({part, top: topInColumn, thickness, middle, split}) => {
+    const top = columnTop + topInColumn;
+    const path = bandPath([innerX, innerTop], [outerX, top], thickness);
     innerTop += thickness;
-    return {...part, middle: top + middle, path};
+    return {...part, middle: columnTop + middle, path, outerX, top, thickness, goesOn: !!split};
   });
 }
 
