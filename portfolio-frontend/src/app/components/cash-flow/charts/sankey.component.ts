@@ -59,7 +59,7 @@ import { Sankey } from './sankey';
 
     /* sources, bands, uses, bands, parts */
     :host(.detailed) {
-      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) minmax(0, 8fr) minmax(0, 4fr) minmax(0, 8fr);
+      grid-template-columns: minmax(0, 150px) minmax(60px, 1fr) minmax(0, 150px) minmax(60px, 1fr) minmax(0, 200px);
     }
 
     svg {
