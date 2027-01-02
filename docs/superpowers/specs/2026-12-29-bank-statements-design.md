@@ -107,7 +107,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.
-- [ ] A category counts everything in its subcategories once, and opens to show each of them and what is in the category itself. The Sankey and What changed have whole categories only. The payments of a category include those of its subcategories and can be narrowed to one.
+- [ ] A category counts everything in its subcategories once, and opens to show each of them and what is in the category itself. What changed has whole categories only, and so does the Sankey until a button shows the subcategories. The payments of a category include those of its subcategories and can be narrowed to one.
 - [ ] A button hides all amounts, for use where others can see the screen. The choice is remembered on the device.
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
@@ -181,7 +181,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 | Tracked net worth | Cash + broker cash + money on the way + portfolio, less what is not in the bank statement yet |
 | Net worth gained | Tracked net worth at the end − at the start of the period − newly tracked + moved out of tracking + what left one own account and is not on the other one yet |
 
-**Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When money out and invested together are more than money in, "From savings" is added on the left so both sides stay equal. Fees and the default category Other are part of the rest. A category with more refunds than spending, and money taken back from investments, are on the left.
+**Sankey:** income categories → money in → the eight largest spending categories, the rest as Other, Invested, Kept as cash. When money out and invested together are more than money in, "From savings" is added on the left so both sides stay equal. Fees and the default category Other are part of the rest. A category with more refunds than spending, and money taken back from investments, are on the left. A button adds a column with the subcategories of each category and what is in the category itself, at most six parts with the smallest subcategories together; a category with a negative part is not split.
 
 **What changed:** spending per category in one calendar month, against the average of the three months before. Months without all statements are not compared, because they would look cheap; the screen names those that are. The largest difference comes first, whether more or less was spent.
 

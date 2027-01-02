@@ -176,7 +176,12 @@
         @if (flow.transactions) {
           @if (sankey; as way) {
             <section class="card way">
-              <h3>{{ 'cashFlow.way' | t }}</h3>
+              <div class="heading">
+                <h3>{{ 'cashFlow.way' | t }}</h3>
+                @if (way.canBeSplit) {
+                  <button type="button" [class.primary]="detailed" [attr.aria-pressed]="detailed" (click)="detailed = !detailed">{{ 'cashFlow.showSubcategories' | t }}</button>
+                }
+              </div>
               <app-sankey [sankey]="way" [currency]="flow.currency" [hidden]="hidden" [params]="paramsOf(flow)"></app-sankey>
             </section>
           }

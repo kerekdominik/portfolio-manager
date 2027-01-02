@@ -60,6 +60,8 @@ export class CashFlowComponent implements OnInit {
   flow?: CashFlow;
   /** the ids of the categories whose subcategories are shown */
   readonly opened = new Set<number>();
+  /** the Sankey shows subcategories, as long as the user stays on the screen */
+  detailed = false;
   wrongDays = false;
   /** the days, the account or the view of the address could not be shown */
   linkRefused = false;
@@ -237,7 +239,7 @@ export class CashFlowComponent implements OnInit {
 
   /** Worked out each time, because its names follow the language. */
   get sankey(): Sankey | null {
-    return this.flow ? sankeyOf(this.flow) : null;
+    return this.flow ? sankeyOf(this.flow, this.detailed) : null;
   }
 
   bars(months: MonthFlow[]): MonthBars[] {

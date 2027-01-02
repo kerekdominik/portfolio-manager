@@ -4,10 +4,16 @@ import { t } from '../../../core/i18n/i18n';
 import { CashFlow, CategoryAmount } from '../../services/cash-flow.service';
 
 const LARGEST = 8;
+/** that a category is split into */
+const MOST_PARTS = 6;
 /** of all the money together, in pixels */
 const MONEY_HEIGHT = 220;
 /** room for a name and an amount */
 const LABEL_HEIGHT = 44;
+/** between bands in the detailed view */
+const GAP = 4;
+/** between the parts of two categories */
+const GROUP_GAP = 8;
 /** Smaller amounts come from adding up decimals. */
 const NOTHING = 0.005;
 /** of what was paid into a joint account */
@@ -22,12 +28,24 @@ export interface Part {
   hue: number | null;
   /** left out if it is no category, or more than one */
   categoryId?: number;
+  /** what a category with subcategories is split into, the largest first */
+  parts?: Part[];
+  /** the name of the category this is a part of */
+  whole?: string;
 }
 
-/** @param middle the pixels from the top to the middle of its label, path the outline of its band, 100 wide */
+/** In pixels from the top. */
 export interface Band extends Part {
+  /** of its label */
   middle: number;
+  /** the outline, 100 wide */
   path: string;
+  /** where it ends next to its label */
+  outerX: number;
+  top: number;
+  thickness: number;
+  /** below its label, to its parts */
+  goesOn: boolean;
 }
 
 export interface Sankey {
@@ -36,6 +54,10 @@ export interface Sankey {
   moneyHeight: number;
   sources: Band[];
   uses: Band[];
+  /** of the uses that are split, from top to bottom. Empty if they are not asked for */
+  parts: Band[];
+  /** there is something to ask for */
+  canBeSplit: boolean;
 }
 
 /**
@@ -62,7 +84,7 @@ export function partsOf(flow: CashFlow): { sources: Part[]; uses: Part[] } {
       {name: t(contributions ? 'cashFlow.fromBalance' : 'cashFlow.fromSavings'), amount: -kept, hue: null}
     ]),
     uses: real([
-      ...large.map(one => ofCategory(one)),
+      ...large.map(one => ({...ofCategory(one), parts: splitOf(one)})),
       {name: other, amount: rest, hue: null},
       ...flow.income.map(one => ofCategory(one, -1)),
       {name: t('cashFlow.paidBack'), amount: -byUser, hue: OWN_HUE},
@@ -76,6 +98,27 @@ function ofCategory(category: CategoryAmount, sign = 1): Part {
   return {name: categoryName(category), amount: sign * category.amount, hue: hueOf(category), categoryId: category.id};
 }
 
+/**
+ * Its subcategories, the largest first, and what is in the category itself. Of too many, the smallest are put together.
+ * @return undefined if there is nothing to split, or a part is negative, because it could not be drawn
+ */
+function splitOf(category: CategoryAmount): Part[] | undefined {
+  const {own, subcategories} = category;
+  const ofWhole = {hue: hueOf(category), whole: categoryName(category)};
+  const inSubcategories = real(subcategories.map(({id, name, amount}) => ({...ofWhole, name: name ?? '', amount, categoryId: id})));
+  if (!inSubcategories.length || own < 0 || subcategories.some(({amount}) => amount < 0)) {
+    return undefined;
+  }
+  const itself = real([{...ofWhole, name: t('cashFlow.withoutSubcategory'), amount: own}]);
+  const most = MOST_PARTS - itself.length;
+  const named = inSubcategories.length > most ? inSubcategories.slice(0, most - 1) : inSubcategories;
+  const smaller = inSubcategories.slice(named.length);
+  return [
+    ...[...named, ...itself].sort((one, other) => other.amount - one.amount),
+    ...real([{...ofWhole, name: t('cashFlow.smallerSubcategories'), amount: sum(smaller)}])
+  ];
+}
+
 function real(parts: Part[]): Part[] {
   return parts.filter(({amount}) => amount >= NOTHING);
 }
@@ -84,37 +127,94 @@ function sum(parts: { amount: number }[]): number {
   return parts.reduce((total, {amount}) => total + amount, 0);
 }
 
-/** @return null if no money moved */
-export function sankeyOf(flow: CashFlow): Sankey | null {
+/**
+ * @param detailed with the parts of the categories that are split
+ * @return null if no money moved
+ */
+export function sankeyOf(flow: CashFlow, detailed = false): Sankey | null {
   const {sources, uses} = partsOf(flow);
   const total = sum(sources);
   if (!total) {
     return null;
   }
-  const slotsOf = (parts: Part[]) => parts.map(({amount}) => Math.max(amount / total * MONEY_HEIGHT, LABEL_HEIGHT));
-  const heightOf = (parts: Part[]) => slotsOf(parts).reduce((all, slot) => all + slot, 0);
-  const height = Math.max(heightOf(sources), heightOf(uses));
+  const scale = MONEY_HEIGHT / total;
+  const left = columnOf(sources, scale, detailed);
+  const right = columnOf(uses, scale, detailed);
+  const height = Math.max(left.height, right.height);
   const moneyTop = (height - MONEY_HEIGHT) / 2;
-
-  const bands = (parts: Part[], outerX: number): Band[] => {
-    const slots = slotsOf(parts);
-    let slotTop = (height - heightOf(parts)) / 2;
-    let inner = moneyTop;
-    return parts.map((part, index) => {
-      const thickness = part.amount / total * MONEY_HEIGHT;
-      const middle = slotTop + slots[index] / 2;
-      const path = bandPath(outerX, middle - thickness / 2, inner, thickness);
-      slotTop += slots[index];
-      inner += thickness;
-      return {...part, middle, path};
-    });
+  const leftTop = (height - left.height) / 2;
+  const rightTop = (height - right.height) / 2;
+  return {
+    height, moneyTop, moneyHeight: MONEY_HEIGHT,
+    sources: bandsOf(left, leftTop, moneyTop, 50, 0),
+    uses: bandsOf(right, rightTop, moneyTop, 50, 100),
+    parts: right.rows.flatMap(({split, top, thickness}) =>
+      split ? bandsOf(split, rightTop + top + (thickness - split.height) / 2, rightTop + top, 0, 100) : []),
+    canBeSplit: uses.some(({parts}) => parts)
   };
-  return {height, moneyTop, moneyHeight: MONEY_HEIGHT, sources: bands(sources, 0), uses: bands(uses, 100)};
 }
 
-/** From the outer side to the middle and back. */
-function bandPath(outerX: number, outer: number, inner: number, thickness: number): string {
-  const bend = (outerX + 50) / 2;
+/** In pixels, from the top of its column. */
+interface Row {
+  part: Part;
+  /** of its band, likewise the thickness */
+  top: number;
+  thickness: number;
+  /** the middle of its label */
+  middle: number;
+  /** its parts, if they are shown */
+  split?: Column;
+}
+
+interface Column {
+  rows: Row[];
+  height: number;
+}
+
+/**
+ * One below the other, with room for each label. What is split has its label above the band, so that the band can go on
+ * to the parts. They are next to it and also use the room beside what is not split.
+ */
+function columnOf(parts: Part[], scale: number, detailed: boolean): Column {
+  const gap = detailed ? GAP : 0;
+  let bottom = 0;
+  let nextSplit = 0;
+  let height = 0;
+  const rows = parts.map((part): Row => {
+    const thickness = part.amount * scale;
+    if (detailed && part.parts) {
+      // of their own sum, which can differ from the category by a cent
+      const split = columnOf(part.parts, thickness / sum(part.parts), detailed);
+      const top = Math.max(bottom + LABEL_HEIGHT, nextSplit + (split.height - thickness) / 2);
+      const bottomOfSplit = top + (thickness + split.height) / 2;
+      bottom = top + thickness + gap;
+      nextSplit = bottomOfSplit + GROUP_GAP;
+      height = Math.max(height, bottom, bottomOfSplit);
+      return {part, top, thickness, middle: top - LABEL_HEIGHT / 2, split};
+    }
+    const room = Math.max(thickness + gap, LABEL_HEIGHT);
+    const middle = bottom + room / 2;
+    bottom += room;
+    height = Math.max(height, bottom);
+    return {part, top: middle - thickness / 2, thickness, middle};
+  });
+  return {rows, height};
+}
+
+/** @param columnTop where the column starts, inner where the first band starts on the inner side, where they have no room between them */
+function bandsOf({rows}: Column, columnTop: number, inner: number, innerX: number, outerX: number): Band[] {
+  let innerTop = inner;
+  return rows.map(({part, top: topInColumn, thickness, middle, split}) => {
+    const top = columnTop + topInColumn;
+    const path = bandPath([innerX, innerTop], [outerX, top], thickness);
+    innerTop += thickness;
+    return {...part, middle: columnTop + middle, path, outerX, top, thickness, goesOn: !!split};
+  });
+}
+
+/** From the outer side to the inner one and back. */
+function bandPath([innerX, inner]: [number, number], [outerX, outer]: [number, number], thickness: number): string {
+  const bend = (outerX + innerX) / 2;
   const [a, b, c, d] = [outer, inner, inner + thickness, outer + thickness].map(y => y.toFixed(1));
-  return `M${outerX},${a} C${bend},${a} ${bend},${b} 50,${b} L50,${c} C${bend},${c} ${bend},${d} ${outerX},${d} Z`;
+  return `M${outerX},${a} C${bend},${a} ${bend},${b} ${innerX},${b} L${innerX},${c} C${bend},${c} ${bend},${d} ${outerX},${d} Z`;
 }
