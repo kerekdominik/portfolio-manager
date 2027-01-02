@@ -164,6 +164,37 @@ li b {
   white-space: nowrap;
 }
 
+/* with a button next to the name, and the subcategories below */
+.divided {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto 1fr;
+  gap: 0 8px;
+}
+
+.divided > b {
+  text-align: right;
+}
+
+.divided > ul {
+  grid-column: 1 / -1;
+  margin: 10px 0 -10px 16px;
+  border-top: 1px solid var(--app-line);
+}
+
+.subcategories {
+  margin: -10px 0;
+  padding: 0;
+}
+
+/* the label of the button says it */
+.subcategories::before {
+  content: '▾';
+}
+
+.subcategories[aria-expanded='true']::before {
+  content: '▴';
+}
+
 .main {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));

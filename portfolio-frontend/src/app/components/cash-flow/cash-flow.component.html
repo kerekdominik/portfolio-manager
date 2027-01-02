@@ -192,12 +192,7 @@
             <section class="card income">
               <h3>{{ 'cashFlow.incomeByCategory' | t }}</h3>
               <ul>
-                @for (category of flow.income; track category.id) {
-                  <li>
-                    <app-category-link [category]="category" [params]="paramsOf(flow)"></app-category-link>
-                    <b><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
-                  </li>
-                }
+                <ng-container *ngTemplateOutlet="byCategory; context: {$implicit: flow.income, spending: false}"></ng-container>
               </ul>
             </section>
           }
@@ -216,12 +211,9 @@
               </dl>
             }
             <ul>
-              @for (category of flow.spending; track category.id) {
-                <li>
-                  <app-category-link [category]="category" [params]="paramsOf(flow)"></app-category-link>
-                  <b class="spent"><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
-                </li>
-              } @empty {
+              @if (flow.spending.length) {
+                <ng-container *ngTemplateOutlet="byCategory; context: {$implicit: flow.spending, spending: true}"></ng-container>
+              } @else {
                 <li>{{ 'cashFlow.noSpending' | t }}</li>
               }
               @if (flow.fees) {
@@ -232,6 +224,35 @@
               }
             </ul>
           </section>
+
+          <ng-template #byCategory let-categories let-spending="spending">
+            @for (category of categories; track category.id) {
+              <li [class.divided]="category.subcategories.length">
+                <app-category-link [category]="category" [params]="paramsOf(flow)"></app-category-link>
+                @if (category.subcategories.length) {
+                  <button type="button" class="subcategories" [attr.aria-expanded]="opened.has(category.id)" (click)="toggle(category)"
+                          [attr.aria-label]="'cashFlow.subcategoriesOf' | t:{name: categoryName(category)}"></button>
+                }
+                <b [class.spent]="spending"><app-figure [value]="category.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
+                @if (opened.has(category.id)) {
+                  <ul>
+                    @for (subcategory of category.subcategories; track subcategory.id) {
+                      <li>
+                        <app-category-link [category]="subcategory" [parent]="category" [params]="paramsOf(flow)"></app-category-link>
+                        <b [class.spent]="spending"><app-figure [value]="subcategory.amount" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
+                      </li>
+                    }
+                    @if (category.own) {
+                      <li>
+                        <span>{{ 'cashFlow.withoutSubcategory' | t }}</span>
+                        <b [class.spent]="spending"><app-figure [value]="category.own" [currency]="flow.currency" [hidden]="hidden"></app-figure></b>
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ng-template>
         }
 
         @if (flow.months.length) {
