@@ -189,6 +189,25 @@ describe('Sankey', () => {
       }
     });
 
+    it('draws small amounts thick enough to be seen, and still fills the middle and each category', () => {
+      const figures = flow({income: [own('Job', 9900), own('Gifts', 100)], spending: [split('Car', 5, 130, 60, 5)], saved: 9800, invested: 6000});
+      const thick = (bands: { thickness: number }[]) => bands.map(({thickness}) => Math.round(thickness * 100) / 100);
+
+      // 10,000 are 220 high, so 5 would be 0.1. So 60, 5 and 5 have 2, and 214 are left for the 9,930 of the others
+      const {sources, uses, parts, moneyTop} = sankeyOf(figures, true)!;
+      expect(thick(parts)).toEqual([2.8, 2, 2, 2]);
+      expect(thick(uses)).toEqual([8.8, 129.31, 81.89]);
+      expect(thick(sources)).toEqual([217.8, 2.2]);
+      expect(uses.at(-1)!.path).toContain(` L50,${(moneyTop + 220).toFixed(1)} C`);
+      expect(parts.at(-1)!.path).toContain(` L0,${(uses[0].top + uses[0].thickness).toFixed(1)} C`);
+      expect(lines(parts)).toEqual(['S130 130', 'S60 60', 'S5 5', 'Without a subcategory 5']);
+
+      // as one band it is 4.4 high without any help
+      expect(thick(sankeyOf(figures)!.uses)).toEqual([4.4, 132, 83.6]);
+      const tiny = sankeyOf(flow({income: [own('Job', 9990), own('Interest', 10)], spending: [own('Tea', 10)], saved: 9990}))!;
+      expect([thick(tiny.sources), thick(tiny.uses)]).toEqual([[218, 2], [2, 218]]);
+    });
+
     it('has room for the label of each part, also if the sources need more room than all of them', () => {
       const {height, uses, parts} = sankeyOf(flow({
         income: [1, 2, 3, 4, 5, 6, 7].map(amount => own(`Job${amount}`, amount)), spending: [split('Car', 0, 27, 1)]
