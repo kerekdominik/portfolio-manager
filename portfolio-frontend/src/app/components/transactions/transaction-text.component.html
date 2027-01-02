@@ -5,7 +5,7 @@
 @if (transaction.pair) {
   <small class="pair">
     @if (current) {
-      <app-category-label [category]="current">{{ pairLabel(transaction.pair, transaction.amount) }}</app-category-label>
+      <app-category-label [category]="wholeOf(current, categories)">{{ pairLabel(transaction.pair, transaction.amount) }}</app-category-label>
     } @else {
       {{ pairLabel(transaction.pair, transaction.amount) }}
     }
@@ -13,14 +13,14 @@
 } @else if (transaction.paidBackFor) {
   <small class="paid-back-for">{{ 'paidBack.for' | t:{payment: paymentText(transaction.paidBackFor, transaction.currency, hidden)} }}</small>
   @if (current) {
-    <small class="category"><app-category-label [category]="current">{{ categoryText(current) }}</app-category-label></small>
+    <small class="category"><app-category-label [category]="wholeOf(current, categories)">{{ categoryText(current) }}</app-category-label></small>
   }
 } @else if (contribution) {
   <small class="contribution">{{ contribution | t }}</small>
 } @else if (!transaction.move) {
   <small class="category" [class.needs-category]="needsCategory">
     @if (current) {
-      <app-category-label [category]="current">{{ categoryText(current) }}</app-category-label>
+      <app-category-label [category]="wholeOf(current, categories)">{{ categoryText(current) }}</app-category-label>
     } @else {
       {{ 'transactions.noCategory' | t }}
     }

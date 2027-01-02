@@ -1,4 +1,5 @@
 import './texts';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -7,8 +8,9 @@ import { ActivatedRoute, ParamMap, Params, Router, RouterLink } from '@angular/r
 import { Subscription } from 'rxjs';
 import { Key, locale } from '../../core/i18n/i18n';
 import { DayPipe, TranslatePipe } from '../../core/i18n/i18n.pipes';
-import { AccountData, CashFlow, CashFlowService, MonthFlow, NetWorth } from '../services/cash-flow.service';
+import { AccountData, CashFlow, CashFlowService, CategoryAmount, MonthFlow, NetWorth } from '../services/cash-flow.service';
 import { toIsoDate } from '../services/dates';
+import { categoryName } from '../../shared/category-name/category-name';
 import { CategoryLinkComponent } from './category-link.component';
 import { ChangesComponent } from './charts/changes.component';
 import { FigureComponent } from '../../shared/cash-flow/figure.component';
@@ -34,7 +36,7 @@ const ID = /^[1-9]\d*$/;
 @Component({
   selector: 'app-cash-flow',
   standalone: true,
-  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, KeepHeightDirective, MatProgressSpinner, MonthsComponent, NetWorthComponent, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
+  imports: [CategoryLinkComponent, ChangesComponent, DayPipe, FigureComponent, JointFiguresComponent, KeepHeightDirective, MatProgressSpinner, MonthsComponent, NetWorthComponent, NgTemplateOutlet, RouterLink, SankeyComponent, TransactionLinksComponent, TranslatePipe],
   templateUrl: './cash-flow.component.html',
   styleUrls: ['../transactions/transactions.component.css', './cash-flow.component.css']
 })
@@ -42,6 +44,7 @@ export class CashFlowComponent implements OnInit {
   readonly kinds = PERIOD_KINDS;
   readonly kindNames = KIND_NAMES;
   readonly periodName = periodName;
+  readonly categoryName = categoryName;
 
   state: 'loading' | 'error' | 'ready' = 'loading';
   hidden = amountsHidden();
@@ -55,6 +58,8 @@ export class CashFlowComponent implements OnInit {
   joint = false;
   hasJointAccount = false;
   flow?: CashFlow;
+  /** the ids of the categories whose subcategories are shown */
+  readonly opened = new Set<number>();
   wrongDays = false;
   /** the days, the account or the view of the address could not be shown */
   linkRefused = false;
@@ -123,6 +128,7 @@ export class CashFlowComponent implements OnInit {
     this.request = this.cashFlow.get(this.period, this.account, this.joint).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: flow => {
         this.flow = flow;
+        this.opened.clear();
         this.accounts = flow.accounts;
         this.hasJointAccount = flow.hasJointAccount;
         this.period ??= periodOf('month', flow.from);
@@ -137,6 +143,12 @@ export class CashFlowComponent implements OnInit {
         this.state = 'error';
       }
     });
+  }
+
+  toggle({id}: CategoryAmount): void {
+    if (!this.opened.delete(id)) {
+      this.opened.add(id);
+    }
   }
 
   toggleHidden(): void {
@@ -217,9 +229,10 @@ export class CashFlowComponent implements OnInit {
     }));
   }
 
-  /** On fixed or on flexible categories. The fees are neither. */
+  /** What is fixed or what is flexible. A category says it only for what is in the category itself, each subcategory for itself. The fees are neither. */
   spent(flow: CashFlow, fixed: boolean): number {
-    return flow.spending.filter(category => category.fixed === fixed).reduce((total, {amount}) => total + amount, 0);
+    return flow.spending.flatMap(category => [{fixed: category.fixed, amount: category.own}, ...category.subcategories])
+      .filter(part => part.fixed === fixed).reduce((total, {amount}) => total + amount, 0);
   }
 
   /** Worked out each time, because its names follow the language. */

@@ -17,6 +17,7 @@ import com.portfolio.entity.User;
 import com.portfolio.entity.asset.Stock;
 import com.portfolio.entity.enums.Bank;
 import com.portfolio.entity.enums.CategoryType;
+import com.portfolio.entity.enums.StandardCategory;
 import com.portfolio.entity.enums.RememberedBy;
 import com.portfolio.entity.enums.Role;
 import com.portfolio.entity.enums.TransactionKind;
@@ -166,6 +167,12 @@ class AdminApiTest {
         return saved;
     }
 
+    private void saveSubcategory(Category parent, User user) {
+        Category subcategory = new Category(user, "Food", CategoryType.SPENDING, false);
+        subcategory.setParent(parent);
+        categories.save(subcategory);
+    }
+
     private int login(String email, String password) throws Exception {
         return send("POST", "/api/auth/login",
                 "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password), null).statusCode();
@@ -249,7 +256,13 @@ class AdminApiTest {
         Account user = signUp();
         assertEquals(200, send("POST", "/api/groups", "{\"name\":\"Tech\"}", user.token()).statusCode());
         saveSnapshot(user);
-        saveTransaction(user);
+        Category own = saveTransaction(user).getCategory();
+        saveSubcategory(own, own.getUser());
+        saveSubcategory(categories.findByStandard(StandardCategory.TRANSPORT).orElseThrow(), own.getUser());
+        // moved into a category that was added later
+        Category moved = categories.save(new Category(own.getUser(), "Moved", CategoryType.SPENDING, false));
+        moved.setParent(categories.save(new Category(own.getUser(), "Later", CategoryType.SPENDING, false)));
+        categories.save(moved);
         Account someoneElse = signUp();
         HoldingSnapshot ofSomeoneElse = saveSnapshot(someoneElse);
         BankTransaction transactionOfSomeoneElse = saveTransaction(someoneElse);

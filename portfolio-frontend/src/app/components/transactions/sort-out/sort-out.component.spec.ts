@@ -11,9 +11,10 @@ describe('SortOutComponent', () => {
   let page: HTMLElement;
 
   const LAST_YEAR = '/api/uncategorised?from=2025-12-20';
-  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
-  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
-  const transport = {id: 24, name: null, standard: 'TRANSPORT', type: 'SPENDING', fixed: false, transactions: 0};
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0, parentId: null};
+  const transport = {id: 24, name: null, standard: 'TRANSPORT', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const tickets = {id: 25, name: 'Tickets', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: 24};
   const everyday = {id: 1, name: 'Everyday', currency: 'HUF'};
   const one = (id: number, amount: number) => ({id, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, fee: 0, pocket: null as string | null, amount, currency: 'HUF', accountName: 'Everyday'});
   const cafe = {
@@ -50,7 +51,7 @@ describe('SortOutComponent', () => {
     fixture = TestBed.createComponent(SortOutComponent);
     page = fixture.nativeElement;
     fixture.detectChanges();
-    http.expectOne('/api/categories').flush([groceries, investing, transport]);
+    http.expectOne('/api/categories').flush([groceries, investing, transport, tickets]);
     http.expectOne('/api/bank-accounts').flush([everyday]);
     list(lines, url, others);
   }
@@ -80,6 +81,15 @@ describe('SortOutComponent', () => {
     expect(request.request.body).toEqual(body);
     request.flush(answer);
   }
+
+  it('says a subcategory with its category', () => {
+    open([cafe]);
+    expect(Array.from(page.querySelectorAll('.line option'), option => option.textContent)).toContain('Transport › Tickets');
+    choose('.line select', '25');
+    saved({transactionIds: [10], categoryId: 25, investedIn: null, onlyThese: false});
+    list([]);
+    expect(text('.undo-bar')).toContain('Bean Cafe: Transport › Tickets');
+  });
 
   it('shows the last 12 months, and everything on request', () => {
     open([cafe, person, fees], {others: 2});

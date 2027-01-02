@@ -14,9 +14,10 @@ describe('TransactionsComponent', () => {
 
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false, available: 100, inPockets: null, pockets: [{id: 5, name: 'Holiday', shared: false}]};
   const ours = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Ours', joint: true, available: 1, inPockets: null, pockets: []};
-  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
-  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
-  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const food = {id: 24, name: 'Food', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: 22};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0, parentId: null};
   const coffee = {id: 10, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, kind: 'CARD', shop: 'Bean Cafe', partner: null as string | null, amount: -900, fee: 0, currency: 'HUF', accountName: 'Everyday', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, decideEachTime: false, investedIn: null as string | null,
     pair: null as object | null, missingSide: null as string | null};
   const rent = {id: 11, day: '2026-12-01', startedAt: '2026-11-30T21:05:00', balanceAfter: 40, kind: 'TRANSFER', shop: null, partner: null as string | null, amount: -500, fee: 2.5, currency: 'EUR', accountName: 'Ours', inPockets: false, move: null, pocket: null, madeByOther: false, confirmed: false, categoryId: null as number | null, rememberedBy: 'SHOP' as string | null, investedIn: null as string | null,
@@ -38,9 +39,9 @@ describe('TransactionsComponent', () => {
 
   afterEach(() => http.verify());
 
-  function respond(transactions: object[], more = false, found = transactions.length) {
+  function respond(transactions: object[], more = false, found = transactions.length, categories: object[] = [groceries, pets, investing]) {
     http.expectOne('/api/bank-accounts').flush([everyday, ours]);
-    http.expectOne('/api/categories').flush([groceries, pets, investing]);
+    http.expectOne('/api/categories').flush(categories);
     http.expectOne('/api/transactions?page=0').flush({transactions, more, found});
     fixture.detectChanges();
   }
@@ -258,6 +259,14 @@ describe('TransactionsComponent', () => {
       for (const [text, category] of [['lodz', 31], ['smorrebrod & aeble', 32], ['duro gross', 33]] as const) {
         type(text);
         expect(http.expectOne('/api/transactions/search?page=0').request.body.categories).withContext(text).toEqual([category]);
+      }
+    });
+
+    it('finds a category with its subcategories, and a subcategory by itself', () => {
+      respond([coffee], false, 1, [groceries, pets, food]);
+      for (const [text, categories] of [['pet', [22, 24]], ['food', [24]], ['pets › f', [24]]] as const) {
+        type(text);
+        expect(http.expectOne('/api/transactions/search?page=0').request.body.categories).withContext(text).toEqual([...categories]);
       }
     });
 
@@ -552,6 +561,26 @@ describe('TransactionsComponent', () => {
     expect(rows()[1]).toContain('Pets');
     expect(rows()[2]).toContain('No category');
     expect(page.querySelector('.category-form')).toBeNull();
+  });
+
+  it('shows a subcategory with its category, in the colour of that one, also where it is chosen', () => {
+    respond([{...coffee, categoryId: 24}, {...coffee, id: 14, categoryId: 22}], false, 2, [groceries, pets, food, investing]);
+    const labels = Array.from(page.querySelectorAll<HTMLElement>('.category app-category-label'));
+    expect(labels.map(label => label.textContent)).toEqual(['Pets › Food', 'Pets']);
+    expect(labels[0].style.getPropertyValue('--hue')).toBe(labels[1].style.getPropertyValue('--hue'));
+
+    click('.edit-category');
+    const select = page.querySelector<HTMLSelectElement>('.category-form select')!;
+    expect(Array.from(select.querySelector('optgroup')!.children, option => option.textContent)).toEqual(['Groceries', 'Pets', 'Pets › Food']);
+    expect(select.selectedOptions[0].textContent).toBe('Pets › Food');
+    expect(select.style.getPropertyValue('--hue')).toBe(labels[1].style.getPropertyValue('--hue'));
+  });
+
+  it('asks where an investment went for a subcategory too', () => {
+    respond([coffee], false, 1, [investing, {...food, id: 25, name: 'Pension', type: 'INVESTING', parentId: 23}]);
+    correctFirst('25');
+    expect(page.querySelector('.category-form .invested-in')).not.toBeNull();
+    expect(page.querySelector<HTMLButtonElement>('.category-form .primary')!.disabled).toBeTrue();
   });
 
   it('says when a category could not be saved, and does not offer others where there are none', () => {

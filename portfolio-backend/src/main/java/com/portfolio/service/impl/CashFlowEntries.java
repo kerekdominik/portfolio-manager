@@ -68,11 +68,11 @@ record CashFlowEntries(List<BankTransaction> transactions, Map<Long, Category> c
         return (int) within(period).count();
     }
 
-    /** Only those that count as this category. */
+    /** Only those that count as this category or one of its subcategories. */
     CashFlowEntries of(long categoryId) {
         return new CashFlowEntries(transactions.stream().filter(transaction -> {
             Category category = categories.get(transaction.getId());
-            return category != null && category.getId() == categoryId;
+            return category != null && category.isPartOf(categoryId);
         }).toList(), categories, contributions, ownTransfers, rates, currency);
     }
 

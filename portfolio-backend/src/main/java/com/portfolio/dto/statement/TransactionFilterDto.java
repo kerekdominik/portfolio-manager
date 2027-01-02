@@ -15,7 +15,7 @@ import java.util.Objects;
  * @param withoutCategory only those that need a category, no if left out
  * @param from            the first day
  * @param to              the last day
- * @param category        the id of the category the list shows
+ * @param category        the id of the category the list shows, which includes its subcategories, or of a subcategory
  * @param smallest        the smallest amount, without its sign and in the currency of the account
  * @param largest         the largest amount, likewise
  * @param excluded        only those the user has excluded, no if left out

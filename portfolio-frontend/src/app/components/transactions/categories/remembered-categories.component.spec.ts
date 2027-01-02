@@ -11,8 +11,9 @@ describe('RememberedCategoriesComponent', () => {
   let changes: number;
 
   const categories: Category[] = [
-    {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 2},
-    {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0}
+    {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 2, parentId: null},
+    {id: 22, name: 'Coffee', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: 21},
+    {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0, parentId: null}
   ];
   const cafe = {
     id: 1, rememberedBy: 'SHOP', shop: 'Bean Cafe', partner: null, kind: null, categoryId: 21, investedIn: null, decideEachTime: false,
@@ -57,6 +58,13 @@ describe('RememberedCategoriesComponent', () => {
     expect(rows()[1]).toContain('Sent to a person or company Investing · IBKR 1 transaction');
     expect(rows()[2]).toContain('Everything Shop Decide each time 0 transactions');
     expect(rows()[3]).toContain('Bank fee');
+  });
+
+  it('shows a subcategory with its category, in the colour of that one', () => {
+    respond({...cafe, categoryId: 22});
+    const label = page.querySelector<HTMLElement>('.remembered app-category-label')!;
+    expect(label.textContent).toBe('Groceries › Coffee');
+    expect(label.style.getPropertyValue('--hue')).toBe('85');
   });
 
   it('changes a category', () => {

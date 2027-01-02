@@ -43,7 +43,7 @@ public class CashFlowController {
     }
 
     @GetMapping("/categories/{id}")
-    @Operation(summary = "Get the payments of a category of income or spending, newest first",
+    @Operation(summary = "Get the payments of a category of income or spending with its subcategories, or of one subcategory, newest first",
             description = "Of the same period and accounts as the cash flow, in pages of 100. The figures are of all of them.")
     public CategoryPaymentsDto payments(@PathVariable long id,
                                         @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate from,

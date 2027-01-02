@@ -6,7 +6,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { NavigationCancel, NavigationEnd, NavigationError, provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { filter, firstValueFrom } from 'rxjs';
-import { Changes, NetWorth } from '../services/cash-flow.service';
+import { Changes, NetWorth, SubcategoryAmount } from '../services/cash-flow.service';
 import { setLanguage } from '../../core/i18n/i18n';
 import { routes } from '../../app-routing.module';
 
@@ -24,8 +24,8 @@ describe('CashFlowComponent', () => {
   const december = {
     from: '2026-12-01', to: '2026-12-31', currency: 'HUF', transactions: 8, moneyIn: 600000, moneyOut: 450000.4, saved: 149999.6,
     savingsRate: 0.25 as number | null, invested: 80000, fees: 120,
-    spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500}],
-    income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000}],
+    spending: [{id: 21, name: null, standard: 'GROCERIES', fixed: false, amount: 300000, own: 300000, subcategories: [] as SubcategoryAmount[]}, {id: 30, name: 'Pets', standard: null, fixed: true, amount: -500, own: -500, subcategories: [] as SubcategoryAmount[]}],
+    income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 600000, own: 600000, subcategories: [] as SubcategoryAmount[]}],
     withoutCategory: 0, uncategorisedIn: 0, uncategorisedOut: 0, withoutRate: 0, excluded: 0, oldRateDay: null as string | null, accounts: [everyday, euros],
     incomplete: [] as { accountId: number; months: string[] }[],
     months: [{month: '2026-11', moneyIn: 500000, moneyOut: 1000000, complete: true, leftOut: 0}, {month: '2026-12', moneyIn: 600000, moneyOut: 450000.4, complete: false, leftOut: 2}],
@@ -495,6 +495,83 @@ describe('CashFlowComponent', () => {
     expect(page.querySelector('.income')).toBeNull();
   });
 
+  describe('with subcategories', () => {
+    const [food] = december.spending;
+    const pets = december.spending[1];
+    const car = {id: 40, name: 'Car', standard: null, fixed: false, amount: 65000, own: 5000, subcategories: [
+      {id: 42, name: 'Leasing', fixed: true, amount: 40000}, {id: 41, name: 'Fuel', fixed: false, amount: 20000}
+    ]};
+    const salary = {...december.income[0], own: 0, subcategories: [{id: 45, name: 'Bonus', fixed: false, amount: 600000}]};
+    const withCar = {spending: [food, car, pets] as unknown as typeof december.spending, income: [salary]};
+    const rows = (card: string) => all(`${card} > ul > li`);
+
+    it('opens a category to show them and what is in the category itself', async () => {
+      respond(withCar);
+      expect(rows('.spending')).toEqual(['Groceries Ft 300,000', 'Car Ft 65,000', 'Pets -Ft 500', 'Fees on transactions Ft 120']);
+      expect(page.querySelectorAll('.spending .subcategories')).toHaveSize(1);
+      const button = page.querySelector<HTMLElement>('.spending .subcategories')!;
+      expect(button.getAttribute('aria-label')).toBe('Subcategories of Car');
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      expect(button.offsetHeight).toBeGreaterThanOrEqual(44);
+      expect(button.offsetWidth).toBeGreaterThanOrEqual(44);
+
+      await press('.spending .subcategories');
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(all('.spending li li')).toEqual(['Leasing Ft 40,000', 'Fuel Ft 20,000', 'Without a subcategory Ft 5,000']);
+      expect(links('.spending')).toEqual([`Groceries /cash-flow/category/21?${DECEMBER}`, `Car /cash-flow/category/40?${DECEMBER}`,
+        `Leasing /cash-flow/category/42?${DECEMBER}`, `Fuel /cash-flow/category/41?${DECEMBER}`, `Pets /cash-flow/category/30?${DECEMBER}`]);
+      const hues = Array.from(page.querySelectorAll<HTMLElement>('.spending app-category-label'), label => label.style.getPropertyValue('--hue'));
+      expect(hues[2]).toBe(hues[1]);
+      expect(hues[3]).toBe(hues[1]);
+
+      await press('.income .subcategories');
+      expect(all('.income li li')).toEqual(['Bonus Ft 600,000']);
+      await press('.spending .subcategories');
+      expect(page.querySelector('.spending li li')).toBeNull();
+      expect(all('.income li li')).toHaveSize(1);
+    });
+
+    it('adds each one to the fixed or the flexible spending by itself', () => {
+      respond(withCar);
+      // fixed: 40000 - 500, flexible: 300000 + 5000 + 20000
+      expect(all('.spending dl div')).toEqual(['Fixed Ft 39,500', 'Flexible Ft 325,000']);
+      expect(all('.uses li')).toContain('Car Ft 65,000');
+    });
+
+    it('stays open while the same figures are shown, and is closed for others', async () => {
+      respond(withCar);
+      await press('.spending .subcategories');
+      await enter('.kind', 'custom');
+      expect(all('.spending li li')).toHaveSize(3);
+      await press('.hide');
+      expect(all('.spending li li')).toEqual(['Leasing•••Hidden', 'Fuel•••Hidden', 'Without a subcategory•••Hidden']);
+
+      await enter('.from', '2026-12-02');
+      respond(withCar, '?from=2026-12-02&to=2026-12-31');
+      expect(page.querySelector('.spending li li')).toBeNull();
+    });
+
+    it('fits a phone of 360 px', async () => {
+      page.style.cssText = 'display: block; width: 360px';
+      const long = {...car, name: 'C'.repeat(50), amount: 12345678, own: 12345678, subcategories: [{...car.subcategories[0], name: 'L'.repeat(50), amount: -12345678}]};
+      respond({spending: [long] as unknown as typeof december.spending});
+      await press('.spending .subcategories');
+      expect(page.scrollWidth).toBeLessThanOrEqual(360);
+      const amount = page.querySelector('.spending li li b')!.getBoundingClientRect();
+      const card = page.querySelector('.spending')!.getBoundingClientRect();
+      expect(amount.right).toBeLessThan(card.right);
+    });
+
+    it('speaks Hungarian', async () => {
+      respond(withCar);
+      await press('.spending .subcategories');
+      setLanguage('hu');
+      harness.detectChanges();
+      expect(page.querySelector('.spending .subcategories')!.getAttribute('aria-label')).toBe('Alkategóriák: Car');
+      expect(text('.spending li li:last-child')).toContain('Alkategória nélkül');
+    });
+  });
+
   it('fits a phone of 360 px', async () => {
     page.style.cssText = 'display: block; width: 360px';
     respond({
@@ -593,7 +670,7 @@ describe('CashFlowComponent', () => {
     const joint = {
       hasJointAccount: true, accounts: [ours], savingsRate: null, invested: 0, moneyIn: 700000, saved: 249999.6,
       contributions: {byUser: 400000, byOthers: 200000}, balance: {amount: 1234567.4, accounts: [{accountId: 3, day: '2026-12-14', amount: 1234567.4, converted: 1234567.4}]},
-      income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 100000}],
+      income: [{id: 20, name: null, standard: 'SALARY', fixed: false, amount: 100000, own: 100000, subcategories: [] as SubcategoryAmount[]}],
       months: [{month: '2026-11', moneyIn: 0, moneyOut: 0, complete: false, leftOut: 0, contributions: {byUser: -50, byOthers: 100}},
         {month: '2026-12', moneyIn: 700000, moneyOut: 450000.4, complete: true, leftOut: 0, contributions: {byUser: 400000, byOthers: 200000}}]
     } as unknown as Partial<typeof december>;

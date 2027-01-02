@@ -10,7 +10,7 @@ import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CATEGORY_TYPES, Category, CategoryService, CategoryType } from '../../services/category.service';
 import { reason } from '../../services/reason';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
-import { CategoryNamePipe } from '../../../shared/category-name/category-name';
+import { CategoryNamePipe, fullName, wholeOf } from '../../../shared/category-name/category-name';
 import { TYPE_NAMES } from './category-labels';
 import { CategorySelectComponent } from './category-select.component';
 import { RememberedCategoriesComponent } from './remembered-categories.component';
@@ -20,11 +20,17 @@ import { RememberedCategoriesComponent } from './remembered-categories.component
   standalone: true,
   imports: [CategoryLabelComponent, CategoryNamePipe, CategorySelectComponent, MatProgressSpinner, NgTemplateOutlet, RememberedCategoriesComponent, RouterLink, TranslatePipe],
   templateUrl: './categories.component.html',
-  styleUrl: '../transactions.component.css'
+  styleUrl: '../transactions.component.css',
+  styles: `
+    .subcategory {
+      margin-left: 24px;
+    }`
 })
 export class CategoriesComponent implements OnInit {
   readonly types = CATEGORY_TYPES;
   readonly typeNames = TYPE_NAMES;
+  readonly fullName = fullName;
+  readonly wholeOf = wholeOf;
   state: 'loading' | 'error' | 'ready' = 'loading';
   categories: Category[] = [];
   /** the category being changed, 'new' for one being added */
@@ -32,6 +38,8 @@ export class CategoriesComponent implements OnInit {
   name = '';
   type: CategoryType = 'SPENDING';
   fixed = false;
+  /** the category it belongs to, null for a category of its own */
+  parentId: number | null = null;
   /** the category being deleted */
   deleted: Category | null = null;
   moveTo: number | null = null;
@@ -69,22 +77,50 @@ export class CategoriesComponent implements OnInit {
     return this.categories.filter(category => category.type === type);
   }
 
+  hasSubcategories(category: Category): boolean {
+    return this.categories.some(({parentId}) => parentId === category.id);
+  }
+
+  /** A subcategory has the type of its category. */
+  get canChooseType(): boolean {
+    return this.edited === 'new' ? this.parentId === null : this.edited?.parentId === null;
+  }
+
+  /** Those the category can be moved into, null if it has to stay where it is. */
+  get possibleParents(): Category[] | null {
+    const edited = this.edited;
+    if (!edited || edited === 'new' || this.hasSubcategories(edited)) {
+      return null;
+    }
+    return this.ofType(this.type).filter(({id, parentId}) => parentId === null && id !== edited.id);
+  }
+
   setType(type: string): void {
     this.type = type as CategoryType;
+    this.parentId = null;
   }
 
   edit(category: Category | 'new'): void {
     this.close();
     this.edited = category;
-    const {name, type, fixed} = category === 'new' ? {name: '', type: 'SPENDING' as const, fixed: false} : category;
+    const {name, type, fixed, parentId} = category === 'new' ? {name: '', type: 'SPENDING' as const, fixed: false, parentId: null} : category;
     this.name = name ?? '';
     this.type = type;
     this.fixed = fixed;
+    this.parentId = parentId;
+  }
+
+  addTo({id, type}: Category): void {
+    this.edit('new');
+    this.type = type;
+    this.parentId = id;
   }
 
   askToDelete(category: Category): void {
     this.close();
     this.deleted = category;
+    // also without transactions, so that what is remembered for a subcategory is kept
+    this.moveTo = category.parentId;
   }
 
   close(): void {
@@ -95,7 +131,7 @@ export class CategoriesComponent implements OnInit {
   }
 
   save(): void {
-    const category = {name: this.name.trim(), type: this.type, fixed: this.fixed && this.type === 'SPENDING'};
+    const category = {name: this.name.trim(), type: this.type, fixed: this.fixed && this.type === 'SPENDING', parentId: this.parentId};
     if (this.edited === 'new') {
       this.send(this.service.create(category), 'categories.saveFailed');
     } else if (this.edited) {

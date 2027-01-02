@@ -20,8 +20,8 @@ import java.util.List;
  * @param savingsRate     the part of the money in that was saved, null without money in and for joint accounts
  * @param invested        less the money taken back. Part of what was saved. For joint accounts it is spending instead
  * @param fees            what the bank took on top of the amounts, also for own transfers
- * @param spending        per category, the largest first. With the fees it makes up the money out
- * @param income          per category, the largest first. With the contributions it makes up the money in
+ * @param spending        per whole category, the largest first. With the fees it makes up the money out
+ * @param income          per whole category, the largest first. With the contributions it makes up the money in
  * @param withoutCategory how many transactions are in no figure because they have no category
  * @param uncategorisedIn  the money in without a category, which is in no other figure
  * @param uncategorisedOut the money out without a category, fees included
@@ -48,10 +48,16 @@ public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, i
     /**
      * @param name     null for a default category
      * @param standard which default category it is, null for one of the user's own
-     * @param fixed    for spending only
-     * @param amount   negative if more was given back than spent, or than came in
+     * @param fixed    for spending only. It is of the category itself and says nothing of its subcategories
+     * @param amount   of the whole category. Negative if more was given back than spent, or than came in
+     * @param own      the part of it that is in no subcategory
+     * @param subcategories those with transactions in the figures of the period, the largest first
      */
-    public record CategoryAmountDto(Long id, String name, StandardCategory standard, boolean fixed, BigDecimal amount) {
+    public record CategoryAmountDto(Long id, String name, StandardCategory standard, boolean fixed, BigDecimal amount, BigDecimal own,
+                                    List<SubcategoryAmountDto> subcategories) {
+    }
+
+    public record SubcategoryAmountDto(Long id, String name, boolean fixed, BigDecimal amount) {
     }
 
     /**
@@ -91,7 +97,7 @@ public record CashFlowDto(LocalDate from, LocalDate to, MainCurrency currency, i
      *
      * @param months     those the average is of, without any that is not complete. Can be empty
      * @param leftOut    how many transactions of the month and those compared with are in no figure
-     * @param categories those with a difference, the largest first, whether more or less was spent
+     * @param categories whole ones with a difference, the largest first, whether more or less was spent
      */
     public record ChangesDto(List<YearMonth> months, int leftOut, List<CategoryChangeDto> categories) {
     }

@@ -14,7 +14,6 @@ import com.portfolio.entity.User;
 import com.portfolio.mapper.BankMapper;
 import com.portfolio.mapper.CategoryMapper;
 import com.portfolio.service.impl.CashFlowEntries.Period;
-import com.portfolio.service.impl.CashFlowTotals.CategoryAmount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -67,8 +66,8 @@ public class CashFlowService {
                 !data.joint().isEmpty(), contributions(data, totals), balance, worth);
     }
 
-    private List<CategoryAmountDto> toDtos(List<CategoryAmount> amounts) {
-        return amounts.stream().map(one -> categoryMapper.toAmount(one.category(), rounded(one.amount()))).toList();
+    private List<CategoryAmountDto> toDtos(List<WholeAmount> amounts) {
+        return amounts.stream().map(one -> one.toDto(categoryMapper)).toList();
     }
 
     private static List<MonthDto> months(CashFlowData data) {

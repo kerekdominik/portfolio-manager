@@ -47,7 +47,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
      * @param withoutCategory only those that need a category, or the place an investment went to. That place matters for the
      *                        net worth, so it is needed for excluded ones too
      */
-    @EntityGraph(attributePaths = {"account", "pocket", "category"})
+    @EntityGraph(attributePaths = {"account", "pocket", "category.parent"})
     @Query("select t from BankTransaction t where t.account in :accounts and not " + LISTED_BY_OTHER_SIDE
             + "and (:withoutCategory = false or (t.category is null and t.excluded = false or t.investedIn is null and exists ("
             + "select c from Category c where c = t.category and c.type = INVESTING)) and " + NEEDS_CATEGORY + ") order by t.completedAt desc, t.id desc")
@@ -70,7 +70,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     int countExcluded(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);
 
     /** All money paid back for a payment, with that payment. */
-    @EntityGraph(attributePaths = {"paidBackFor.account", "paidBackFor.category"})
+    @EntityGraph(attributePaths = {"paidBackFor.account", "paidBackFor.category.parent"})
     @Query("select t from BankTransaction t where t.paidBackFor is not null and t.account.user = :user order by t.id")
     List<BankTransaction> findPaidBack(User user);
 
@@ -89,7 +89,7 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
     List<BankTransaction> findByUserNewestFirst(User user);
 
     /** Those completed from the first time on and before the second one. Moves to, from or between pockets only if they have a fee. */
-    @EntityGraph(attributePaths = {"account", "category", "pocket"})
+    @EntityGraph(attributePaths = {"account", "category.parent", "pocket"})
     @Query("select t from BankTransaction t where t.account in :accounts and t.completedAt >= :from and t.completedAt < :before "
             + "and (t.fee <> 0 or not exists (select o from BankTransaction o where " + OTHER_SIDE + "))")
     List<BankTransaction> findCompletedBetween(List<BankAccount> accounts, LocalDateTime from, LocalDateTime before);

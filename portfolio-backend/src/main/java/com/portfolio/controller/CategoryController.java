@@ -36,21 +36,22 @@ public class CategoryController {
     private final CategoryRuleService rules;
 
     @GetMapping("/categories")
-    @Operation(summary = "Get the default categories and your own")
+    @Operation(summary = "Get the default categories and your own, each followed by its subcategories")
     public List<CategoryDto> list(@AuthenticationPrincipal User user) {
         return categories.list(user);
     }
 
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add a category")
+    @Operation(summary = "Add a category", description = "With parentId it is a subcategory of that category and has its type.")
     public CategoryDto create(@Valid @RequestBody CategoryRequestDto category, @AuthenticationPrincipal User user) {
         return categories.create(user, category);
     }
 
     @PutMapping("/categories/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Change a category of your own")
+    @Operation(summary = "Change a category of your own",
+            description = "Another parentId moves it, without one it is no subcategory. Its transactions stay with it.")
     public void update(@PathVariable long id, @Valid @RequestBody CategoryRequestDto category, @AuthenticationPrincipal User user) {
         categories.update(user, id, category);
     }

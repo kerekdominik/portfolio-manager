@@ -12,9 +12,10 @@ describe('UploadComponent', () => {
 
   const everyday = {id: 1, bank: 'REVOLUT', currency: 'HUF', name: 'Everyday', joint: false};
   const euros = {id: 2, bank: 'REVOLUT', currency: 'EUR', name: 'Euros', joint: false};
-  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0};
-  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0};
-  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0};
+  const groceries = {id: 21, name: null, standard: 'GROCERIES', type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const pets = {id: 22, name: 'Pets', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: null};
+  const food = {id: 24, name: 'Food', standard: null, type: 'SPENDING', fixed: false, transactions: 0, parentId: 22};
+  const investing = {id: 23, name: null, standard: 'INVESTING', type: 'INVESTING', fixed: false, transactions: 0, parentId: null};
   const row = (text: string, status = 'NEW') => ({number: 0, day: '2026-12-02', startedAt: '2026-12-02T08:14:00', balanceAfter: null as number | null, text, amount: -900, fee: 0, status, categorisable: false,
     categoryId: null as number | null, rememberedBy: null as string | null, same: null as number | null, investedIn: null as string | null, pair: null as object | null, suggestedCategoryId: null as number | null});
   const shop = (number: number, text: string, same: number, categoryId: number | null = null) =>
@@ -48,7 +49,7 @@ describe('UploadComponent', () => {
 
   function choose(file = new File(['x'], 'statement.csv')) {
     http.match('/api/bank-accounts').forEach(request => request.flush([everyday, euros, salary]));
-    http.match('/api/categories').forEach(request => request.flush([groceries, pets, investing]));
+    http.match('/api/categories').forEach(request => request.flush([groceries, pets, food, investing]));
     fixture.detectChanges();
     const input = page.querySelector<HTMLInputElement>('input[type=file]')!;
     const files = new DataTransfer();
@@ -402,12 +403,12 @@ describe('UploadComponent', () => {
 
   it('marks the rows that need a category', () => {
     choose();
-    preview(current(1, shop(0, 'Bean Cafe', 0), shop(1, 'Pet Shop', 1, 22), row('Old Shop', 'SAVED')));
+    preview(current(1, shop(0, 'Bean Cafe', 0), shop(1, 'Pet Shop', 1, 22), shop(2, 'Feed Shop', 2, 24), row('Old Shop', 'SAVED')));
 
-    expect(categories()).toEqual(['', '22']);
+    expect(categories()).toEqual(['', '22', '24']);
     expect(text('.uncategorised')).toContain('1 row needs a category');
     expect(page.querySelectorAll('.needs-category')).toHaveSize(1);
-    expect(Array.from(page.querySelectorAll('.category optgroup option'), option => option.textContent!.trim()).slice(0, 2)).toEqual(['Groceries', 'Pets']);
+    expect(Array.from(page.querySelectorAll('.category optgroup option'), option => option.textContent!.trim()).slice(0, 3)).toEqual(['Groceries', 'Pets', 'Pets › Food']);
   });
 
   it('applies a category to the same shop, and saves it', async () => {

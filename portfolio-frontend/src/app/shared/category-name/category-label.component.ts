@@ -9,8 +9,10 @@ const HUES: Record<StandardCategory, number | null> = {
 /** Turns the hue by this much for each category, so that those added one after the other differ clearly. */
 const GOLDEN_ANGLE = 137.5;
 
-/** The hue in degrees, always the same for a category, or null for grey. */
-export function hueOf({id, standard}: Pick<Category, 'id' | 'standard'>): number | null {
+type Coloured = Pick<Category, 'id'> & Partial<Pick<Category, 'standard'>>;
+
+/** The hue in degrees, always the same for a category, or null for grey. A subcategory has the one of its category, see wholeOf. */
+export function hueOf({id, standard}: Coloured): number | null {
   return standard ? HUES[standard] : Math.round(id * GOLDEN_ANGLE) % 360;
 }
 
@@ -32,7 +34,8 @@ export function hueOf({id, standard}: Pick<Category, 'id' | 'standard'>): number
     }`
 })
 export class CategoryLabelComponent {
-  @Input({required: true}) category!: Pick<Category, 'id' | 'standard'>;
+  /** for a subcategory the one it belongs to, which gives it its colour */
+  @Input({required: true}) category!: Coloured;
 
   @HostBinding('style.--hue') get hue(): number {
     return hueOf(this.category) ?? 0;

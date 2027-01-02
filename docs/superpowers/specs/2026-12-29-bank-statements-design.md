@@ -83,6 +83,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 
 - [ ] Defaults, shown in both languages: salary, other income, housing and utilities, groceries, eating out, transport, shopping, subscriptions, health, other, investing, own transfer. Users can add their own.
 - [ ] Each category is income, spending, investing or transfer; spending is also fixed or flexible.
+- [ ] A category, a default one too, can have subcategories the user adds, such as Car > Fuel. One level only. A subcategory has the type of its category, and is fixed or flexible by itself. A transaction has either a category or one of its subcategories, and everything can be remembered for both. A category can be moved into another one of the same type and back out, with its transactions and what is remembered. It can be deleted only without subcategories.
 - [ ] Correcting a row offers to apply it to all rows of the same shop or the same partner, past and future. For a partner, money sent and money received are remembered separately.
 - [ ] Sort out categories: a page with one line per shop, partner or kind without a category, so that they are not categorised one by one. A choice is saved at once, always remembered, and can be undone.
 - [ ] A shop or partner can be marked as decide each time. The Categories page lists everything that is remembered, to change or forget it.
@@ -106,6 +107,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Saved and tracked net worth (with the gain) are large. The screen says what tracked net worth leaves out. Money in, money out, invested and runway follow in one line.
 - [ ] Sankey, then What changed: the categories sorted by their difference from the average of the three months before. Money in and out for six months. Net worth per month, split into cash and portfolio.
 - [ ] Every category opens its payments, where the category can be corrected.
+- [ ] A category counts everything in its subcategories once, and opens to show each of them and what is in the category itself. The Sankey and What changed have whole categories only. The payments of a category include those of its subcategories and can be narrowed to one.
 - [ ] A button hides all amounts, for use where others can see the screen. The choice is remembered on the device.
 - [ ] The accent colour is only for things that can be pressed. Spending has its own colour. Warnings are an icon and words.
 - [ ] Period: month, quarter, year or custom, starting with the month of the newest data. Filter by account.
@@ -156,7 +158,7 @@ The app knows what the portfolio is worth, but not whether money is being saved,
 - [ ] Recurring payments: at least three payments to the same shop 26 to 35 days apart, or two about a year apart, within 20% of each other. Shows the next date, the yearly cost and price rises.
 - [ ] Worth a look: a category more than 25% above its average, the same amount at the same shop twice within a day, a price rise. Shown right under the figures, each with a link to what it is about.
 - [ ] Top places, and average spending by weekday.
-- [ ] Search across all transactions: by shop, partner, pocket or category, whatever the capital letters and accents. Filters by account, days, category, direction, amount, missing category and exclusion, and an order by day or amount, can be added to it.
+- [ ] Search across all transactions: by shop, partner, pocket or category, whatever the capital letters and accents. Filters by account, days, category with its subcategories or a single one, direction, amount, missing category and exclusion, and an order by day or amount, can be added to it.
   - The filters and the order are in the address of the page. The text is not, because it can be a name; it is also sent in the body of the request and never logged.
   - Amounts are filtered without their sign in the currency of the account, as the list shows them. They are ordered without their sign in the main currency, those without an exchange rate last.
   - Money in and out is by the sign of the amount. Unlike on the Cash flow screen it includes own transfers and moves to and from pockets, and the page says so.
@@ -204,7 +206,7 @@ Flyway migrations, amounts as `numeric`, not floating point.
 | `confirmed_balance` | import, day, whether the day was over at the export, balance given by the user. The difference to the expected one is worked out, so that it goes away once missing rows are uploaded |
 | `statement_import` | account, time, period, number of rows |
 | `bank_transaction` | account, import, date, amount, fee, kind (card, transfer, exchange, cash, fee, interest), start time, shop, keyed hash of the partner, balance after (Revolut), category, for an investment whether it went to IBKR or to Manual, whether the user said that they paid it into the joint account, whether they excluded it, the payment it was paid back for, whether they said that it is no split bill, OTP's own id or a fingerprint |
-| `category`, `category_rule` | the default categories are shared by all users, their own are per user; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
+| `category`, `category_rule` | the default categories are shared by all users, their own are per user; a subcategory has the category it is in and always belongs to a user, also in a default one; a rule is per user, for a shop name, for a partner hash, or for the kind of a transaction that names neither (bank fees, interest, cash) |
 | `transfer_pair` | the outgoing and the incoming transaction, whether the user has undone it |
 | `holding_snapshot` | user, day, holding, quantity, price, currency, date of the price |
 | `manual_sale` | user, holding, asset, date, quantity, price, currency, purchase price and date. Kept when the holding is gone |

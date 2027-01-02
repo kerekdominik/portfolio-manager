@@ -274,4 +274,164 @@ class CategoryApiTest extends StatementApiSupport {
         assertTrue(transactions(token).get(0).path("categoryId").isNull());
         assertEquals(0, category(other, token).path("transactions").asInt());
     }
+
+    /** @param parent null for a category of its own */
+    private static String category(String name, String type, boolean fixed, Long parent) {
+        return "{\"name\":\"%s\",\"type\":\"%s\",\"fixed\":%b,\"parentId\":%d}".formatted(name, type, fixed, parent);
+    }
+
+    private HttpResponse<String> change(long id, String body, String token) throws Exception {
+        return put("/api/categories/" + id, body, token);
+    }
+
+    private void assertRefused(String reason, HttpResponse<String> response) throws Exception {
+        assertEquals(409, response.statusCode(), response.body());
+        assertEquals(reason, json.readTree(response.body()).path("error").asText());
+    }
+
+    private static String line(JsonNode category) {
+        return (category.path("name").isNull() ? category.path("standard").asText() : category.path("name").asText())
+                + " " + category.path("type").asText() + " " + category.path("fixed").asBoolean();
+    }
+
+    @Test
+    void subcategoriesFollowTheirCategoryInTheList() throws Exception {
+        String token = signUp();
+        long transport = standard("TRANSPORT", token);
+        long car = create("Car", token);
+        create("Zoo", token);
+        subcategory("service", car, token);
+        subcategory("Fuel", car, token);
+        subcategory("Fuel", transport, token);
+        create("Fuel", token);
+
+        JsonNode list = get("/api/categories", token);
+
+        assertEquals(List.of("TRANSPORT SPENDING false", "Fuel SPENDING false", "SHOPPING SPENDING false"),
+                StreamSupport.stream(list.spliterator(), false).map(CategoryApiTest::line).toList().subList(5, 8));
+        assertEquals(transport, list.get(6).path("parentId").asLong());
+        assertTrue(list.get(5).path("parentId").isNull());
+        assertEquals(List.of("Car SPENDING true", "Fuel SPENDING false", "service SPENDING false", "Fuel SPENDING true", "Zoo SPENDING true"),
+                StreamSupport.stream(list.spliterator(), false).map(CategoryApiTest::line).toList().subList(14, 19));
+        // those in a default category are of their user only
+        assertEquals(13, get("/api/categories", signUp()).size());
+    }
+
+    @Test
+    void aSubcategoryGoesOnlyWhereItFits() throws Exception {
+        String token = signUp();
+        long car = create("Car", token);
+        long fuel = subcategory("Fuel", car, token);
+        long travel = create("Travel", token);
+        subcategory("fuel", travel, token);
+        create("Service", token);
+        long foreign = create("Theirs", signUp());
+
+        assertRefused("A subcategory cannot have subcategories", post(category("Diesel", "SPENDING", false, fuel), token));
+        assertRefused("A subcategory has the type of its category", post(category("Refunds", "INCOME", false, car), token));
+        assertRefused("The category already has a subcategory with this name", post(category(" FUEL ", "SPENDING", false, car), token));
+        assertEquals(404, post(category("X", "SPENDING", false, foreign), token).statusCode());
+        assertEquals(404, post(category("X", "SPENDING", false, 999_999L), token).statusCode());
+
+        assertRefused("A category cannot be in itself", change(car, category("Car", "SPENDING", true, car), token));
+        assertRefused("A category with subcategories cannot be in another one", change(car, category("Car", "SPENDING", true, travel), token));
+        assertRefused("A subcategory has the type of its category", change(fuel, category("Fuel", "INCOME", false, car), token));
+        assertRefused("The category already has a subcategory with this name", change(fuel, category("Fuel", "SPENDING", false, travel), token));
+        assertRefused("You already have a category with this name", change(fuel, category("Service", "SPENDING", false, null), token));
+        assertEquals(404, change(fuel, category("Fuel", "SPENDING", false, foreign), token).statusCode());
+        assertEquals(car, category(fuel, token).path("parentId").asLong());
+    }
+
+    @Test
+    void subcategoriesOfSomeoneElseCannotBeUsed() throws Exception {
+        String token = signUp();
+        long fuel = subcategory("Fuel", standard("TRANSPORT", token), token);
+        String stranger = signUp();
+        saveConfirmed(HEADER + COFFEE, NEW_CURRENT, stranger);
+        long pets = create("Pets", stranger);
+
+        assertEquals(404, change(fuel, category("Mine", "SPENDING", false, null), stranger).statusCode());
+        assertEquals(404, delete("/api/categories/" + fuel, stranger).statusCode());
+        assertEquals(404, post(category("X", "SPENDING", false, fuel), stranger).statusCode());
+        assertEquals(404, correct(transactions(stranger).get(0), fuel, true, stranger).statusCode());
+        assertEquals(404, delete("/api/categories/" + pets + "?moveTo=" + fuel, stranger).statusCode());
+        // the name is free for them too
+        subcategory("Fuel", standard("TRANSPORT", stranger), stranger);
+    }
+
+    @Test
+    void aCategoryMovesInAndOutWithItsTransactionsAndWhatIsRemembered() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + COFFEE + COFFEE_AGAIN, NEW_CURRENT, token);
+        long coffee = create("Coffee", token);
+        long eatingOut = standard("EATING_OUT", token);
+        correct(transactions(token).get(0), coffee, true, token);
+
+        assertEquals(204, change(coffee, category("Coffee", "SPENDING", false, eatingOut), token).statusCode());
+
+        assertEquals(eatingOut, category(coffee, token).path("parentId").asLong());
+        assertEquals(2, category(coffee, token).path("transactions").asInt());
+        assertEquals(0, category(eatingOut, token).path("transactions").asInt());
+        assertEquals(List.of(coffee, coffee), categories(transactions(token)));
+        assertEquals(coffee, get("/api/remembered-categories", token).get(0).path("categoryId").asLong());
+
+        // left out is a category of its own too
+        assertEquals(204, change(coffee, "{\"name\":\"Coffee\",\"type\":\"SPENDING\"}", token).statusCode());
+
+        assertTrue(category(coffee, token).path("parentId").isNull());
+        assertEquals(List.of(coffee, coffee), categories(transactions(token)));
+        assertEquals(coffee, get("/api/remembered-categories", token).get(0).path("categoryId").asLong());
+    }
+
+    @Test
+    void aShopIsRememberedForASubcategory() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + COFFEE, NEW_CURRENT, token);
+        long coffee = subcategory("Coffee", standard("EATING_OUT", token), token);
+        assertEquals(200, correct(transactions(token).get(0), coffee, true, token).statusCode());
+
+        assertEquals(coffee, part(preview(HEADER + COFFEE_AGAIN, null, token), 0).path("rows").get(0).path("categoryId").asLong());
+        saveConfirmed(HEADER + COFFEE_AGAIN, into(onlyAccount(token)), token);
+
+        assertEquals(List.of(coffee, coffee), categories(transactions(token)));
+    }
+
+    @Test
+    void subcategoriesFollowTheTypeOfTheirCategory() throws Exception {
+        String token = signUp();
+        long car = create("Car", token);
+        HttpResponse<String> tax = post(category("Tax", "SPENDING", true, car), token);
+        long taxId = json.readTree(tax.body()).path("id").asLong();
+
+        assertEquals(204, change(car, category("Car", "SPENDING", false, null), token).statusCode());
+        assertEquals("Tax SPENDING true", line(category(taxId, token)));
+
+        assertEquals(204, change(car, category("Car", "INCOME", false, null), token).statusCode());
+        assertEquals("Tax INCOME false", line(category(taxId, token)));
+    }
+
+    @Test
+    void aCategoryIsDeletedOnlyWithoutSubcategories() throws Exception {
+        String token = signUp();
+        saveConfirmed(HEADER + COFFEE + TEA, NEW_CURRENT, token);
+        long car = create("Car", token);
+        long fuel = subcategory("Fuel", car, token);
+        long groceries = standard("GROCERIES", token);
+        correct(transactions(token).get(0), fuel, true, token);
+
+        String reason = "This category has subcategories. Move or delete them first";
+        assertRefused(reason, delete("/api/categories/" + car, token));
+        assertRefused(reason, delete("/api/categories/" + car + "?moveTo=" + groceries, token));
+        assertEquals(409, delete("/api/categories/" + fuel, token).statusCode());
+        assertEquals(409, delete("/api/categories/" + fuel + "?moveTo=" + fuel, token).statusCode());
+
+        assertEquals(204, delete("/api/categories/" + fuel + "?moveTo=" + car, token).statusCode());
+        assertEquals(Arrays.asList(car, null), categories(transactions(token)));
+        assertEquals(car, get("/api/remembered-categories", token).get(0).path("categoryId").asLong());
+
+        // the other way round a subcategory can be chosen for the transactions of a category
+        long snacks = subcategory("Snacks", groceries, token);
+        assertEquals(204, delete("/api/categories/" + car + "?moveTo=" + snacks, token).statusCode());
+        assertEquals(Arrays.asList(snacks, null), categories(transactions(token)));
+    }
 }

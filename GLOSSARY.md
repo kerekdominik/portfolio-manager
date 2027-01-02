@@ -88,7 +88,14 @@ Value that appears because something already owned was added to the app, the use
 The user's own money sent to an account that is not in the app. It is neither spending nor a loss.
 
 **Category**:
-What a bank transaction was for. It is income, spending, investing or a transfer; spending is also fixed or flexible.
+What a bank transaction was for. It is income, spending, investing or a transfer; spending is also fixed or flexible. It counts everything in its subcategories too.
+
+**Subcategory**:
+A part of a category that the user adds, such as Fuel in Car. It has the type of its category, but is fixed or flexible by itself, and has no subcategories.
+_Avoid_: Child category, group, tag
+
+**Whole category**:
+A category with everything in its subcategories. The category itself is what is in none of them.
 
 **Partner**:
 The person or company on the other side of a transfer. Money sent to a partner and money received from them are categorised separately.

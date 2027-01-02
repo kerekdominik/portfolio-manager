@@ -3,21 +3,21 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CATEGORY_TYPES, Category, CategoryType, INVESTMENT_ACCOUNTS, InvestmentAccount } from '../../services/category.service';
 import { hueOf } from '../../../shared/category-name/category-label.component';
-import { CategoryNamePipe } from '../../../shared/category-name/category-name';
+import { fullName, wholeOf } from '../../../shared/category-name/category-name';
 import { INVESTMENT_NAMES, TYPE_NAMES } from './category-labels';
 
-/** Picks one of the categories, grouped by their type. */
+/** Picks one of the categories or subcategories, grouped by their type. */
 @Component({
   selector: 'app-category-select',
   standalone: true,
-  imports: [CategoryNamePipe, TranslatePipe],
+  imports: [TranslatePipe],
   template: `
     <select #select [class.coloured]="hue !== undefined" [style.--hue]="hue ?? 0" [style.--saturation]="hue === null ? '0%' : '70%'" [attr.aria-label]="label" [disabled]="disabled" (change)="chosen.emit(+select.value)">
       <option value="" [disabled]="!all" [selected]="value === null">{{ all || ('categories.choose' | t) }}</option>
       @for (group of groups; track group.type) {
         <optgroup [label]="typeNames[group.type] | t">
           @for (category of group.categories; track category.id) {
-            <option [value]="category.id" [selected]="category.id === value">{{ category | categoryName }}</option>
+            <option [value]="category.id" [selected]="category.id === value">{{ fullName(category, group.categories) }}</option>
           }
         </optgroup>
       }
@@ -66,12 +66,14 @@ export class CategorySelectComponent {
   readonly investmentNames = INVESTMENT_NAMES;
   @Output() readonly chosen = new EventEmitter<number>();
   readonly typeNames = TYPE_NAMES;
+  readonly fullName = fullName;
   groups: { type: CategoryType; categories: Category[] }[] = [];
 
   /** Undefined without a choice, null for grey. */
   get hue(): number | null | undefined {
-    const chosen = this.groups.flatMap(({categories}) => categories).find(({id}) => id === this.value);
-    return chosen && hueOf(chosen);
+    const categories = this.groups.flatMap(group => group.categories);
+    const chosen = categories.find(({id}) => id === this.value);
+    return chosen && hueOf(wholeOf(chosen, categories));
   }
 
   get isInvesting(): boolean {

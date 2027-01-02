@@ -1,6 +1,8 @@
 package com.portfolio.service.impl;
 
+import com.portfolio.dto.CashFlowDto.CategoryAmountDto;
 import com.portfolio.dto.CashFlowDto.CategoryChangeDto;
+import com.portfolio.dto.CashFlowDto.SubcategoryAmountDto;
 import com.portfolio.dto.CategoryPaymentsDto;
 import com.portfolio.dto.CategoryPaymentsDto.IncompleteAccountDto;
 import com.portfolio.dto.CategoryPaymentsDto.UsualDto;
@@ -280,5 +282,56 @@ class CategoryPaymentsServiceTest {
         assertThrows(NotFoundException.class, () -> service.jointPayments(user, 13, FIRST, LAST, 1L, 0));
         when(categories.findAvailable(14L, user)).thenReturn(Optional.of(category(14, StandardCategory.OWN_TRANSFER)));
         assertThrows(NotFoundException.class, () -> service.jointPayments(user, 14, FIRST, LAST, null, 0));
+    }
+
+    private Category subcategory(long id, String name, Category parent) {
+        Category subcategory = new Category(user, name, parent.getType(), false);
+        subcategory.setId(id);
+        subcategory.setParent(parent);
+        return subcategory;
+    }
+
+    @Test
+    void testThePaymentsOfACategoryIncludeThoseOfItsSubcategoriesAndCanBeNarrowed() {
+        Category fuel = subcategory(21, "Fuel", health);
+        Category repairs = subcategory(22, "Service", health);
+        when(categories.findAvailable(21L, user)).thenReturn(Optional.of(fuel));
+        found(transaction(everyday, "2026-09-05", "-100", health), transaction(everyday, "2026-10-05", "-60", fuel),
+                transaction(everyday, "2026-11-04", "-30", health), transaction(everyday, "2026-11-05", "-500", fuel),
+                transaction(everyday, "2026-11-06", "40", repairs), transaction(euros, "2026-11-09", "-1", repairs),
+                transaction(everyday, "2026-11-07", "-7", groceries));
+        CategoryAmountDto whole = new CategoryAmountDto(12L, null, StandardCategory.HEALTH, false, new BigDecimal("490.00"), new BigDecimal("30.00"),
+                List.of(new SubcategoryAmountDto(21L, "Fuel", false, new BigDecimal("500.00")), new SubcategoryAmountDto(22L, "Service", false, new BigDecimal("-40.00"))));
+
+        CategoryPaymentsDto all = november(health);
+
+        assertEquals(whole, all.category());
+        assertNull(all.subcategory());
+        assertEquals(new BigDecimal("80.00"), all.usual().amount());
+        assertEquals(List.of("100.00", "60.00", "490.00"), all.months().stream().map(month -> month.amount().toString()).toList());
+        assertEquals(List.of(6L, 5L, 4L, 3L), all.payments().stream().map(one -> one.transaction().id()).toList());
+        assertEquals(1, all.withoutRate());
+
+        CategoryPaymentsDto narrowed = november(fuel);
+
+        assertEquals(whole, narrowed.category());
+        assertEquals(new SubcategoryAmountDto(21L, "Fuel", false, new BigDecimal("500.00")), narrowed.subcategory());
+        assertEquals(new BigDecimal("30.00"), narrowed.usual().amount());
+        assertEquals(List.of("0.00", "60.00", "500.00"), narrowed.months().stream().map(month -> month.amount().toString()).toList());
+        assertEquals(List.of(4L), narrowed.payments().stream().map(one -> one.transaction().id()).toList());
+        assertEquals(0, narrowed.withoutRate());
+    }
+
+    @Test
+    void testASubcategoryWithoutPaymentsHasAFigureOfZero() {
+        Category fuel = subcategory(21, "Fuel", health);
+        when(categories.findAvailable(21L, user)).thenReturn(Optional.of(fuel));
+        found();
+
+        CategoryPaymentsDto payments = november(fuel);
+
+        assertEquals(new CategoryAmountDto(12L, null, StandardCategory.HEALTH, false, new BigDecimal("0.00"), new BigDecimal("0.00"), List.of()),
+                payments.category());
+        assertEquals(new SubcategoryAmountDto(21L, "Fuel", false, new BigDecimal("0.00")), payments.subcategory());
     }
 }

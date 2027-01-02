@@ -16,7 +16,7 @@
     }
     @case ('ready') {
       <p class="hint">{{ 'categories.hint' | t }}</p>
-      @if (edited === 'new') {
+      @if (edited === 'new' && parentId === null) {
         <section class="card"><ng-container [ngTemplateOutlet]="form"></ng-container></section>
       } @else {
         <button type="button" class="add more" [disabled]="busy" (click)="edit('new')">{{ 'categories.add' | t }}</button>
@@ -27,32 +27,43 @@
           <section class="card">
             <h2>{{ typeNames[type] | t }}</h2>
             @for (category of ofType(type); track category.id) {
-              <div class="category transaction">
+              @let name = fullName(category, categories);
+              @let isOpen = edited === category || deleted === category || (edited === 'new' && parentId === category.id);
+              <div class="category transaction" [class.subcategory]="category.parentId !== null">
                 <span class="who">
-                  <app-category-label [category]="category">{{ category | categoryName }}</app-category-label>
+                  <app-category-label [category]="wholeOf(category, categories)">{{ category | categoryName }}</app-category-label>
                   @if (type === 'SPENDING') {
                     <small>{{ (category.fixed ? 'categories.fixed' : 'categories.flexible') | t }}</small>
                   }
                 </span>
-                @if (!category.standard && edited !== category && deleted !== category) {
+                @if (!isOpen) {
                   <span class="links">
-                    <button type="button" class="edit" [disabled]="busy" (click)="edit(category)"
-                            [attr.aria-label]="'categories.editOf' | t:{name: category.name ?? ''}">{{ 'categories.edit' | t }}</button>
-                    <button type="button" class="delete" [disabled]="busy" (click)="askToDelete(category)"
-                            [attr.aria-label]="'categories.deleteOf' | t:{name: category.name ?? ''}">{{ 'common.delete' | t }}</button>
+                    @if (category.parentId === null) {
+                      <button type="button" class="add-subcategory" [disabled]="busy" (click)="addTo(category)"
+                              [attr.aria-label]="'categories.addSubcategoryTo' | t:{name}">{{ 'categories.addSubcategory' | t }}</button>
+                    }
+                    @if (!category.standard) {
+                      <button type="button" class="edit" [disabled]="busy" (click)="edit(category)"
+                              [attr.aria-label]="'categories.editOf' | t:{name}">{{ 'categories.edit' | t }}</button>
+                      <button type="button" class="delete" [disabled]="busy" (click)="askToDelete(category)"
+                              [attr.aria-label]="'categories.deleteOf' | t:{name}">{{ 'common.delete' | t }}</button>
+                    }
                   </span>
-                }
-                @if (edited === category) {
+                } @else if (deleted !== category) {
                   <ng-container [ngTemplateOutlet]="form"></ng-container>
-                }
-                @if (deleted === category) {
+                } @else if (hasSubcategories(category)) {
+                  <div class="correction deletion">
+                    <p>{{ 'categories.hasSubcategories' | t }}</p>
+                    <button type="button" [disabled]="busy" (click)="close()">{{ 'common.cancel' | t }}</button>
+                  </div>
+                } @else {
                   <div class="correction deletion">
                     @if (category.transactions) {
                       <p>{{ (category.transactions === 1 ? 'categories.moveOne' : 'categories.moveMany') | t:{count: category.transactions} }}</p>
                       <app-category-select [categories]="others(category)" [value]="moveTo" [disabled]="busy"
                                            [label]="'categories.moveTo' | t" (chosen)="moveTo = $event"></app-category-select>
                     } @else {
-                      <p>{{ 'categories.confirmDelete' | t:{name: category.name ?? ''} }}</p>
+                      <p>{{ 'categories.confirmDelete' | t:{name} }}</p>
                     }
                     @if (errorMessage) {
                       <p class="failure" role="alert">{{ errorMessage }}</p>
@@ -79,13 +90,25 @@
     <label class="field">{{ 'categories.name' | t }}
       <input #typed class="name" type="text" maxlength="50" [value]="name" [disabled]="busy" (input)="name = typed.value">
     </label>
-    <label class="field">{{ 'categories.type' | t }}
-      <select #kind class="type" [disabled]="busy" (change)="setType(kind.value)">
-        @for (option of types; track option) {
-          <option [value]="option" [selected]="option === type">{{ typeNames[option] | t }}</option>
-        }
-      </select>
-    </label>
+    @if (canChooseType) {
+      <label class="field">{{ 'categories.type' | t }}
+        <select #kind class="type" [disabled]="busy" (change)="setType(kind.value)">
+          @for (option of types; track option) {
+            <option [value]="option" [selected]="option === type">{{ typeNames[option] | t }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (possibleParents; as parents) {
+      <label class="field">{{ 'categories.belongsTo' | t }}
+        <select #parent class="belongs-to" [disabled]="busy" (change)="parentId = +parent.value || null">
+          <option value="" [selected]="parentId === null">{{ 'categories.belongsToNone' | t }}</option>
+          @for (option of parents; track option.id) {
+            <option [value]="option.id" [selected]="option.id === parentId">{{ option | categoryName }}</option>
+          }
+        </select>
+      </label>
+    }
     @if (type === 'SPENDING') {
       <label class="check">
         <input #monthly class="fixed" type="checkbox" [checked]="fixed" [disabled]="busy" (change)="fixed = monthly.checked">

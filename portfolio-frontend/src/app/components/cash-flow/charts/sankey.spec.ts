@@ -6,7 +6,7 @@ import { partsOf, sankeyOf } from './sankey';
 describe('Sankey', () => {
   beforeEach(() => setLanguage('en'));
 
-  const own = (name: string, amount: number): CategoryAmount => ({id: 40, name, standard: null, fixed: false, amount});
+  const own = (name: string, amount: number): CategoryAmount => ({id: 40, name, standard: null, fixed: false, amount, own: amount, subcategories: []});
   const flow = (figures: Partial<CashFlow>) => ({income: [], spending: [], fees: 0, saved: 0, invested: 0, ...figures}) as unknown as CashFlow;
   const lines = (parts: { name: string; amount: number }[]) => parts.map(({name, amount}) => `${name} ${amount}`);
   const total = (parts: { amount: number }[]) => parts.reduce((all, {amount}) => all + amount, 0);
@@ -20,7 +20,7 @@ describe('Sankey', () => {
 
   it('names the eight largest categories and puts the rest, the default Other and the fees together', () => {
     const spending = [100, 90, 80, 70, 60, 50, 40, 30, 20, 10].map(amount => own(`C${amount}`, amount));
-    spending.splice(2, 0, {id: 9, name: null, standard: 'OTHER', fixed: false, amount: 85});
+    spending.splice(2, 0, {id: 9, name: null, standard: 'OTHER', fixed: false, amount: 85, own: 85, subcategories: []});
     const {uses} = partsOf(flow({income: [own('Job', 640)], spending, fees: 5, saved: 0}));
 
     expect(lines(uses)).toEqual(['C100 100', 'C90 90', 'C80 80', 'C70 70', 'C60 60', 'C50 50', 'C40 40', 'C30 30', 'Other and fees 120']);

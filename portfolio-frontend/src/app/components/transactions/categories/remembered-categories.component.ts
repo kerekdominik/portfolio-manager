@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 import { t } from '../../../core/i18n/i18n';
 import { amount, day, TranslatePipe } from '../../../core/i18n/i18n.pipes';
 import { CategoryLabelComponent } from '../../../shared/category-name/category-label.component';
+import { wholeOf } from '../../../shared/category-name/category-name';
 import { Category, InvestmentAccount } from '../../services/category.service';
 import { reason } from '../../services/reason';
 import { Remembered, SortOutService } from '../../services/sort-out.service';
@@ -26,6 +27,7 @@ export class RememberedCategoriesComponent implements OnInit {
   @Output() readonly changed = new EventEmitter<void>();
   readonly sameName = sameName;
   readonly choiceName = choiceName;
+  readonly wholeOf = wholeOf;
   state: 'loading' | 'error' | 'ready' = 'loading';
   remembered: Remembered[] = [];
   edited: Remembered | null = null;

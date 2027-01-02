@@ -48,7 +48,7 @@ final class JointContributions {
 
     /** Income such as a salary, or a refund. A transfer between accounts is nothing else than money paid in. */
     private static boolean countsByCategory(Category category) {
-        return category != null && category.getType() != CategoryType.TRANSFER && category.getStandard() != StandardCategory.JOINT_ACCOUNT;
+        return category != null && category.getType() != CategoryType.TRANSFER && category.whole().getStandard() != StandardCategory.JOINT_ACCOUNT;
     }
 
     /** To an account of the user that is not in the app, by card if it tops up Revolut. */

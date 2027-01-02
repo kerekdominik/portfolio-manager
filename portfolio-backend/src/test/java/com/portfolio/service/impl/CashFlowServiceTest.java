@@ -1,6 +1,7 @@
 package com.portfolio.service.impl;
 
 import com.portfolio.dto.CashFlowDto;
+import com.portfolio.dto.CashFlowDto.CategoryAmountDto;
 import com.portfolio.dto.CashFlowDto.IncompleteDto;
 import com.portfolio.dto.statement.TransferPairDto;
 import com.portfolio.dto.statement.TransferPairDto.PairType;
@@ -465,5 +466,73 @@ class CashFlowServiceTest {
     void testOnlyAWholeMonthIsCompared() {
         assertNull(service.cashFlow(user, FIRST, LAST.minusDays(1), null).changes());
         assertNull(service.cashFlow(user, FIRST.minusMonths(1), LAST, null).changes());
+    }
+
+    private Category subcategory(long id, String name, Category parent) {
+        Category subcategory = new Category(user, name, parent.getType(), false);
+        subcategory.setId(id);
+        subcategory.setParent(parent);
+        return subcategory;
+    }
+
+    private static String line(CategoryAmountDto category) {
+        return "%d %s = %s + %s".formatted(category.id(), category.amount(), category.own(),
+                category.subcategories().stream().map(one -> one.name() + " " + one.amount()).toList());
+    }
+
+    @Test
+    void testACategoryCountsItsSubcategoriesOnce() {
+        Category fuel = subcategory(21, "Fuel", health);
+        Category repairs = subcategory(22, "Service", health);
+
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "-500", "4", fuel), transaction(everyday, "2026-11-03", "-400", "0", groceries),
+                transaction(everyday, "2026-11-04", "-300", "0", health), transaction(everyday, "2026-11-05", "-200", "0", fuel),
+                // given back for something bought earlier
+                transaction(everyday, "2026-11-06", "150", "0", repairs));
+
+        assertEquals(List.of("12 850.00 = 300.00 + [Fuel 700.00, Service -150.00]", "11 400.00 = 400.00 + []"),
+                flow.spending().stream().map(CashFlowServiceTest::line).toList());
+        assertAmount("1254.00", flow.moneyOut());
+        assertAmount("4.00", flow.fees());
+        assertEquals(List.of(), flow.income());
+    }
+
+    @Test
+    void testAWholeCategoryIsListedIfOnlyItsSubcategoriesAreUsed() {
+        Category bonus = subcategory(21, "Bonus", salary);
+        Category fuel = subcategory(22, "Fuel", health);
+
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "1000", "0", bonus), transaction(everyday, "2026-11-03", "-70", "0", fuel));
+
+        assertEquals(List.of("10 1000.00 = 0.00 + [Bonus 1000.00]"), flow.income().stream().map(CashFlowServiceTest::line).toList());
+        assertEquals(List.of("12 70.00 = 0.00 + [Fuel 70.00]"), flow.spending().stream().map(CashFlowServiceTest::line).toList());
+        assertAmount("1000.00", flow.moneyIn());
+        assertAmount("930.00", flow.saved());
+    }
+
+    @Test
+    void testASubcategoryOfInvestingIsInvested() {
+        Category shares = subcategory(21, "Shares", category(15, StandardCategory.INVESTING));
+
+        CashFlowDto flow = november(transaction(everyday, "2026-11-02", "-1000", "0", shares));
+
+        assertAmount("1000.00", flow.invested());
+        assertAmount("0.00", flow.moneyOut());
+        assertEquals(List.of(), flow.spending());
+    }
+
+    @Test
+    void testWhatChangedIsOfWholeCategories() {
+        when(imports.findByUser(user)).thenReturn(List.of(statement(everyday, "2026-10-01", "2026-12-14")));
+        Category fuel = subcategory(21, "Fuel", health);
+        Category repairs = subcategory(22, "Service", health);
+
+        // health 100 and 110, of which only a part moved from one subcategory to another. Groceries 50 and 20
+        CashFlowDto flow = november(transaction(everyday, "2026-10-02", "-100", "0", fuel), transaction(everyday, "2026-10-03", "-50", "0", groceries),
+                transaction(everyday, "2026-11-02", "-90", "0", repairs), transaction(everyday, "2026-11-02", "-20", "0", health),
+                transaction(everyday, "2026-11-03", "-20", "0", groceries));
+
+        assertEquals(List.of("11 20.00 50.00", "12 110.00 100.00"), flow.changes().categories().stream()
+                .map(change -> change.id() + " " + change.amount() + " " + change.usual()).toList());
     }
 }

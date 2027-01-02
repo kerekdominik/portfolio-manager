@@ -9,12 +9,10 @@ import com.portfolio.service.impl.ExchangeRateService.DayRate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -29,6 +27,7 @@ class CashFlowTotals {
     private BigDecimal spent = BigDecimal.ZERO;
     private BigDecimal invested = BigDecimal.ZERO;
     private BigDecimal fees = BigDecimal.ZERO;
+    /** By the id of the category or subcategory itself, so each amount is in one only. */
     private final Map<Long, CategoryAmount> spending = new HashMap<>();
     private final Map<Long, CategoryAmount> income = new HashMap<>();
     private BigDecimal uncategorisedIn = BigDecimal.ZERO;
@@ -204,24 +203,27 @@ class CashFlowTotals {
         return oldRateDay;
     }
 
-    /** The largest first. */
-    List<CategoryAmount> spending() {
-        return largestFirst(spending);
+    /** Of whole categories, the largest first. */
+    List<WholeAmount> spending() {
+        return WholeAmount.of(spending.values());
     }
 
-    /** The largest first. */
-    List<CategoryAmount> income() {
-        return largestFirst(income);
+    /** Of whole categories, the largest first. */
+    List<WholeAmount> income() {
+        return WholeAmount.of(income.values());
     }
 
-    /** What was spent on it, or came in as this income. Zero without transactions. */
+    /** The figure of a category that is no subcategory. Zero without transactions. */
+    WholeAmount whole(Category category) {
+        return WholeAmount.of(category, partsOf(category.getId()).toList());
+    }
+
+    /** What was spent on a category with its subcategories, or on one subcategory, or came in as this income. Zero without transactions. */
     BigDecimal amount(long categoryId) {
-        return Stream.of(spending, income).map(amounts -> amounts.get(categoryId)).filter(Objects::nonNull)
-                .map(CategoryAmount::amount).findFirst().orElse(BigDecimal.ZERO);
+        return partsOf(categoryId).map(CategoryAmount::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static List<CategoryAmount> largestFirst(Map<Long, CategoryAmount> amounts) {
-        return amounts.values().stream().sorted(Comparator.comparing(CategoryAmount::amount).reversed()
-                .thenComparing(one -> one.category().getId())).toList();
+    private Stream<CategoryAmount> partsOf(long categoryId) {
+        return Stream.of(spending, income).flatMap(amounts -> amounts.values().stream()).filter(one -> one.category().isPartOf(categoryId));
     }
 }
